@@ -2,15 +2,24 @@ import { type ReactNode, useState } from 'react';
 import { useStore } from '../../app/store';
 import { type PieceDef, canSlope, getDef } from '../../core/pieces';
 import { type SignalLabel, TINTS, describePiece } from '../labels';
+import { GroundTools } from './GroundTools';
 import { PieceIcon } from './PieceIcon';
 import { pulling } from './pulling';
+import { Rules } from './Rules';
 import { SceneryParts } from './SceneryParts';
 import { ShelfNames } from './ShelfNames';
 import { SignalIcon } from './SignalIcon';
 import { LYING, type Lying, SHELVES, bedOn, coloursOf, contents, slopes } from './shelves';
 
+type Tab = 'track' | 'scenery' | 'ground';
+const TABS: readonly { tab: Tab; name: string; about: string }[] = [
+  { tab: 'track', name: '轨道', about: '点一样拿起来放到桌上，拖过去也行' },
+  { tab: 'scenery', name: '场景', about: '点一样拿起来放到桌上，拖过去也行' },
+  { tab: 'ground', name: '地形', about: '选一样，按住鼠标在桌面上涂' },
+];
+
 /** What the box was opened at when it was last put away: that is where it opens again. `colours` has the colour last taken of every bridge that comes in more than one. */
-const kept: { tab: 'track' | 'scenery'; shelf: string; bed: Lying; colours: Record<string, string> } = { tab: 'track', shelf: 'usual', bed: 'wood', colours: {} };
+const kept: { tab: Tab; shelf: string; bed: Lying; colours: Record<string, string> } = { tab: 'track', shelf: 'usual', bed: 'wood', colours: {} };
 
 function useKept<K extends 'tab' | 'shelf' | 'bed'>(key: K): [(typeof kept)[K], (value: (typeof kept)[K]) => void] {
   const [value, set] = useState(kept[key]);
@@ -99,26 +108,13 @@ function Slope() {
   );
 }
 
-/** What the signals do, for whoever has never set one up. */
+/** What the signals do. */
 const RULES = [
   ['管哪一段', '管迎面开来的车。从它到下一架信号机是一个区间，里面只让进一列车。'],
   ['灯的意思', '红灯停车；黄灯，前面只空着一个区间；绿灯，空着两个以上。'],
   ['进站信号机', '本来的股道有车，就自己扳道岔，把车引到空着的股道。单线会车靠它。'],
   ['架几架', '同方向绕圈的，信号机要比列车多一架，车才跑得顺。'],
 ];
-
-function Rules() {
-  return (
-    <dl className="rules">
-      {RULES.map(([name, text]) => (
-        <div key={name}>
-          <dt>{name}</dt>
-          <dd>{text}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
@@ -166,7 +162,7 @@ function Track() {
               <TrackPart key={def.id} def={def} />
             ))}
             {signals?.map((label) => <SignalPart key={label.kind} {...label} />)}
-            {signals && <Rules />}
+            {signals && <Rules rules={RULES} />}
           </Group>
         ))}
       </div>
@@ -176,19 +172,24 @@ function Track() {
 
 export function PartsBox() {
   const [tab, setTab] = useKept('tab');
+  /** Whoever turns to something else has done with the ground, and does not mean to pile it up with the next click. */
+  const turnTo = (next: Tab): void => {
+    const { tool, pickBrush } = useStore.getState();
+    if (tool.type === 'terrain' && next !== 'ground') pickBrush(tool.brush);
+    setTab(next);
+  };
   return (
     <aside className="panel parts" aria-label="零件盒">
       <h2>零件盒</h2>
-      <p className="sub">点一样拿起来放到桌上，拖过去也行</p>
+      <p className="sub">{TABS.find((t) => t.tab === tab)!.about}</p>
       <div className="segmented wide" role="tablist" aria-label="零件种类">
-        <button role="tab" aria-selected={tab === 'track'} onClick={() => setTab('track')}>
-          轨道
-        </button>
-        <button role="tab" aria-selected={tab === 'scenery'} onClick={() => setTab('scenery')}>
-          场景
-        </button>
+        {TABS.map((t) => (
+          <button key={t.tab} role="tab" aria-selected={t.tab === tab} onClick={() => turnTo(t.tab)}>
+            {t.name}
+          </button>
+        ))}
       </div>
-      {tab === 'track' ? <Track /> : <SceneryParts />}
+      {tab === 'track' ? <Track /> : tab === 'scenery' ? <SceneryParts /> : <GroundTools />}
     </aside>
   );
 }

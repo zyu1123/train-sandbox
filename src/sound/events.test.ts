@@ -44,6 +44,18 @@ describe('building', () => {
     expect(heard(() => s().undo())).toEqual(['lift']);
   });
 
+  it('has earth moving for as long as somebody works on the ground', () => {
+    const stroke = (): void => {
+      for (let i = 0; i < 3; i++) s().stroke({ x: 300, y: 300 }, { x: 300, y: 300 }, 0.1);
+      s().endStroke();
+    };
+    expect(heard(() => s().pickBrush('raise'))).toEqual(['pick']);
+    expect(heard(stroke)).toEqual(['earth', 'earth', 'earth']);
+    expect(heard(() => s().undo())).toEqual(['earth']);
+    s().redo();
+    expect(heard(() => s().levelAll())).toEqual(['earth']);
+  });
+
   it('says so when something does not fit', () => {
     lay('S280', -300, 0);
     // across the middle of it

@@ -19,6 +19,7 @@ import { PinMover } from './shown/PinMover';
 import { Shown } from './shown/Shown';
 import { SizeHandles } from './SizeHandles';
 import { Light, Table } from './Table';
+import { BrushLayer } from './terrain/BrushLayer';
 import { BuildLayer } from './track/BuildLayer';
 import { Tracks } from './track/Tracks';
 
@@ -66,6 +67,7 @@ export function Scene() {
         <Crossings />
         <Signals />
         <BuildLayer />
+        <BrushLayer />
         <Shown />
         <Trains />
         <CameraRig />

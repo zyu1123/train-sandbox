@@ -5,6 +5,8 @@ import { type Pose, pose } from '../../core/math';
 import { NO_PORT } from '../../core/path';
 import { type PieceDef, getDef, pathAt, sloped } from '../../core/pieces';
 import { getSceneryDef, loosePose, placeFor, sceneryConflict } from '../../core/scenery';
+import { wouldBreakIn } from '../../core/terrain/changes';
+import { groundOf } from '../../core/terrain/ground';
 import { type Ghost, type Lean, type PropGhost, type State, isChinaHere } from './state';
 
 /** Where the mouse is over the table, and what a click there would put down. */
@@ -82,14 +84,19 @@ function propFor(s: Held): PropGhost | null {
   if (s.tool.type !== 'scenery' || !cursor.pointer) return null;
   const { rot, turn, china } = s.tool;
   const { x, y, lean } = cursor.pointer;
+  const { pieces, scenery, board } = s.layout;
+  const ground = groundOf(s.layout);
+  const { z: floor } = ground.seenAt(x, y, lean);
   const car = !!getSceneryDef(s.tool.kind).drives;
   const inChina = isChinaHere(s, x, y, car);
   const { kind, variant } = (inChina && china) || s.tool;
   const def = getSceneryDef(kind);
   // a car keeps to the right in China even if it is the same kind there as in Japan
-  const fitted = placeFor(inChina && car ? { ...def, drives: 'right' } : def, s.layout, x, y, lean, turn);
-  const item: SceneryItem = { id: 'ghost', kind, pose: fitted ?? loosePose(def, s.layout, x, y, rot, lean), variant };
-  return { item, snapped: !!fitted, blocked: sceneryConflict(item, s.layout.pieces, s.layout.scenery, s.layout.board) };
+  const fitted = placeFor(inChina && car ? { ...def, drives: 'right' } : def, s.layout, x, y, lean, turn, floor);
+  const item: SceneryItem = { id: 'ghost', kind, pose: fitted ?? loosePose(def, s.layout, x, y, rot, lean, floor, (other) => ground.standing(other)), variant };
+  const standing = (one: SceneryItem): number => (one === item ? ground.wouldStand(one) : ground.standing(one));
+  const blocked = sceneryConflict(item, pieces, scenery, board, standing) ?? (wouldBreakIn(item, s.layout) ? 'track' : null);
+  return { item, snapped: !!fitted, blocked };
 }
 
 /** The ghosts for whatever is being held, as store fields. */

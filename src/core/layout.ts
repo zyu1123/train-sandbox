@@ -2,6 +2,7 @@ import type { Board } from './board';
 import { DEG, type Pose, compose, meet, normAngle, seenFrom } from './math';
 import { type PathDef, nearestOnPath, pathPoseAt } from './path';
 import { type PieceDef, getDef } from './pieces';
+import type { Terrain } from './terrain/field';
 
 export interface PlacedPiece {
   id: string;
@@ -28,7 +29,12 @@ export interface Layout {
   board: Board;
   pieces: PlacedPiece[];
   scenery: SceneryItem[];
+  /** What somebody has made of its ground. Not there as long as that is level. */
+  terrain?: Terrain;
 }
+
+/** Is there nothing at all on a table, and its ground as it came? */
+export const isBare = ({ pieces, scenery, terrain }: Layout): boolean => !pieces.length && !scenery.length && !terrain;
 
 export interface PortRef {
   piece: string;

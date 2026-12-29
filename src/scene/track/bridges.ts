@@ -33,12 +33,12 @@ function railing(length: number, z: number, from: number): THREE.BufferGeometry[
   ];
 }
 
-/** The floor of a truss: a beam from side to side under every joint, a girder under every rail, and a footway along either edge with a railing to it. */
+/** The floor of a truss: a beam from side to side under every joint, a girder under every rail, and a footway along either edge with a railing to it. The beams end a little below the head of a pier, which is as high as the bed. */
 function floor(length: number, joints: number[], left: number, right: number, edge: number, tracks: number): THREE.BufferGeometry[] {
   const middle = (left + right) / 2;
   const rails = Array.from({ length: tracks }, (_, i) => [i * SPACING - 5, i * SPACING + 5]).flat();
   return [
-    ...joints.map((x) => solid(2, 2.4, right - left, Math.min(Math.max(x, 1), length - 1), -1.2, middle)),
+    ...joints.map((x) => solid(2, 2.25, right - left, Math.min(Math.max(x, 1), length - 1), -1.275, middle)),
     ...rails.map((z) => solid(length, 2.1, 1.2, length / 2, -0.6, z)),
     ...[[left, -1], [right, 1]].flatMap(([side, out]) => {
       const rim = side + out * edge;
@@ -147,7 +147,8 @@ function through(def: PieceDef): Steelwork {
   const sides = [[left, -1], [right, 1]];
   return {
     members: [
-      solid(length, 1.4, right - left, length / 2, -0.7, 0),
+      // the bed lies a little sunk into it, and it above the banks that it ends on
+      solid(length, 1.4, right - left, length / 2, -0.55, 0),
       ...sides.flatMap(([z, out]) => [
         solid(length, deep, 0.9, length / 2, (low + high) / 2, z),
         ...[low, high].map((y) => solid(length, 0.8, 2.3, length / 2, y, z)),
@@ -233,7 +234,7 @@ function arch(kit: Assembly, { length = 0, level = 0 }: PieceDef): void {
   outline.push(new THREE.Vector2(length - leg, -spring), new THREE.Vector2(length, -spring), new THREE.Vector2(length, 0));
   const wide = 19;
   kit.add(CONCRETE, new THREE.ExtrudeGeometry(new THREE.Shape(outline), { depth: wide, bevelEnabled: false }).translate(0, 0, -wide / 2));
-  kit.add(CONCRETE, solid(length, 1.5, wide + 2, length / 2, -0.75, 0));
+  kit.add(CONCRETE, solid(length, 1.5, wide + 2, length / 2, -0.6, 0));
   // each leg stands on a block with sloping sides, with a ledge round its top
   const drop = level - spring;
   for (const end of [0, 1]) {

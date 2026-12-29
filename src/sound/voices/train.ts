@@ -1,8 +1,9 @@
 import { type Train, type TrainSpec, powerOf, sim } from '../../app/fleet';
 import { useStore } from '../../app/store';
 import { clamp } from '../../core/math';
-import { isSteel } from '../../core/pieces';
+import { type PieceDef, isSteel } from '../../core/pieces';
 import { PLATFORM_GAP, footprintDistance } from '../../core/scenery';
+import { groundOf } from '../../core/terrain/ground';
 import { type CarPose, poseOnRoute } from '../../core/train';
 import { type Drive, type TrainType, type Unit, driveOf, modelSpeedToKmh, trainType } from '../../data/trains';
 import type { Clock } from '../clock';
@@ -160,13 +161,15 @@ export class TrainVoice {
       asked: train.throttle,
     });
 
+    const hills = groundOf(useStore.getState().layout);
+    const isRoofed = (frame: PieceDef['frame'], { x, y, z }: Spot): boolean => frame === 'tunnel' || hills.hides(x, y, z);
     const own = aboard === train.id;
     const outside = (heard: Heard): Heard =>
       aboard === null ? heard : { ...heard, gain: heard.gain * WINDOWS.gain, dull: Math.min(heard.dull, WINDOWS.dull) };
     const cars = poses.map(({ body: { x, y, z } }, i) => {
       const spot: Spot = { x, y, z: z + MIDDLE };
       const ground = groundUnder(topo, moving.at, this.middles[i]);
-      const covered = ground.frame === 'tunnel';
+      const covered = isRoofed(ground.frame, spot);
       return { spot, ground, covered, near: hear(ears, spot).gain ** 2, loud: ONE_OF_MANY * (covered && !own ? COVERED : 1) };
     });
     /** How much of what is heard of these cars has something to it, `of` telling how much one of them has. */
@@ -196,7 +199,7 @@ export class TrainVoice {
     return knocksOf(topo, moving.at, doing.moved, axles).map((knock): Strike => {
       const { route, front } = moving.at;
       const spot = poseOnRoute(topo, route, front - axles[knock.axle]);
-      const covered = knock.frame === 'tunnel';
+      const covered = isRoofed(knock.frame, spot);
       const heard = outside(hear(ears, spot));
       const far = Math.hypot(spot.x - ears.at.x, spot.y - ears.at.y);
       return {

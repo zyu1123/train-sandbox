@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Shown } from '../../app/store';
 import { type Layout, pieceTrace } from '../../core/layout';
 import { type Sort, getSceneryDef } from '../../core/scenery';
+import { TILE, columnOf, rowOf } from '../../core/terrain/field';
+import { groundOf } from '../../core/terrain/ground';
 
 /** An area of the window in CSS pixels, given by its edges, measured from the top left. */
 export interface Area {
@@ -26,26 +28,38 @@ const MARGIN = 45;
 const NEAREST = 1700;
 /** What people have built, and hills, would stick out of the top of the picture if nobody asked how high they are. */
 const TALL: readonly Sort[] = ['house', 'shop', 'tower', 'hall', 'works', 'hill'];
+/** And so would ground that has been piled up higher than this. */
+const RISE = 20;
 
 /** The points that have to be in the picture, in scene coordinates: round the track and the buildings, or the `whole` table, as it is if it is empty. */
-export function landmarks({ board, pieces, scenery }: Layout, whole = false): THREE.Vector3[] {
+export function landmarks(layout: Layout, whole = false): THREE.Vector3[] {
+  const { board, pieces, scenery, terrain = [] } = layout;
+  const ground = groundOf(layout);
   const box = new THREE.Box2();
   const tops: THREE.Vector3[] = [];
   for (const piece of pieces) {
     const { points } = pieceTrace(piece);
     for (let i = 0; i < points.length; i += 2) box.expandByPoint(new THREE.Vector2(points[i], points[i + 1]));
   }
-  for (const { kind, pose } of scenery) {
+  for (const item of scenery) {
+    const { kind, pose } = item;
     const { sort, footprint, height } = getSceneryDef(kind);
     if (!TALL.includes(sort)) continue;
     const reach = footprint.shape === 'rect' ? Math.max(footprint.w, footprint.d) / 2 : footprint.r;
     box.expandByPoint(new THREE.Vector2(pose.x - reach, pose.y - reach));
     box.expandByPoint(new THREE.Vector2(pose.x + reach, pose.y + reach));
-    tops.push(new THREE.Vector3(pose.x, height, -pose.y));
+    tops.push(new THREE.Vector3(pose.x, ground.standing(item) - pose.z + height, -pose.y));
   }
   const table = new THREE.Box2(new THREE.Vector2(board.west, board.south), new THREE.Vector2(board.east, board.north));
+  const hills = new THREE.Box2();
+  for (const [key, { top }] of terrain) {
+    const tile = new THREE.Box2(new THREE.Vector2(columnOf(key) * TILE, rowOf(key) * TILE), new THREE.Vector2((columnOf(key) + 1) * TILE, (rowOf(key) + 1) * TILE)).intersect(table);
+    if (top < RISE || tile.isEmpty()) continue;
+    hills.union(tile);
+    tops.push(new THREE.Vector3((tile.min.x + tile.max.x) / 2, top, -(tile.min.y + tile.max.y) / 2));
+  }
   if (whole || box.isEmpty()) box.copy(table);
-  else box.expandByScalar(MARGIN).intersect(table);
+  else box.union(hills).expandByScalar(MARGIN).intersect(table);
   const { min, max } = box;
   const corners = [[min.x, min.y], [max.x, min.y], [min.x, max.y], [max.x, max.y]];
   return [...corners.map(([x, y]) => new THREE.Vector3(x, 0, -y)), ...tops];

@@ -6,9 +6,11 @@ import { sim } from '../../app/fleet';
 import { type Drawer, type ViewPreset, chosenTrain, shownNow, useStore } from '../../app/store';
 import { depthOf, widthOf } from '../../core/board';
 import { normAngle } from '../../core/math';
+import { groundOf } from '../../core/terrain/ground';
 import { TRACK } from '../drawing/look';
 import { running } from '../fleet/running';
 import { type Area, type Stand, areaOf, frameUp, grainAt, landmarks, placesOf } from './framing';
+import { overHills } from './hills';
 import { Helm, steerOver, steerRound } from './steering';
 
 /** A long lens, as for photographing models: a train seen from close by keeps its shape. */
@@ -58,6 +60,8 @@ const GLANCE = 0.14;
 const CLOSE = 1100;
 /** Seconds that the camera takes from one place at the table to the next. */
 const GLIDE = 0.6;
+/** Seconds in which the camera rises over a hill that is in its way, more or less. */
+const RISING = 0.1;
 /** A frame that took too long must not throw the camera across the table. */
 const LONGEST_STEP = 0.05;
 
@@ -144,6 +148,8 @@ export function CameraRig() {
   const looking = useRef<number | null>(null);
   /** Where the camera was at the table, for as long as the viewer is aboard a train. */
   const home = useRef<Stand | null>(null);
+  /** How much higher the camera is than whoever moves it has put it, because of a hill. */
+  const lift = useRef(0);
 
   const controls = useMemo(() => {
     const orbit = new OrbitControls(camera);
@@ -165,6 +171,14 @@ export function CameraRig() {
     };
   }, [controls, page, invalidate, set]);
 
+  /** Put the camera where it would be if there were no hills. Whatever moves it goes on from there. */
+  const comeDown = (): number => {
+    const lifted = lift.current;
+    camera.position.y -= lifted;
+    lift.current = 0;
+    return lifted;
+  };
+
   const helm = useMemo(() => new Helm(), []);
   useEffect(
     () =>
@@ -183,6 +197,7 @@ export function CameraRig() {
 
   // from one train to another it is the same way as from the table
   useLayoutEffect(() => {
+    comeDown();
     const here = (): Stand => ({ from: camera.position.clone(), at: controls.target.clone() });
     if (seat === 'table') {
       if (!home.current) return;
@@ -224,6 +239,7 @@ export function CameraRig() {
     const { layout, mode, drawer } = useStore.getState();
     const { width, height } = get().size;
     const areas = openAreas(width, height, mode === 'build', drawer);
+    comeDown();
     const { from, at } = frameUp(landmarks(layout, view.whole), VIEWS[view.preset], LENS.fov, width, height, areas);
     glide.current = null;
     camera.position.copy(from);
@@ -239,6 +255,7 @@ export function CameraRig() {
     const areas = openAreas(width, height, mode === 'build', drawer);
     const places = placesOf(layout, shown);
     if (!places.length) return;
+    comeDown();
     camera.updateMatrixWorld();
     const now = areaOf(places, camera, width, height);
     const isSeen = areas.some(({ left, top, right, bottom }) => now.left >= left && now.top >= top && now.right <= right && now.bottom <= bottom);
@@ -253,6 +270,7 @@ export function CameraRig() {
   // after the train has moved, and before anything is drawn
   useFrame(({ size, events }, time) => {
     const dt = Math.min(time, LONGEST_STEP);
+    const lifted = comeDown();
     if (seat === 'cab') {
       const window = frontWindow();
       if (!window) return;
@@ -317,6 +335,14 @@ export function CameraRig() {
       invalidate();
     }
     controls.update();
+    const wanted = overHills(groundOf(useStore.getState().layout), camera.position);
+    if (wanted || lifted) {
+      const missing = wanted - lifted;
+      lift.current = Math.abs(missing) < 0.2 ? wanted : lifted + missing * (1 - Math.exp(-dt / RISING));
+      camera.position.y += lift.current;
+      camera.lookAt(controls.target);
+      if (lift.current !== wanted) invalidate();
+    }
     // The mouse is over another spot of the table now without having moved. What it holds goes along, unless that is offered at the end of the line.
     if (course && page.matches(':hover') && !useStore.getState().ghost?.chained) {
       camera.updateMatrixWorld();

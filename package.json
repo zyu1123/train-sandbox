@@ -1,7 +1,7 @@
 {
   "name": "train-sandbox",
   "productName": "火车沙盘",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "A model-railway sandbox drawn in pen and wash, for Windows and Mac",
   "author": "zyu1123",

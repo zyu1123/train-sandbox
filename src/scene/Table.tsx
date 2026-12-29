@@ -2,9 +2,11 @@ import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useStore } from '../app/store';
 import { depthOf, widthOf } from '../core/board';
-import { MAT, PAINT } from './drawing/look';
+import { HIGHEST } from '../core/terrain/field';
+import { PAINT } from './drawing/look';
 import { sun } from './drawing/sun';
-import { BOARD_THICKNESS, gridLines, sheetPlane, tableTop } from './ground';
+import { BOARD_THICKNESS, sheetPlane } from './ground';
+import { Terrain } from './terrain/Terrain';
 
 /** What everything stands on, and the light that falls on it. */
 
@@ -19,6 +21,7 @@ const FINEST = 4096;
 /** The light on the table. Its shadows take in the whole of it, and no more. */
 export function Light() {
   const board = useStore((s) => s.layout.board);
+  const hilly = useStore((s) => !!s.layout.terrain);
   const light = useMemo(sun, []);
   useEffect(() => () => light.dispose(), [light]);
 
@@ -31,15 +34,17 @@ export function Light() {
     // the corners of the table as the light sees them, in the plane that it falls on squarely
     const right = new THREE.Vector3(0, 1, 0).cross(FROM).normalize();
     const up = FROM.clone().cross(right).normalize();
-    const reach = (axis: THREE.Vector3): number => (Math.abs(axis.x) * width + Math.abs(axis.z) * depth) / 2 + axis.y * TALL + 60;
-    const [across, high] = [reach(right), reach(up)];
-    const grain = Math.max(GRAIN, (2 * across) / FINEST, (2 * high) / FINEST);
+    const reach = (axis: THREE.Vector3): number => (Math.abs(axis.x) * width + Math.abs(axis.z) * depth) / 2 + 60;
+    const [across, low] = [reach(right), reach(up)];
+    // what stands on the table reaches further up from there, but nothing reaches further down
+    const high = low + up.y * (TALL + (hilly ? HIGHEST : 0));
+    const grain = Math.max(GRAIN, (2 * across) / FINEST, (low + high) / FINEST);
     const { camera, mapSize } = light.shadow;
-    mapSize.set(Math.ceil((2 * across) / grain), Math.ceil((2 * high) / grain));
-    Object.assign(camera, { left: -across, right: across, top: high, bottom: -high, near: 100, far: 7000 });
+    mapSize.set(Math.ceil((2 * across) / grain), Math.ceil((low + high) / grain));
+    Object.assign(camera, { left: -across, right: across, top: high, bottom: -low, near: 100, far: 7000 });
     camera.updateProjectionMatrix();
     light.shadow.normalBias = (1.2 * grain) / GRAIN;
-  }, [board, light]);
+  }, [board, hilly, light]);
 
   return (
     <>
@@ -50,18 +55,11 @@ export function Light() {
 }
 
 export function Table() {
-  const board = useStore((s) => s.layout.board);
-  const building = useStore((s) => s.mode === 'build');
   const sheet = useMemo(() => sheetPlane(PAINT.sheet), []);
-  const table = useMemo(() => tableTop(board), [board]);
-  useEffect(() => () => table.geometry.dispose(), [table]);
-  const grid = useMemo(() => gridLines(board), [board]);
-  useEffect(() => () => grid.dispose(), [grid]);
   return (
     <>
-      <primitive object={table} />
+      <Terrain />
       <primitive object={sheet} position-y={-BOARD_THICKNESS} />
-      {building && <lineSegments geometry={grid} material={MAT.grid} position-y={0.2} />}
     </>
   );
 }

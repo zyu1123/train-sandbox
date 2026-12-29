@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { useStore } from '../app/store';
 import { type Edge, withEdge } from '../core/resize';
+import { type Ground, groundOf } from '../core/terrain/ground';
 import { grainAt } from './camera/framing';
 import { once } from './drawing/build';
 import { MAT } from './drawing/look';
@@ -20,6 +21,16 @@ const GRASP = 23;
 const BEYOND = 9;
 /** The edges move in steps of this many millimetres. */
 const STEP = 10;
+
+/** They lie so high above the table. */
+const LIFT = 1.5;
+
+/** The highest ground under a knob that reaches so far round a spot of the scene. */
+function under(ground: Ground, { x, z }: THREE.Vector3, r: number): number {
+  let top = 0;
+  if (!ground.isLevel) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) top = Math.max(top, ground.at(x + a * r, b * r - z));
+  return top;
+}
 
 const TABLE_TOP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const hit = new THREE.Vector3();
@@ -45,7 +56,7 @@ function Knob({ edge }: { edge: Edge }) {
   const held = useRef<number | null>(null);
   const sideways = edge === 'west' || edge === 'east';
   const { west, east, south, north } = board;
-  const spot: [number, number, number] = sideways ? [board[edge], 1.5, -(south + north) / 2] : [(west + east) / 2, 1.5, -board[edge]];
+  const spot: [number, number, number] = sideways ? [board[edge], LIFT, -(south + north) / 2] : [(west + east) / 2, LIFT, -board[edge]];
 
   /** Dragging draws the edge along, and not the whole table. */
   const grab = (on: boolean): void => {
@@ -69,7 +80,9 @@ function Knob({ edge }: { edge: Edge }) {
 
   useFrame(({ camera, size }) => {
     if (!knob.current) return;
-    knob.current.scale.setScalar(grainAt(camera as THREE.PerspectiveCamera, knob.current.position, size.height));
+    const grain = grainAt(camera as THREE.PerspectiveCamera, knob.current.position, size.height);
+    knob.current.scale.setScalar(grain);
+    knob.current.position.y = LIFT + under(groundOf(useStore.getState().layout), knob.current.position, KNOB * grain);
     const measure = measures.get(edge);
     if (!measure) return;
     // out from the middle of the table, as seen on the page

@@ -3,6 +3,7 @@ import { building } from './actions/building';
 import { driving } from './actions/driving';
 import { layouts } from './actions/layouts';
 import { looking } from './actions/looking';
+import { shaping } from './actions/shaping';
 import { tables } from './actions/tables';
 import { opening } from './saved';
 import { readShelf } from './shelf';
@@ -25,6 +26,7 @@ export const useStore = create<State>()((set, get) => ({
   place: null,
   naming: null,
   tool: { type: 'select' },
+  brushSize: 1,
   ghost: null,
   prop: null,
   selected: null,
@@ -40,6 +42,7 @@ export const useStore = create<State>()((set, get) => ({
   shown: null,
 
   ...building(set, get),
+  ...shaping(set, get),
   ...tables(set, get),
   ...layouts(set, get),
   ...driving(set, get),

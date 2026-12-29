@@ -4,6 +4,7 @@ import {
   type PlacedPiece,
   type SceneryItem,
   type TrackPoint,
+  pieceTrace,
   portPose,
   snapPose,
 } from '../layout';
@@ -11,6 +12,10 @@ import { type Pose, pose } from '../math';
 import { NO_PORT } from '../path';
 import { getDef, isPieceId, sloped } from '../pieces';
 import { besideAt, chineseOf, getSceneryDef, lanePose, loosePose, sceneryConflict, tracksidePose } from '../scenery';
+import { type Brush, type Size, touched } from '../terrain/brush';
+import { Cells } from '../terrain/cells';
+import type { Terrain } from '../terrain/field';
+import { Ground } from '../terrain/ground';
 
 /** A layout ready to run, with trains to go with it. */
 export interface Sample {
@@ -135,6 +140,48 @@ export function placeOn({ laid }: Run, n: number, along: number, back = false): 
 }
 
 // ---------------------------------------------------------------------------
+// The ground
+
+type Spot = readonly [x: number, y: number];
+
+/** What somebody does to the ground: the brush goes from spot to spot, and takes so many seconds from each to the next. One that levels makes it `high`. */
+interface Stroke {
+  brush: Brush;
+  size: Size;
+  way: readonly Spot[];
+  seconds?: number;
+  high?: number;
+}
+
+export const shaped = (strokes: readonly Stroke[]): Terrain | undefined =>
+  strokes.reduce<Terrain | undefined>((all, { brush, size, way, seconds = 1, high = 0 }) => {
+    const [first, ...rest] = way.map(([x, y]) => ({ x, y }));
+    let from = first;
+    for (const to of rest) {
+      all = touched(all, { brush, size, from, to, seconds, start: high });
+      from = to;
+    }
+    return all;
+  }, undefined);
+
+/** A line that winds through some spots, as a river does, in steps of about 40 mm. */
+export function winding(spots: readonly Spot[]): Spot[] {
+  const line: Spot[] = [spots[0]];
+  for (let i = 1; i < spots.length; i++) {
+    const [a, b] = [spots[i - 1], spots[i]];
+    const [before, after] = [spots[i - 2] ?? a, spots[i + 1] ?? b];
+    const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 40);
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      const on = (axis: 0 | 1): number =>
+        a[axis] + (t * (b[axis] - before[axis]) + t * t * (2 * before[axis] - 5 * a[axis] + 4 * b[axis] - after[axis]) + t ** 3 * (3 * a[axis] - before[axis] - 3 * b[axis] + after[axis])) / 2;
+      line.push([on(0), on(1)]);
+    }
+  }
+  return line;
+}
+
+// ---------------------------------------------------------------------------
 // Scenery
 
 /** A small repeatable random-number generator, so that a sample looks the same every time. */
@@ -150,10 +197,16 @@ function seeded(seed: number): () => number {
 
 type Range = readonly [number, number];
 
+/** Things whose middles are further apart than this have nothing to do with each other, nor has a track with what stands so far beside it. */
+export const APART = 220;
+export const BESIDE = 150;
+
 interface Setting {
   board?: Board;
   /** It is in China: all that is put on it is taken as it is there. */
   china?: boolean;
+  /** What has been made of its ground. */
+  terrain?: Terrain;
 }
 
 /** Dresses a table. Whatever would not fit where it is put is left out. */
@@ -163,28 +216,42 @@ export class Stage {
   private readonly board: Board;
   /** What a kind of thing is called in the country that the table is in. */
   private readonly local: (kind: string) => string;
+  private readonly terrain?: Terrain;
+  /** Where all of it stands and the tracks lie, so that not everything has to be looked at for whatever comes next. */
+  private readonly near = new Cells<SceneryItem>();
+  private readonly tracks = new Cells<PlacedPiece>();
+  /** The ground as it is before anything stands on it. */
+  private readonly ground: Ground | null;
 
   constructor(
     private readonly pieces: PlacedPiece[],
     seed: number,
-    { board = BOARD, china = false }: Setting = {},
+    { board = BOARD, china = false, terrain }: Setting = {},
   ) {
     this.random = seeded(seed);
     this.board = board;
     this.local = china ? chineseOf : (kind) => kind;
+    this.terrain = terrain;
+    this.ground = terrain ? new Ground({ board, pieces, scenery: [], terrain }) : null;
+    for (const piece of pieces) {
+      const { cx, cy, radius } = pieceTrace(piece);
+      this.tracks.add(piece, cx, cy, radius + BESIDE);
+    }
   }
 
   put(kind: string, at: Pose | null, variant = this.random()): boolean {
     if (!at) return false;
     const item = { id: `sc${this.items.length + 1}`, kind: this.local(kind), pose: at, variant };
-    if (sceneryConflict(item, this.pieces, this.items, this.board)) return false;
+    const { x, y } = at;
+    if (sceneryConflict(item, this.tracks.at(x, y), this.near.at(x, y), this.board, this.ground ? (one) => this.ground!.wouldStand(one) : undefined)) return false;
     this.items.push(item);
+    this.near.add(item, x, y, APART);
     return true;
   }
 
   /** The table with everything on it. */
   get layout(): Layout {
-    return { board: this.board, pieces: this.pieces, scenery: this.items };
+    return { board: this.board, pieces: this.pieces, scenery: this.items, ...(this.terrain && { terrain: this.terrain }) };
   }
 
   /** The same for what goes on top of whatever is there: somebody on a platform, a cart in a field. */
@@ -252,7 +319,7 @@ export class Stage {
       const a = this.random() * Math.PI * 2;
       const at = pose(x + r * Math.cos(a), y + r * Math.sin(a), this.random() * Math.PI * 2);
       // trees may touch, but two trunks in one spot would look like one tree
-      if (this.items.some((s) => Math.hypot(s.pose.x - at.x, s.pose.y - at.y) < 12)) continue;
+      if (this.near.at(at.x, at.y).some((s) => (s.pose.x - at.x) ** 2 + (s.pose.y - at.y) ** 2 < 12 ** 2)) continue;
       this.put(this.random() < 0.85 ? kind : kind === 'tree' ? 'conifer' : 'tree', at);
     }
   }

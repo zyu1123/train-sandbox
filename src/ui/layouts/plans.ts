@@ -28,9 +28,16 @@ function planOfSample({ build }: Sample): Plan {
   return { layout, trains: trains.map(({ at, ...spec }) => onMap(topo, spec, placeTrain(topo, {}, at, trainLength(spec))?.train)) };
 }
 
-/** The samples laid out and ready to be drawn. They never change, so once is enough. */
-let samples: { sample: Sample; plan: Plan }[] | null = null;
-export const samplePlans = () => (samples ??= SAMPLES.map((sample) => ({ sample, plan: planOfSample(sample) })));
+/** The samples laid out and ready to be drawn, as many as there are by now. They never change, so once is enough. */
+let samples: readonly { sample: Sample; plan: Plan }[] = [];
+export const samplePlans = (): typeof samples => samples;
+
+/** Lay out the next one. False if there was none left. */
+export function nextSample(): boolean {
+  const sample = SAMPLES[samples.length];
+  if (sample) samples = [...samples, { sample, plan: planOfSample(sample) }];
+  return !!sample;
+}
 
 /** Neither do those that have been put away, until they are put away again. */
 const known = new WeakMap<SaveData, Plan>();

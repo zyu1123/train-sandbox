@@ -69,7 +69,7 @@ interface Making {
 }
 
 /** `variant` (0–1) picks among the looks that a kind can have. */
-function making({ kind, variant, pose }: Omit<SceneryItem, 'id'>): Making {
+function making({ kind, variant }: Pick<SceneryItem, 'kind' | 'variant'>, above: number): Making {
   switch (kind) {
     case 'house': {
       const [name, second] = houseFor(variant);
@@ -93,7 +93,7 @@ function making({ kind, variant, pose }: Omit<SceneryItem, 'id'>): Making {
     }
     case 'signal':
     case 'signal-home': {
-      const stand = standOf(pose.z);
+      const stand = standOf(above);
       return { name: stand, make: () => signal(kind, stand) };
     }
     default: {
@@ -105,9 +105,9 @@ function making({ kind, variant, pose }: Omit<SceneryItem, 'id'>): Making {
   }
 }
 
-/** What an item looks like. */
-export function sceneryLook(item: Omit<SceneryItem, 'id'>): Look {
-  const { name, make } = making(item);
+/** What an item looks like. A signal so high above the ground hangs on the side of a viaduct. */
+export function sceneryLook(item: Omit<SceneryItem, 'id'>, above = item.pose.z): Look {
+  const { name, make } = making(item, above);
   const size = GROWTH[item.kind];
   return {
     model: once(`look:${item.kind}:${name}`, () => new Later(() => atHome(item.kind, make).model())),
@@ -117,14 +117,14 @@ export function sceneryLook(item: Omit<SceneryItem, 'id'>): Look {
 }
 
 /** The same for one that is in hand, or in a picture: what moves by itself on the table is a part of it. */
-export function wholeLook(item: Omit<SceneryItem, 'id'>): Look {
-  const look = sceneryLook(item);
+export function wholeLook(item: Omit<SceneryItem, 'id'>, above?: number): Look {
+  const look = sceneryLook(item, above);
   const { through } = getSceneryDef(item.kind);
   return through?.level ? { ...look, model: once(`whole:${item.kind}`, () => new Later(() => atHome(item.kind, () => crossing(through.at, true)).model())) } : look;
 }
 
 /** The name of the look that an item has. */
-export const lookName = (kind: string, variant: number): string => making({ kind, variant, pose: { x: 0, y: 0, z: 0, h: 0 } }).name;
+export const lookName = (kind: string, variant: number): string => making({ kind, variant }, 0).name;
 
 const variants = new Map<string, ReadonlyMap<string, number>>();
 /** So many tries find every look that a kind has. */

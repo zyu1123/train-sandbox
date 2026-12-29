@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { Pose } from '../../core/math';
 import { paint, wash } from './ink';
 
@@ -14,8 +14,9 @@ export const PAINT = {
 
 const [BLUE, BROWN, VERMILION, STRAW] = ['#2f66c9', '#5d4f3d', '#c8452e', '#fff1c4'];
 
-/** A wash that goes over the whole of something which is there already, and lies right on every side of it. */
-const over = (color: string, opacity: number): THREE.ShaderMaterial => Object.assign(wash(color, opacity), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+/** A wash that goes over the whole of something which is there already lies right on every side of it. */
+const CLOSE = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
+const over = (color: string, opacity: number): THREE.ShaderMaterial => Object.assign(wash(color, opacity), CLOSE);
 
 /**
  * Washes for what only exists while building: the piece being held, open ends,
@@ -45,6 +46,8 @@ export const MAT = {
   selectedUnder: wash('#8fb4f2'),
   wrongUnder: wash('#ec8f68'),
   mindedUnder: wash('#f2cc68'),
+  /** Track in a tunnel, while somebody builds: see `through`. */
+  buried: wash('#4a3c2d', 0.62),
   /** The stripe along the way the points are set, and along the other. */
   routeSet: wash(STRAW),
   routeIdle: wash('#5f574c'),
@@ -55,6 +58,21 @@ export const MAT = {
   knob: wash('#e6c473'),
   knobMark: wash('#46382b'),
 };
+
+const buried = new Map<THREE.ShaderMaterial, THREE.ShaderMaterial>();
+
+/** What is left of such a wash where something is in front of it: it is meant for what lies in a mountain. */
+export function through(material: THREE.ShaderMaterial): THREE.ShaderMaterial {
+  let faint = buried.get(material);
+  if (!faint) {
+    // and not on what lies open: that would be nothing but its own side in front of it
+    buried.set(material, (faint = over('#000000', 0.5)));
+    const colour: THREE.Vector4 = faint.uniforms.uColour.value.copy(material.uniforms.uColour.value);
+    colour.w *= 0.5;
+    faint.depthFunc = THREE.GreaterDepth;
+  }
+  return faint;
+}
 
 /** Track profile, millimetres above the table. */
 export const TRACK = {

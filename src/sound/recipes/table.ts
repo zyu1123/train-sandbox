@@ -40,6 +40,15 @@ export const TABLE_SOUNDS = {
   },
   /** Something flat: a field, or a length of road. */
   spread: { seconds: 0.36, takes: 3, make: (t) => void tap(t.burst(0, [260, 2600], { rise: 0.05, fall: 0.035 }, 0.3).burst(0.05, [900, 5200], { rise: 0.02, fall: 0.03 }, 0.12), 0.08, 0.5) },
+  /** Earth is piled up or dug away. As long as somebody goes on with that, one of these follows another. */
+  earth: {
+    seconds: 0.5,
+    takes: 3,
+    make: (t) => {
+      t.burst(0, [240, 2300], { rise: 0.11, hold: 0.06, fall: 0.09 }, 0.24);
+      for (let i = 0; i < 8; i++) t.burst(0.05 + 0.3 * t.roll(), [1400, 6500], { rise: 0.003, fall: 0.007 }, t.between(0.04, 0.14));
+    },
+  },
   /** Scenery is taken away. */
   lift: { seconds: 0.26, takes: 3, make: (t) => void rub(tap(t, 0, 0.28), 0.01, 0.14, 0.14, [700, 5000]) },
   /** Everything at once is swept into the box. */

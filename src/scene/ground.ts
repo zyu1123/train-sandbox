@@ -8,7 +8,7 @@ import { PAINT } from './drawing/look';
 export const BOARD_THICKNESS = 30;
 
 /** So much of the board is left bare along its edges, which shows where the table ends when it is seen from far off. */
-const RIM = 4;
+export const RIM = 4;
 
 const flat = (width: number, depth: number, x: number, z: number): THREE.BufferGeometry => new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(x, 0, z);
 
@@ -44,7 +44,7 @@ export function sheetPlane(coating: Paint): THREE.Mesh {
 }
 
 /** The grid shows the module that the straights are cut to. */
-const GRID = 70;
+export const GRID = 70;
 
 /** The lines of the grid that fall on the table. They stay where they are when it is made larger. */
 export function gridLines({ west, east, south, north }: Board): THREE.BufferGeometry {

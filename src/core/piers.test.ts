@@ -5,12 +5,13 @@ import { LEVEL, SPACING } from './pieces';
 import { type Pier, piersOf, piersUnder } from './piers';
 import { Track } from './samples/kit';
 
-/** The piers under a line that begins up in the air, from its beginning on. */
-function under(plan: string): Pier[] {
-  const track = new Track();
-  track.line(pose(0, 0, 0, LEVEL), plan);
-  return piersUnder(track.pieces).sort((a, b) => a.x - b.x);
+/** A line that begins up in the air, and the piers under it from its beginning on. */
+function track(plan: string): Track {
+  const made = new Track();
+  made.line(pose(0, 0, 0, LEVEL), plan);
+  return made;
 }
+const under = (plan: string): Pier[] => piersUnder(track(plan).pieces).sort((a, b) => a.x - b.x);
 const forms = (plan: string) => under(plan).map(({ form }) => form);
 
 describe('what stands under a bridge', () => {
@@ -32,6 +33,15 @@ describe('what stands under a bridge', () => {
   it('is nothing under arches, which have legs of their own, even where another bridge joins them', () => {
     expect(forms('AR140*3')).toEqual([]);
     expect(under('HS140 AR140 AR70 HS280').map(({ x }) => x)).toEqual([0, 630]);
+  });
+
+  it('is under the legs of arches as well where the ground is lower than the table', () => {
+    const { pieces } = track('HS140 AR140*2 HS280');
+    const bed = (x: number) => (x > 200 && x < 500 ? -20 : 0);
+    const [joint, end] = piersUnder(pieces, bed).filter(({ form }) => form === 'own');
+    // the first arch begins at 140 and the second at 280
+    expect([joint, end]).toMatchObject([{ x: 280, both: true, foot: -21 }, { x: 420, both: false, foot: -21 }]);
+    for (const { z, seat, foot } of [joint, end]) expect(z - seat - foot).toBeGreaterThan(21);
   });
 
   it('is as high as the bridge is not deep, and has a ledge for a truss that hangs down beside something shallower', () => {
@@ -67,6 +77,6 @@ describe('what stands under a bridge', () => {
   it('is not there at all where the line lies on the table', () => {
     const track = new Track();
     track.line(pose(0, 0), 'S280 DS280 HS280 TN280');
-    expect(track.pieces.flatMap(piersOf)).toEqual([]);
+    expect(track.pieces.flatMap((piece) => piersOf(piece))).toEqual([]);
   });
 });

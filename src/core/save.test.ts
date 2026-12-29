@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { BOARD } from './board';
 import { SAMPLES } from './samples';
 import { LONGEST_NAME, type SaveData, fileNameOf, parseFile, parseSave, serializeFile, serializeSave, tidyName } from './save';
+import { keyOf, tileOf } from './terrain/field';
+
+/** A hill of 20 mm at one corner of a tile, and a hole of 5 mm. */
+const near = new Map([[keyOf(-2, 1), tileOf(Int16Array.from({ length: 256 }, (_, i) => (i === 40 ? 20 * 64 : i === 90 ? -5 * 64 : 0)))!]]);
 
 describe('saving', () => {
   const { layout } = SAMPLES[0].build();
@@ -22,6 +26,15 @@ describe('saving', () => {
       boxed: { type: 'd51', livery: 'blue', cars: 6 },
     };
     expect(parseSave(serializeSave(data))).toEqual(data);
+    expect(parseSave(serializeSave({ ...data, terrain: near }))).toEqual({ ...data, terrain: near });
+  });
+
+  it('can still be read by the version before, as long as the ground is level', () => {
+    const data: SaveData = { ...layout, switches: {}, held: [], trains: [], chosen: null, boxed: { type: 'd51', livery: 'blue', cars: 6 } };
+    expect(JSON.parse(serializeSave(data)).version).toBe(5);
+    expect(JSON.parse(serializeSave({ ...data, terrain: near })).version).toBe(6);
+    // and one of that version has none
+    expect(parseSave(serializeSave(data))).not.toHaveProperty('terrain');
   });
 
   it('has the usual table where none was written down, or none that there can be', () => {
@@ -62,7 +75,7 @@ describe('saving', () => {
   it('refuses text that is not a layout', () => {
     expect(parseSave('')).toBeNull();
     expect(parseSave('{"version":1}')).toBeNull();
-    expect(parseSave('{"version":6,"pieces":[]}')).toBeNull();
+    expect(parseSave('{"version":7,"pieces":[]}')).toBeNull();
     expect(parseSave('{"version":2,"pieces":[{"id":"a","def":"S999","pose":{"x":0,"y":0,"z":0,"h":0}}]}')).toBeNull();
     expect(parseSave('{"version":2,"pieces":[{"id":"a","def":"S280","pose":{"x":0,"y":null,"z":0,"h":0}}]}')).toBeNull();
   });
@@ -128,6 +141,7 @@ describe('a layout as a file', () => {
     expect(parseFile(serializeFile({ name: '江边的小镇', time: 1_798_350_000_000, data }))).toEqual({ name: '江边的小镇', time: 1_798_350_000_000, data });
     expect(parseFile(serializeFile({ name: '', time: 0, spare: true, data }))).toEqual({ name: '', time: 0, spare: true, data });
     expect(JSON.parse(file({})).app).toBe('train-sandbox');
+    expect(parseFile(serializeFile({ name: '山', time: 5, data: { ...data, terrain: near } }))).toEqual({ name: '山', time: 5, data: { ...data, terrain: near } });
   });
 
   it('is read from the table of an earlier version as well, which had no name', () => {

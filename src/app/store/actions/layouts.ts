@@ -1,3 +1,4 @@
+import { isBare } from '../../../core/layout';
 import { sampleById } from '../../../core/samples';
 import { type LayoutFile, type Unreadable, parseFile, tidyName } from '../../../core/save';
 import { dropCursor } from '../cursor';
@@ -18,15 +19,13 @@ const UNREADABLE: Record<Unreadable, string> = {
   broken: '不是火车沙盘的布局，或者已经损坏了',
 };
 
-const isBare = ({ layout }: State): boolean => !layout.pieces.length && !layout.scenery.length;
-
 /** The day and the time, as the name of a table to which nobody has given one. */
 const today = (time: number): string => new Date(time).toLocaleString('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** Would nothing be left of the table if it were cleared now? */
 function isUnkept(s: State): boolean {
   const from = homeOf(s) ?? (s.origin && sampleById(s.origin.id));
-  return !isBare(s) && !(from && s.origin?.layout === s.layout);
+  return !isBare(s.layout) && !(from && s.origin?.layout === s.layout);
 }
 
 type Doings = 'clearTable' | 'loadSample' | 'keep' | 'openKept' | 'renameKept' | 'discard' | 'bringIn' | 'setNaming' | 'lookAgain' | 'movePlace';
@@ -82,11 +81,11 @@ export const layouts: Slice<Doings> = (set, get) => {
   return {
     clearTable: () => {
       dropCursor();
-      if (isBare(get())) return;
+      if (isBare(get().layout)) return;
       const told = rescue('桌面已清空');
       set((s) => ({
         ...remember(s, true),
-        ...withLayout({ ...s.layout, pieces: [], scenery: [] }, s),
+        ...withLayout({ board: s.layout.board, pieces: [], scenery: [] }, s),
         origin: null,
         toast: told,
       }));
@@ -99,7 +98,7 @@ export const layouts: Slice<Doings> = (set, get) => {
 
     keep: (anew = false) => {
       const s = get();
-      if (isBare(s)) {
+      if (isBare(s.layout)) {
         s.notify('桌面还是空的，没有什么可存');
         return;
       }

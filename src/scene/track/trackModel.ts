@@ -30,6 +30,7 @@ class TrackModel {
   /** Everything there is of the piece. */
   readonly model: Model = new Later(() => this.built.model);
   private own?: { model: Model; shape: THREE.BufferGeometry };
+  private bare?: THREE.BufferGeometry;
   private lines?: THREE.BufferGeometry[];
 
   constructor(private readonly def: PieceDef) {}
@@ -46,6 +47,13 @@ class TrackModel {
   /** Its bed, its rails and the outside of what carries it, without their paint, for a piece that is held or picked out. */
   get shape(): THREE.BufferGeometry {
     return this.built.shape;
+  }
+
+  /** The same without the hill that is over some pieces: all that there is to be seen of them inside a mountain. */
+  get line(): THREE.BufferGeometry {
+    if (this.def.frame !== 'tunnel') return this.shape;
+    const kit = new Assembly();
+    return (this.bare ??= joined([...bed(kit, this.def), ...rails(kit, this.def)].map(solidOnly)));
   }
 
   /** A piece with points in it: a stripe between the rails along each of its paths, to show which way the points lie. */

@@ -7,6 +7,7 @@ import type { Layout, PlacedPiece, SceneryItem, Topology, TrackPoint } from '../
 import type { Blocked } from '../../core/laying';
 import type { Pose } from '../../core/math';
 import { type SceneryConflict, isChinaAt } from '../../core/scenery';
+import type { Brush, Size, Spot } from '../../core/terrain/brush';
 import type { TrainState, TurnoutThrow } from '../../core/train';
 import { countryOf, trainType } from '../../data/trains';
 import type { Train, TrainSpec } from '../fleet';
@@ -41,7 +42,9 @@ export type Tool =
    * nothing near by, and `turn` how many times it has been turned while it did.
    * If it has a `china`, it is that instead wherever it is China.
    */
-  | (InHand & { type: 'scenery'; rot: number; turn: number; china?: InHand });
+  | (InHand & { type: 'scenery'; rot: number; turn: number; china?: InHand })
+  /** Holding something to work on the ground with. */
+  | { type: 'terrain'; brush: Brush };
 
 /** The piece of track under the cursor that a click would put down. */
 export interface Ghost {
@@ -142,6 +145,8 @@ export interface State {
   naming: string | null;
 
   tool: Tool;
+  /** How large whatever is that the ground is worked on with. */
+  brushSize: Size;
   ghost: Ghost | null;
   prop: PropGhost | null;
   /** The id of the selected piece of track or scenery. */
@@ -174,12 +179,21 @@ export interface State {
   pickPart(def: string): void;
   /** Take a piece of scenery in hand, and what it is in China if that is another kind. */
   pickScenery(what: Wish, china?: Wish): void;
-  /** R: turn what is held, or have it join another way round if it is snapped. */
+  /** R: turn what is held, or have it join another way round if it is snapped. A brush gets larger or smaller. */
   turn(sign: 1 | -1): void;
   /** F: hold the piece of track by its next end. */
   flip(): void;
   /** Lay the track that is held uphill (1), downhill (-1) or level from here on. */
   setSlope(slope: -1 | 0 | 1): void;
+  /** Take in hand what the ground is worked on with, or put it back. */
+  pickBrush(brush: Brush): void;
+  setBrushSize(size: Size): void;
+  /** Go over the ground with it from one spot to another, which may be the same, for so many seconds. */
+  stroke(from: Spot, to: Spot, seconds: number): void;
+  /** The button is let go. All that has been done since it was pressed is undone at once. */
+  endStroke(): void;
+  /** Make all of the ground as level as the table was. */
+  levelAll(): void;
   /**
    * Where the mouse points on the table. `lean` is how far from there its line
    * of sight passes for every millimetre above the table, which tells what it

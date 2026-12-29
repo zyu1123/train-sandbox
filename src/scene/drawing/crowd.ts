@@ -15,6 +15,10 @@ export interface Placed {
   flat?: boolean;
 }
 
+/** Is it the same thing in the same place? */
+const isSame = (a: Placed, b: Placed): boolean =>
+  a === b || (a.id === b.id && a.fit === b.fit && a.pose.x === b.pose.x && a.pose.y === b.pose.y && a.pose.z === b.pose.z && a.pose.h === b.pose.h);
+
 /** What draws many copies at a time of what is made of each material. */
 const CROWDED = new Map<THREE.Material, THREE.Material>([[INK, CROWD_INK], [STREET, CROWD_STREET]]);
 
@@ -24,7 +28,7 @@ const holder = new THREE.Object3D();
 export class Crowd {
   readonly group = new THREE.Group();
   /** For each model, the mesh that draws every copy of it, and what each copy is. */
-  private readonly meshes = new Map<Model, { mesh: THREE.InstancedMesh; owners: string[] }>();
+  private readonly meshes = new Map<Model, { mesh: THREE.InstancedMesh; shown: Placed[] }>();
   /** What cannot be shown yet, by its model. */
   private missing: [model: Model, alike: Placed[]][] = [];
 
@@ -54,7 +58,13 @@ export class Crowd {
   }
 
   private put(model: Model, alike: Placed[]): void {
-    let mesh = this.meshes.get(model)?.mesh;
+    const before = this.meshes.get(model);
+    // most of them stay where they are when anything on the table changes
+    if (before?.shown.length === alike.length && alike.every((thing, i) => isSame(thing, before.shown[i]))) {
+      before.shown = alike;
+      return;
+    }
+    let mesh = before?.mesh;
     if (mesh && mesh.instanceMatrix.count < alike.length) {
       this.drop(model, mesh);
       mesh = undefined;
@@ -81,18 +91,18 @@ export class Crowd {
     target.count = alike.length;
     target.instanceMatrix.needsUpdate = true;
     target.computeBoundingSphere();
-    this.meshes.set(model, { mesh: target, owners: alike.map(({ id }) => id) });
+    this.meshes.set(model, { mesh: target, shown: alike });
   }
 
   /** What a copy drawn by one of the meshes is. */
   owner(mesh: THREE.Object3D, copy: number | undefined): string | null {
     if (copy === undefined) return null;
-    for (const entry of this.meshes.values()) if (entry.mesh === mesh) return entry.owners[copy] ?? null;
+    for (const entry of this.meshes.values()) if (entry.mesh === mesh) return entry.shown[copy]?.id ?? null;
     return null;
   }
 
   has(id: string): boolean {
-    return [...this.meshes.values()].some(({ owners }) => owners.includes(id));
+    return [...this.meshes.values()].some(({ shown }) => shown.some((thing) => thing.id === id));
   }
 
   dispose(): void {

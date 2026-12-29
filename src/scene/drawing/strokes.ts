@@ -204,6 +204,64 @@ vec3 inkTurf(vec2 p) {
   return colour * (1.0 - 0.05 * rim);
 }
 
+/** How level the ground is here, 1 if it is quite, and how deep the water on it, or less than nothing where there is none. */
+float inkLevel;
+float inkDeep;
+
+/** A thin wash that begins where \`x\` passes \`from\`, with a darker rim along its edge. */
+vec3 inkWash(vec3 under, vec3 colour, float x, float from, float soft) {
+  float part = (x - from) / soft;
+  return mix(under, colour, clamp(part, 0.0, 1.0)) * (1.0 - 0.06 * max(0.0, 1.0 - abs(part - 0.5) * 1.1));
+}
+
+/**
+ * The ground where somebody has shaped it: grass on the flanks of a hill, bare
+ * rock where they are steep, and sand by the water, which is darker where it is
+ * deep.
+ */
+vec3 inkLand(vec3 p) {
+  vec3 colour;
+  if (inkDeep > -0.5) {
+    float uneven = inkField(p.xz / 13.0) - 0.5;
+    colour = inkWash(vec3(0.640, 0.737, 0.730), vec3(0.576, 0.690, 0.698), inkDeep, 2.0 + 1.2 * uneven, 0.35);
+    colour = inkWash(colour, vec3(0.525, 0.647, 0.663), inkDeep, 5.6 + 2.2 * uneven, 0.35);
+  } else {
+    colour = inkTurf(p.xz);
+    float uneven = inkField(p.xz / 21.0) + 0.5 * inkField(p.xz / 7.0 + 9.0) - 0.75;
+    float steep = 1.0 - inkLevel;
+    colour = inkWash(colour, vec3(0.745, 0.757, 0.600), steep, 0.10 + 0.10 * uneven, 0.018);
+    colour = inkWash(colour, vec3(0.788, 0.757, 0.647), steep, 0.34 + 0.14 * uneven, 0.022);
+    colour = inkWash(colour, vec3(0.835, 0.773, 0.624), -p.y, 5.5 + 5.0 * uneven, 0.5);
+  }
+  return colour;
+}
+
+/** Ledges in the rock, drawn here and there. */
+float inkLedges(vec3 p) {
+  vec4 wave = inkSlopes(vec3(p.x, 0.0, p.z) * 0.045);
+  float x = p.y + (wave.x - 0.5) * 16.0;
+  vec3 slope = vec3(0.0, 1.0, 0.0) + 16.0 * 0.045 * vec3(wave.y, 0.0, wave.w);
+  return inkStrokes(x, inkChange(slope), 7.0, 0.8) * smoothstep(0.42, 0.60, inkNoise(p * vec3(0.05, 0.11, 0.05) + 7.0));
+}
+
+/** Small waves: a short stroke here and there, and two of them where there is room. */
+float inkRipples(vec2 p, float mm) {
+  const vec2 CELL = vec2(19.0, 8.5);
+  float drawn = 0.0;
+  if (mm < 1.9) {
+    p.x += 9.5 * mod(floor(p.y / CELL.y), 2.0);
+    vec2 id = floor(p / CELL);
+    if (inkHash(vec3(id, 21.0)) < 0.46) {
+      vec2 at = (fract(p / CELL) - 0.5) * CELL;
+      at -= (vec2(inkHash(vec3(id, 22.0)), inkHash(vec3(id, 23.0))) - 0.5) * vec2(6.0, 3.0);
+      float half_ = 3.0 + 2.6 * inkHash(vec3(id, 24.0));
+      at.y += 0.35 * cos(at.x * 1.1);
+      drawn = inkLine(max(abs(at.y), abs(at.x) - half_) / mm, 0.8) * (1.0 - smoothstep(1.1, 1.9, mm));
+    }
+  }
+  return drawn;
+}
+
 /** Blocks of stone laid across a street in courses, each half a block on from the last. */
 float inkSetts(vec2 p) {
   const vec2 BLOCK = vec2(1.9, 3.4);
@@ -268,7 +326,12 @@ float inkMark(float mark, vec3 p, float light) {
     if (mark == PLAIN) {
       drawn = hatch;
     } else if (mark == TURF) {
-      drawn = max(0.8 * hatch, inkTufts(p.xz, inkMm));
+      if (inkDeep > -0.5) {
+        drawn = max(0.5 * hatch, 0.55 * inkRipples(p.xz, inkMm));
+      } else {
+        drawn = max(0.8 * hatch, inkTufts(p.xz, inkMm) * smoothstep(0.78, 0.92, inkLevel));
+        if (inkLevel < 0.76) drawn = max(drawn, 0.5 * inkLedges(p) * (1.0 - smoothstep(0.60, 0.76, inkLevel)));
+      }
     } else if (mark == GROUND) {
       // tufts are laid out on the map, and would be drawn out long on the flanks of a hill
       float level = abs(normalize(cross(inkRight, inkUp)).y);

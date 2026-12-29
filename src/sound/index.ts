@@ -3,7 +3,7 @@ import { crossingsOf } from '../core/crossings';
 import { Ambience } from './ambience';
 import { Bells } from './bells';
 import { Clock } from './clock';
-import { LOUD, USUAL, eventsOf } from './events';
+import { APART, LOUD, USUAL, eventsOf } from './events';
 import { hear } from './hearing';
 import { Mixer } from './mixer';
 import { useSettings } from './settings';
@@ -125,11 +125,17 @@ export function blow(on: boolean): boolean {
   return audible && all > 0 && trains > 0;
 }
 
+/** When each of those sounds was last heard that must not come too often. */
+const heardAt = new Map<string, number>();
+
 /** What has been done to the table. */
 function changed(s: State, before: State): void {
   if (!sounding?.audible) return;
   for (const { name, spot, gain = 1 } of eventsOf(s, before)) {
     answered = true;
+    const apart = APART[name];
+    if (apart && sounding.mixer.now - (heardAt.get(name) ?? -Infinity) < apart) continue;
+    if (apart) heardAt.set(name, sounding.mixer.now);
     const heard = spot && moment ? hear(moment.ears, spot) : undefined;
     // it is under one's own hands, however far away the camera is
     sounding.mixer.play(name, 'desk', { heard: heard && { ...heard, gain: 0.5 + 0.5 * heard.gain, dull: 18000 }, gain: gain * (LOUD[name] ?? USUAL) });

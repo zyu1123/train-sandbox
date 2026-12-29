@@ -4,12 +4,15 @@ import { insideBoard, overlapsAny } from '../conflict';
 import { buildTopology } from '../layout';
 import { compose } from '../math';
 import { pathPoseAt } from '../path';
-import { getDef } from '../pieces';
-import { sceneryConflict, trackHitsScenery } from '../scenery';
+import { PIECES, getDef } from '../pieces';
+import { SCENERY, TRACK_CLEARANCE, roomFor, sceneryConflict } from '../scenery';
 import { STAND_OFF, blockOf, signalsAt, signalsOn } from '../signals';
+import { damming } from '../terrain/changes';
+import { groundOf } from '../terrain/ground';
 import { PASSING, holdOf, inTheWay, trackBeyond, trackUnder } from '../traffic';
 import { advance, consistLength, placeTrain, poseOnRoute } from '../train';
 import { SAMPLES, sampleById } from '.';
+import { APART, BESIDE } from './kit';
 
 describe.each(SAMPLES.map((s) => [s.id, s] as const))('the sample "%s"', (_, sample) => {
   const { layout, trains } = sample.build();
@@ -23,10 +26,10 @@ describe.each(SAMPLES.map((s) => [s.id, s] as const))('the sample "%s"', (_, sam
     for (const piece of layout.pieces) {
       expect(insideBoard(piece, layout.board)).toBe(true);
       expect(overlapsAny(piece, layout.pieces)).toBe(false);
-      expect(trackHitsScenery(piece, layout.scenery)).toBe(false);
     }
+    const ground = groundOf(layout);
     for (const item of layout.scenery) {
-      expect(sceneryConflict(item, layout.pieces, layout.scenery, layout.board)).toBeNull();
+      expect(sceneryConflict(item, layout.pieces, layout.scenery, layout.board, (one) => ground.standing(one)), item.kind).toBeNull();
     }
   });
 
@@ -95,6 +98,16 @@ describe.each(SAMPLES.map((s) => [s.id, s] as const))('the sample "%s"', (_, sam
   });
 });
 
+describe('the sample with the mountains', () => {
+  const { layout } = sampleById('valley')!.build();
+
+  it('has a tunnel through each of them, and no bank that dams the river between them', () => {
+    const { bores, gates } = groundOf(layout).tunnels;
+    expect([bores.length, gates.length]).toEqual([2, 4]);
+    expect(damming(layout.terrain, layout.pieces)).toEqual([]);
+  });
+});
+
 describe('the list of samples', () => {
   it('has names and descriptions, all different', () => {
     for (const field of ['id', 'name', 'about'] as const) {
@@ -102,6 +115,13 @@ describe('the list of samples', () => {
     }
     expect(sampleById('town')).toBe(SAMPLES[0]);
     expect(sampleById('nowhere')).toBeUndefined();
+  });
+
+  it('is made by looking far enough round whatever is put on a table', () => {
+    const furthest = Math.max(...SCENERY.map(({ footprint: fp }) => (fp.shape === 'circle' ? fp.r : Math.hypot(fp.w, fp.d) / 2)));
+    const clear = Math.max(...SCENERY.map(({ clearance = TRACK_CLEARANCE }) => clearance), ...PIECES.map(roomFor));
+    expect(2 * furthest).toBeLessThan(APART);
+    expect(furthest + clear).toBeLessThan(BESIDE);
   });
 
   it('shows every kind of train that needs its own sort of line, and every kind of track', () => {
@@ -112,6 +132,6 @@ describe('the list of samples', () => {
 
   it('has signals where trains share a line, and none where they are shown in the cab or where there is hardly room for one train', () => {
     const signalled = SAMPLES.filter((s) => s.build().layout.scenery.some(({ kind }) => kind.startsWith('signal'))).map(({ id }) => id);
-    expect(signalled.sort()).toEqual(['branch', 'eight', 'flyover', 'hub', 'old-town', 'town', 'yard']);
+    expect(signalled.sort()).toEqual(['branch', 'eight', 'flyover', 'hub', 'old-town', 'town', 'valley', 'yard']);
   });
 });

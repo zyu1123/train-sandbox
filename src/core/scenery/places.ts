@@ -14,6 +14,9 @@ interface Lean {
 }
 const UPRIGHT: Lean = { x: 0, y: 0 };
 
+/** What lies so far below the ground that hides it is still pointed at: a track in a cutting is, by its slopes. */
+const HIDDEN = 12;
+
 // ---------------------------------------------------------------------------
 // Beside the track
 
@@ -61,12 +64,13 @@ function goesBeside({ hangs }: NonNullable<SceneryDef['trackside']>, track: Piec
   return onTheGround(track, heights);
 }
 
-/** The spot of the track nearest to where somebody points, among the pieces that will do, and which piece it is on. */
-function nearestSpot(pieces: Iterable<PlacedPiece>, x: number, y: number, within: number, lean: Lean, will: (track: PieceDef, heights: readonly number[]) => boolean, straightOnly: boolean) {
+/** The spot of the track nearest to where somebody points, among the pieces that will do, and which piece it is on. Nobody sees further than to the ground, which their line of sight meets at the height of `floor`. */
+function nearestSpot(pieces: Iterable<PlacedPiece>, x: number, y: number, within: number, lean: Lean, floor: number, will: (track: PieceDef, heights: readonly number[]) => boolean, straightOnly: boolean) {
   let best: { piece: PlacedPiece; path: number; s: number; dist: number } | null = null;
   for (const piece of pieces) {
     const { cx, cy, radius, heights } = pieceTrace(piece);
-    const high = heights[heights.length >> 1];
+    const high = Math.max(heights[heights.length >> 1], floor);
+    if (high > heights[heights.length >> 1] + HIDDEN) continue;
     const [px, py] = [x + lean.x * high, y + lean.y * high];
     if (Math.hypot(px - cx, py - cy) > radius + within || !will(getDef(piece.def), heights)) continue;
     const hit = nearestOnPiece(piece, px, py, straightOnly ? isStraight : undefined);
@@ -83,18 +87,19 @@ const isLeft = (on: Pose, x: number, y: number): boolean => seenFrom(on, x, y).y
  * nearest track within `within`, on the cursor's side of it, facing the
  * rails. Null if no suitable track is that near. `lean` is how far from there
  * the line of sight passes for every millimetre above the table, for those that
- * hang on the side of a viaduct.
+ * hang on the side of a viaduct, and `floor` how high it ends.
  */
-export function tracksidePose(pieces: Iterable<PlacedPiece>, x: number, y: number, def: SceneryDef, within: number, lean = UPRIGHT): Pose | null {
+export function tracksidePose(pieces: Iterable<PlacedPiece>, x: number, y: number, def: SceneryDef, within: number, lean = UPRIGHT, floor = 0): Pose | null {
   const side = def.trackside;
   if (!side) return null;
-  const best = nearestSpot(pieces, x, y, within, lean, (track, heights) => offsetBeside(track, def) !== null && goesBeside(side, track, heights), side.straightOnly);
+  const best = nearestSpot(pieces, x, y, within, lean, floor, (track, heights) => offsetBeside(track, def) !== null && goesBeside(side, track, heights), side.straightOnly);
   if (!best) return null;
 
   const path = getDef(best.piece.def).paths[best.path];
   const s = side.step ? clamp(Math.round(best.s / side.step) * side.step, 0, path.len) : best.s;
   const on = compose(best.piece.pose, pathPoseAt(path, s));
-  return besideAt(best.piece, { path: best.path, s }, isLeft(on, x + lean.x * on.z, y + lean.y * on.z), def);
+  const high = Math.max(on.z, floor);
+  return besideAt(best.piece, { path: best.path, s }, isLeft(on, x + lean.x * high, y + lean.y * high), def);
 }
 
 /**
@@ -118,10 +123,10 @@ export function standBack(scenery: SceneryItem[], pieces: PlacedPiece[]): Scener
 const about = (at: Pose, turned: boolean): Pose => (turned ? { ...at, h: normAngle(at.h + Math.PI) } : at);
 
 /** Where an item stands that the track runs through: over the nearest track on the ground, with its front along it. */
-export function throughPose(pieces: readonly PlacedPiece[], x: number, y: number, def: SceneryDef, within: number, turned = false): Pose | null {
+export function throughPose(pieces: readonly PlacedPiece[], x: number, y: number, def: SceneryDef, within: number, turned = false, floor = 0): Pose | null {
   const { through } = def;
   if (!through) return null;
-  const best = nearestSpot(pieces, x, y, within, UPRIGHT, (track, heights) => (track.kind === 'straight' || track.kind === 'curve') && !track.half && onTheGround(track, heights), false);
+  const best = nearestSpot(pieces, x, y, within, UPRIGHT, floor, (track, heights) => (track.kind === 'straight' || track.kind === 'curve') && !track.half && onTheGround(track, heights), false);
   if (!best) return null;
   const on = compose(best.piece.pose, pathPoseAt(getDef(best.piece.def).paths[best.path], best.s));
   // what faces along the track has its right-hand side to the right of it
@@ -239,29 +244,33 @@ interface Table {
 /**
  * Where an item goes that is held at (x, y), if there is something near that
  * it belongs to. Null if there is not. `turn` is how many times it has been
- * turned since, which has it join another way round.
+ * turned since, which has it join another way round. The line of sight meets
+ * the ground at the height of `floor`.
  */
-export function placeFor(def: SceneryDef, { pieces, scenery }: Table, x: number, y: number, lean: Lean, turn = 0): Pose | null {
+export function placeFor(def: SceneryDef, { pieces, scenery }: Table, x: number, y: number, lean: Lean, turn = 0, floor = 0): Pose | null {
   const turned = turn % 2 === 1;
+  const [px, py] = [x + lean.x * floor, y + lean.y * floor];
   return (
-    tracksidePose(pieces, x, y, def, TRACKSIDE_REACH, lean) ??
-    throughPose(pieces, x, y, def, THROUGH_REACH, turned) ??
-    linkedPose(scenery, x, y, def, LINK_REACH, turn) ??
-    lanePose(scenery, x, y, def, turned)
+    tracksidePose(pieces, x, y, def, TRACKSIDE_REACH, lean, floor) ??
+    throughPose(pieces, px, py, def, THROUGH_REACH, turned, floor) ??
+    linkedPose(scenery, px, py, def, LINK_REACH, turn) ??
+    lanePose(scenery, px, py, def, turned)
   );
 }
 
 /**
  * Where an item goes that belongs to nothing near by: wherever it is put, on
  * what is there. Whoever points at the top of a platform points at a spot on
- * the table behind it, as far as `lean` tells.
+ * the table behind it, as far as `lean` tells. If there are hills, the ground is
+ * met at the height of `floor`, and `standing` says how high other things are.
  */
-export function loosePose(def: SceneryDef, { scenery }: Pick<Table, 'scenery'>, x: number, y: number, h: number, lean = UPRIGHT): Pose {
-  let at = pose(x, y, h);
+export function loosePose(def: SceneryDef, { scenery }: Pick<Table, 'scenery'>, x: number, y: number, h: number, lean = UPRIGHT, floor = 0, standing = (_: SceneryItem): number => 0): Pose {
+  let at = pose(x + lean.x * floor, y + lean.y * floor, h);
   for (const under of scenery) {
     const { sort, top = 0 } = getSceneryDef(under.kind);
     if (top <= at.z || !def.on?.includes(sort)) continue;
-    const [px, py] = [x + lean.x * top, y + lean.y * top];
+    const high = standing(under) + top;
+    const [px, py] = [x + lean.x * high, y + lean.y * high];
     if (footprintDistance(under, px, py) === 0) at = pose(px, py, h, top);
   }
   return at;

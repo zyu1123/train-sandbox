@@ -8,6 +8,7 @@ import { type Block, blockOf, hasTrack } from '../../core/signals';
 import { pointing, useCrowd } from '../crowds';
 import { MAT } from '../drawing/look';
 import { sceneryLook } from '../scenery/looks';
+import { useGround } from '../terrain/useGround';
 import { chevrons } from './chevrons';
 import { Handles } from './handles';
 import { lampsLit } from './model';
@@ -19,8 +20,7 @@ function active(): boolean {
 }
 
 /** The lamps that are lit. They are apart from the signals, which stay as they are while the trains go by. */
-function Lamps() {
-  const signals = useStore((s) => s.topo.signals);
+function Lamps({ signals }: { signals: readonly SceneryItem[] }) {
   const aspects = useStore((s) => s.aspects);
   const lamps = useMemo(
     () =>
@@ -62,9 +62,12 @@ function Guarded() {
 }
 
 export function Signals() {
-  const signals = useStore((s) => s.topo.signals);
+  const all = useStore((s) => s.topo.signals);
+  const ground = useGround();
+  // there are none in a tunnel
+  const signals = useMemo(() => (ground.isLevel ? all : all.filter((signal) => !ground.covers(signal))), [all, ground]);
   const height = useThree((s) => s.size.height);
-  const crowd = useCrowd(useMemo(() => signals.map((signal) => ({ id: signal.id, pose: signal.pose, ...sceneryLook(signal) })), [signals]));
+  const crowd = useCrowd(useMemo(() => signals.map((signal) => ({ id: signal.id, pose: signal.pose, ...sceneryLook(signal, ground.under(signal.pose)) })), [signals, ground]));
   const handles = useMemo(() => new Handles(), []);
   const handlers = useMemo(() => pointing(handles, active, useStore.getState().clickScenery), [handles]);
   useLayoutEffect(() => void Object.assign(handles, { signals, height }), [handles, signals, height]);
@@ -72,7 +75,7 @@ export function Signals() {
     <>
       <primitive object={crowd.group} />
       <primitive object={handles} {...handlers} />
-      <Lamps />
+      <Lamps signals={signals} />
       <Guarded />
     </>
   );

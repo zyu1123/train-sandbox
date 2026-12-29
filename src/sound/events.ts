@@ -1,10 +1,11 @@
 import { type Train, sim } from '../app/fleet';
 import type { State } from '../app/store';
-import type { Layout, PlacedPiece, SceneryItem } from '../core/layout';
+import { type Layout, type PlacedPiece, type SceneryItem, isBare } from '../core/layout';
 import { compose } from '../core/math';
 import { pathPoseAt } from '../core/path';
 import { getDef, isSteel } from '../core/pieces';
 import { type Sort, sortOf } from '../core/scenery';
+import { TILE, type Terrain, columnOf, rowOf } from '../core/terrain/field';
 import { poseOnRoute } from '../core/train';
 import type { Spot } from './hearing';
 import type { SoundName } from './recipes';
@@ -23,9 +24,11 @@ interface Event {
 
 /** How loud these are, beside those that are of the usual loudness. Small things are soft, and what comes often is softer. */
 export const LOUD: Partial<Record<SoundName, number>> = {
-  press: 0.3, stamp: 0.5, notch: 0.16, turn: 0.22, pick: 0.3, found: 0.1, lever: 0.34, page: 0.3, open: 0.26, close: 0.26, brush: 0.3, lift: 0.4, unlay: 0.42, relay: 0.34, points: 0.5, refuse: 0.4,
+  press: 0.3, stamp: 0.5, earth: 0.3, notch: 0.16, turn: 0.22, pick: 0.3, found: 0.1, lever: 0.34, page: 0.3, open: 0.26, close: 0.26, brush: 0.3, lift: 0.4, unlay: 0.42, relay: 0.34, points: 0.5, refuse: 0.4,
 };
 export const USUAL = 0.55;
+/** What goes on for as long as a hand is at it is heard no more often than after so many seconds. */
+export const APART: Partial<Record<SoundName, number>> = { earth: 0.3 };
 
 /** With more things than this put down or taken away at a time it is a whole table. */
 const MANY = 6;
@@ -54,13 +57,22 @@ const PLANTS: readonly Sort[] = ['tree', 'conifer', 'shrub'];
 const FLAT: readonly Sort[] = ['field', 'road', 'water'];
 const stood = ({ kind }: SceneryItem): SoundName => (PLANTS.includes(sortOf(kind)) ? 'plant' : FLAT.includes(sortOf(kind)) ? 'spread' : 'stand');
 
+/** Where somebody has worked on the ground: one of the parts of it that are not as they were. Null if there is none. */
+function worked(now: Terrain = new Map(), before: Terrain = new Map()): Spot | null {
+  if (now === before) return null;
+  const key = [...now.keys()].find((one) => now.get(one) !== before.get(one)) ?? [...before.keys()].find((one) => !now.has(one));
+  return key === undefined ? null : { x: (columnOf(key) + 0.5) * TILE, y: (rowOf(key) + 0.5) * TILE, z: 0 };
+}
+
 function building(now: Layout, before: Layout): Event[] {
   const [laidDown, takenUp] = [without(now.pieces, before.pieces), without(before.pieces, now.pieces)];
   const [stoodUp, takenAway] = [without(now.scenery, before.scenery), without(before.scenery, now.scenery)];
   if (laidDown.length + takenUp.length + stoodUp.length + takenAway.length > MANY) {
-    return [{ name: now.pieces.length + now.scenery.length ? 'setUp' : 'sweep' }];
+    return [{ name: isBare(now) ? 'sweep' : 'setUp' }];
   }
+  const spot = worked(now.terrain, before.terrain);
   return [
+    ...(spot ? [{ name: 'earth', spot } as const] : []),
     ...takenUp.map((piece): Event => ({ name: 'unlay', spot: middleOf(piece) })),
     ...takenAway.map((item): Event => ({ name: 'lift', spot: item.pose })),
     ...laidDown.map((piece): Event => ({ name: laid(piece), spot: middleOf(piece) })),
@@ -106,6 +118,7 @@ function holding({ tool, ghost }: State, before: State): Event[] {
   const { tool: old } = before;
   if (tool !== old && tool.type !== 'select') {
     if (tool.type === 'place') return [{ name: old.type === 'place' && old.def === tool.def ? 'turn' : 'pick' }];
+    if (tool.type === 'terrain') return [{ name: 'pick' }];
     if (old.type !== 'scenery' || old.kind !== tool.kind || old.looks !== tool.looks) return [{ name: 'pick' }];
     // what comes to hand after one has been put down may look different, which nobody hears
     return tool.rot !== old.rot || tool.turn !== old.turn ? [{ name: 'turn' }] : [];

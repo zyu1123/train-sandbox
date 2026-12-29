@@ -31,9 +31,9 @@ export function saveOf(s: State): SaveData {
 
 /** Put a table up as it was written down. One from an earlier version is brought up to what this one expects. */
 export function tableFrom(data: SaveData): Table {
-  const { pieces } = data;
+  const { pieces, terrain } = data;
   const scenery = standBack(data.scenery, pieces);
-  const layout = { pieces, scenery, board: holding({ board: data.board, pieces, scenery }) };
+  const layout: Layout = { pieces, scenery, board: holding({ board: data.board, pieces, scenery }), ...(terrain && { terrain }) };
   const topo = buildTopology(layout);
   const trains = putThose(
     topo,

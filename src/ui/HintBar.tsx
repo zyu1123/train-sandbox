@@ -27,6 +27,7 @@ const REFUSED: Record<string, string> = {
   scenery: '有别的场景挡着',
   track: '压到轨道了',
   edge: '要整个站在站台上，再往里挪一点',
+  water: '这里是水，只有船、石头和芦苇站得住',
 };
 
 const NO_TRACK = '旁边没有轨道，不起作用';
@@ -192,6 +193,12 @@ export function HintBar() {
         </>
       );
     }
+  } else if (tool.type === 'terrain') {
+    hint = (
+      <>
+        按住鼠标在桌面上涂，松手算一步 · <Press keys="R">换大小</Press> · <Press keys="Esc">放下</Press>
+      </>
+    );
   } else if (selectedName) {
     hint = (
       <>
@@ -215,7 +222,7 @@ export function HintBar() {
       <div className="hint-main">{hint}</div>
       <div className="hint-camera">
         {byHand}
-        {seat === 'table' && '拖动或 WASD 平移 · 右键、Shift+拖动或 QE 旋转 · 滚轮缩放'}
+        {seat === 'table' && `${tool.type === 'terrain' ? '' : '拖动或 '}WASD 平移 · 右键、Shift+拖动或 QE 旋转 · 滚轮缩放`}
         {seat === 'beside' && '跟车中：拖动或 AD 绕着看 · 滚轮或 WS 远近 · '}
         {seat === 'cab' && '前方视野 · '}
         {seat !== 'table' && (

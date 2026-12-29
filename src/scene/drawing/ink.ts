@@ -148,9 +148,14 @@ void main() {
   if (light > 0.0) light *= inkSun();
   else light = 0.0;
   inkLook(vAt);
+  inkLevel = dot(facing, viewMatrix[1].xyz);
+  inkDeep = vSheet.y * 16.0;
   float strokes = inkMark(vPen.x, vAt, light);
   vec3 colour = vColour;
-  if (vPen.x == TURF) colour = inkTurf(vAt.xz);
+  if (vPen.x == TURF) {
+    if (inkLevel > 0.995 && vAt.y > -1.0) colour = inkTurf(vAt.xz);
+    else colour = inkLand(vAt);
+  }
   gl_FragColor = vec4(colour * pow(sheet.rgb, vec3(1.0 / 2.2)), 1.0);
   inkSurface = vec4(facing * 0.5 + 0.5, light);
   inkMarks = vec4(strokes * (1.0 - 0.75 * lettering), 1.0, vPen.y * (1.0 - lettering), 1.0);

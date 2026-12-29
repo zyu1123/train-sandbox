@@ -1,5 +1,6 @@
 import { version } from '../../package.json';
 import { type Seat, useStore } from '../app/store';
+import { isBare } from '../core/layout';
 import { Sound } from './Sound';
 
 /** The icon of the application, small: a piece of track on a sheet of old paper with stains of colour. */
@@ -29,7 +30,7 @@ export function TopBar() {
   const mode = useStore((s) => s.mode);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
-  const empty = useStore((s) => s.layout.pieces.length === 0 && s.layout.scenery.length === 0);
+  const empty = useStore((s) => isBare(s.layout));
   const drawer = useStore((s) => s.drawer);
   const layouts = drawer === 'mine' || drawer === 'samples';
   const ledger = drawer === 'list' || drawer === 'check';

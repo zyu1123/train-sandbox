@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { homeOf, useStore } from '../../app/store';
 import type { Kept } from '../../app/store/kept';
+import { isBare } from '../../core/layout';
 import { sampleById } from '../../core/samples';
 import { LONGEST_NAME } from '../../core/save';
 import { LayoutMap } from './LayoutMap';
@@ -16,7 +17,7 @@ const when = (time: number): string => {
 /** What is on the table, and whether it has been put away. */
 function useTableNote(): string {
   return useStore((s) => {
-    if (!s.layout.pieces.length && !s.layout.scenery.length) return '桌面还空着';
+    if (isBare(s.layout)) return '桌面还空着';
     const same = s.origin?.layout === s.layout;
     const home = homeOf(s);
     if (home?.spare) return same ? '桌上这张是自动留下的，还没取名' : '桌上这张还没存过';
@@ -29,7 +30,7 @@ function useTableNote(): string {
 /** The table now, to be put away, and files to be brought in. */
 function Bar() {
   const note = useTableNote();
-  const bare = useStore((s) => !s.layout.pieces.length && !s.layout.scenery.length);
+  const bare = useStore((s) => isBare(s.layout));
   const again = useStore((s) => !!homeOf(s) && !homeOf(s)?.spare);
   const keep = useStore((s) => s.keep);
   const picker = useRef<HTMLInputElement>(null);

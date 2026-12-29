@@ -88,7 +88,8 @@ export function TableSize() {
       ))}
       <p className="sub">
         相当于实地 {metres(now.width)} × {metres(now.depth)} 米。
-        {least ? `桌上的东西占了 ${least.width} × ${least.depth}，再小就放不下了。` : '桌面还空着，多大都行。'}
+        {least ? `桌上的东西占了 ${least.width} × ${least.depth}，再小就放不下了。` : '桌上还没放东西，多大都行。'}
+        {layout.terrain && '山和河到桌边为止，桌子放大了就接着露出来。'}
       </p>
     </section>
   );

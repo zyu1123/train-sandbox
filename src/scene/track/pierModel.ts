@@ -4,7 +4,7 @@ import { Assembly, Later, type Model, once, box as solid } from '../drawing/buil
 import type { Paint } from '../drawing/ink';
 import { BRICK, CONCRETE, CUT_STONE, DRESSED_STONE } from './coats';
 
-/** The piers under a line above the table. x runs along the track, z across it, and they stand on y = 0. */
+/** The piers under a line above the table. x runs along the track, z across it, and they stand on y = 0, wherever the ground is. */
 
 /** An upright with round ends: so long across the track and so thick along it. The foot may be of another size than the top. */
 function round(long: number, thick: number, bottom: number, top: number, headLong = long, headThick = thick): THREE.BufferGeometry {
@@ -50,16 +50,17 @@ function post(kit: Assembly, height: number): void {
 
 /** No more than a block, at the foot of a slope: as wide as what it stands for. */
 const LOW = 9;
-const BLOCK: Record<PierForm, [long: number, wide: number]> = { post: [7, 21], oval: [9, 25], brick: [9, 25], wide: [9, 56], own: [7, 21] };
+const BLOCK: Record<Exclude<PierForm, 'own'>, [long: number, wide: number]> = { post: [7, 21], oval: [9, 25], brick: [9, 25], wide: [9, 56] };
 
-function build({ z, form, seat, ledge }: Pier): Model {
+function build({ form, seat, ledge, both }: Pier, z: number): Model {
   const height = Math.max(z - seat, 0.5);
   const kit = new Assembly();
   if (ledge) {
     // two in one: the high half carries what lies on it, and the truss stands on the low one behind it
     const low = Math.max(z - ledge, 0.5);
     kit.add(CONCRETE, solid(9, height, 22, 5.5, height / 2, 0), solid(10, low, 26, -4, low / 2, 0));
-  } else if (height < LOW) kit.add(CONCRETE, solid(BLOCK[form][0], height, BLOCK[form][1], 0, height / 2, 0));
+  } else if (form === 'own') kit.add(CONCRETE, both ? solid(40, height, 28, 0, height / 2, 0) : solid(21.5, height, 28, -9.25, height / 2, 0)); // a little wider than the legs that stand on it
+  else if (height < LOW) kit.add(CONCRETE, solid(BLOCK[form][0], height, BLOCK[form][1], 0, height / 2, 0));
   else if (form === 'wide') hammer(kit, height);
   else if (form === 'oval') oval(kit, height, CUT_STONE, CONCRETE);
   else if (form === 'brick') oval(kit, height, BRICK, DRESSED_STONE);
@@ -67,5 +68,8 @@ function build({ z, form, seat, ledge }: Pier): Model {
   return kit.model();
 }
 
-/** The model of a pier. Those that are alike share one. */
-export const pierModel = (pier: Pier): Model => once(`pier:${pier.form}:${pier.z.toFixed(1)}:${pier.seat}:${pier.ledge ?? ''}`, () => new Later(() => build(pier)));
+/** The model of a pier. Those that are alike share one, however high the ground is that they stand on. */
+export function pierModel(pier: Pier): Model {
+  const height = pier.z - pier.foot;
+  return once(`pier:${pier.form}:${height.toFixed(1)}:${pier.seat}:${pier.ledge ?? ''}:${pier.both ?? ''}`, () => new Later(() => build(pier, height)));
+}

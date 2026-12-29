@@ -222,9 +222,9 @@ function engineShed(): Site {
   }
   for (const [turn, z] of [[Math.PI, -Z], [0, Z]]) {
     b.facing(turn, 0, 0, z);
-    // boards close the gable over the doorway
-    b.prism(paint('#8d7a62', 'ribs'), [[-X + 0.6, EAVE - 3], [X - 0.6, EAVE - 3], [X - 0.6, EAVE], [0, EAVE + 11.8], [-X + 0.6, EAVE]], -1.4, 0);
-    b.rect(trim, -X + 0.6, X - 0.6, EAVE - 3, EAVE - 1.6, 0.1).disc(P.ivory, 0, EAVE + 4.4, 2.6, 0.1, 16).disc(P.dim, 0, EAVE + 4.4, 2, 0.2, 16);
+    // boards close the gable over the doorway, and lie on the ends of the walls
+    b.prism(paint('#8d7a62', 'ribs'), [[-X + 0.6, EAVE - 3], [X - 0.6, EAVE - 3], [X - 0.6, EAVE], [0, EAVE + 11.8], [-X + 0.6, EAVE]], -1.4, 0.1);
+    b.rect(trim, -X + 0.6, X - 0.6, EAVE - 3, EAVE - 1.6, 0.2).disc(P.ivory, 0, EAVE + 4.4, 2.6, 0.2, 16).disc(P.dim, 0, EAVE + 4.4, 2, 0.3, 16);
     // the doors stand open against the walls
     for (const s of [-1, 1]) {
       b.block(paint('#6f7f6c', 'ribs'), Math.min(s * (IN + 0.4), s * (X - 0.2)), Math.max(s * (IN + 0.4), s * (X - 0.2)), 1.4, EAVE - 3.4, 0.2, 1.2, false);

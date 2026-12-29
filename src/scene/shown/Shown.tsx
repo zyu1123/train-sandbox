@@ -7,7 +7,8 @@ import { useCrowd } from '../crowds';
 import type { Model } from '../drawing/build';
 import { once } from '../drawing/build';
 import type { Placed } from '../drawing/crowd';
-import { MAT } from '../drawing/look';
+import { MAT, through } from '../drawing/look';
+import { useGround } from '../terrain/useGround';
 import { box, sweep } from '../track/sweep';
 import { trackModel } from '../track/trackModel';
 
@@ -31,6 +32,16 @@ function markOf(key: string, geometry: () => THREE.BufferGeometry, material: Mod
   return model;
 }
 
+const faint = new WeakMap<Model, Model>();
+
+/** The same thing as it shows through a mountain that it is in. */
+function buried(thing: Placed): Placed {
+  const { geometry, material } = thing.model;
+  let model = faint.get(thing.model);
+  if (!model) faint.set(thing.model, (model = { geometry, material: through(material) }));
+  return { ...thing, model };
+}
+
 const body = (def: string): THREE.BufferGeometry => trackModel(def).shape;
 const strip = (def: string): THREE.BufferGeometry => mergeGeometries(getDef(def).paths.map((path) => sweep(path, box(STRIP.half, STRIP.bottom, STRIP.top))));
 const ring = (): THREE.BufferGeometry => once('ring round a spot', () => new THREE.RingGeometry(17, 23, 44).rotateX(-Math.PI / 2).translate(0, STRIP.top, 0));
@@ -44,6 +55,7 @@ const ring = (): THREE.BufferGeometry => once('ring round a spot', () => new THR
 export function Shown() {
   const shown = useStore(shownNow);
   const topo = useStore((s) => s.topo);
+  const ground = useGround();
   const things = useMemo((): Placed[] => {
     if (!shown) return [];
     const { pieces, spots, wanted = [], found: as = 'picked' } = shown;
@@ -53,14 +65,19 @@ export function Shown() {
         const piece = topo.pieces.get(id);
         if (!piece) return [];
         const { def, pose } = piece;
-        return [
-          { id, pose, model: markOf(`${as} under ${def}`, () => strip(def), under), flat: true },
-          { id, pose, model: markOf(`${as} over ${def}`, () => body(def), over), flat: true },
-        ];
+        const on: Placed = { id, pose, model: markOf(`${as} over ${def}`, () => body(def), over), flat: true };
+        return [{ id, pose, model: markOf(`${as} under ${def}`, () => strip(def), under), flat: true }, on, ...(ground.hidesPiece(piece) ? [buried(on)] : [])];
       }),
-      ...spots.map((pose, i): Placed => ({ id: `spot${i}`, pose, model: markOf(`${as} ring`, ring, under), flat: true })),
-      ...wanted.map(({ def, pose }, i): Placed => ({ id: `wanted${i}`, pose: { ...pose, z: pose.z + CLEAR }, model: markOf(`wanted ${def}`, () => body(def), MAT.ghostSnapped), flat: true })),
+      ...spots.flatMap((pose, i): Placed[] => {
+        const round: Placed = { id: `spot${i}`, pose, model: markOf(`${as} ring`, ring, under), flat: true };
+        return ground.hides(pose.x, pose.y, pose.z) ? [round, buried(round)] : [round];
+      }),
+      ...wanted.flatMap(({ def, pose }, i): Placed[] => {
+        const id = `wanted${i}`;
+        const there: Placed = { id, pose: { ...pose, z: pose.z + CLEAR }, model: markOf(`wanted ${def}`, () => body(def), MAT.ghostSnapped), flat: true };
+        return ground.hidesPiece({ id, def, pose }) ? [there, buried(there)] : [there];
+      }),
     ];
-  }, [shown, topo]);
+  }, [shown, topo, ground]);
   return <primitive object={useCrowd(things).group} renderOrder={1} />;
 }

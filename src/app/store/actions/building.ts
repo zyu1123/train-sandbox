@@ -4,6 +4,7 @@ import type { Blocked } from '../../../core/laying';
 import { DEG } from '../../../core/math';
 import { canSlope, getDef } from '../../../core/pieces';
 import { type SceneryConflict, settled } from '../../../core/scenery';
+import { SIZES, type Size } from '../../../core/terrain/brush';
 import { continuationPort, cursor, dropCursor, ghosts, slack } from '../cursor';
 import type { InHand, Lean, Slice, Tool, Wish } from '../state';
 import { called, remember, trainOver, withLayout } from '../table';
@@ -39,6 +40,7 @@ const CONFLICT_TEXT: Record<Blocked | SceneryConflict, string> = {
   scenery: '这里有别的场景挡着，放不下',
   track: '压到轨道了，放不下',
   edge: '要整个站在站台上，再往里挪一点',
+  water: '这里是水，只有船、石头和芦苇站得住',
 };
 
 export const building: Slice<
@@ -72,6 +74,7 @@ export const building: Slice<
     turn: (sign) =>
       set((s) => {
         let tool: Tool;
+        if (s.tool.type === 'terrain') return { brushSize: ((s.brushSize + sign + SIZES.length) % SIZES.length) as Size };
         if (s.tool.type === 'place') {
           tool = s.ghost?.snapped
             ? { ...s.tool, port: (s.tool.port + 1) % getDef(s.tool.def).ports.length }
@@ -106,7 +109,7 @@ export const building: Slice<
     pointerAt: (x, y, lean = UPRIGHT, grain = 0) => {
       cursor.pointer = { x, y, lean, grain };
       const s = get();
-      if (s.tool.type === 'select') return;
+      if (s.tool.type === 'select' || s.tool.type === 'terrain') return;
       if (cursor.holdAt) {
         if (Math.hypot(x - cursor.holdAt.x, y - cursor.holdAt.y) < slack(grain)) return;
         cursor.holdAt = null;
