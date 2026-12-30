@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type PlacedPiece, type TrackPoint, buildTopology, portPose, snapPose } from './layout';
+import { type PlacedPiece, type TrackPoint, buildTopology, portKey, portPose, snapPose } from './layout';
 import { type Pose, pose } from './math';
 import { getDef } from './pieces';
 import { sampleById } from './samples';
 import { Track } from './samples/kit';
-import { type Hold, PASSING, holdOf, inTheWay, trackBeyond, trackUnder } from './traffic';
+import { type Hold, PASSING, clearOfItself, holdOf, inTheWay, isOverItself, sharedAlong, trackBeyond, trackUnder } from './traffic';
 import { type Switches, type TrainState, advance, placeTrain, poseOnRoute } from './train';
 import { toHold, wayAhead } from './way';
 
@@ -53,7 +53,7 @@ describe('one train behind another', () => {
     expect(way.by).toBe(1);
     expect(way.room).toBeCloseTo(1100 - 600 - PASSING, 3);
     // the other way the line is clear until it ends
-    expect(wayAhead(topo, {}, on(600, 300), -1, 5000, [first])).toEqual({ room: 300, by: null, shared: [], blocks: [], red: null });
+    expect(wayAhead(topo, {}, on(600, 300), -1, 5000, [first])).toMatchObject({ room: 300, by: null, shared: [], blocks: [], red: null });
   });
 
   it('keeps out of what the one ahead needs to stop if that comes towards it', () => {
@@ -65,7 +65,7 @@ describe('one train behind another', () => {
 
   it('is not held up by something further off than it looks', () => {
     const first = holdOf(topo, {}, 1, on(1500, 400), 0);
-    expect(wayAhead(topo, {}, on(600, 300), 1, 400, [first])).toEqual({ room: 400, by: null, shared: [], blocks: [], red: null });
+    expect(wayAhead(topo, {}, on(600, 300), 1, 400, [first])).toMatchObject({ room: 400, by: null, shared: [], blocks: [], red: null });
   });
 
   it('names the nearest of several', () => {
@@ -198,6 +198,49 @@ describe('a crossing', () => {
   });
 });
 
+describe('a train that comes to its own cars', () => {
+  const ahead = (topo: ReturnType<typeof buildTopology>, train: TrainState, dir: 1 | -1 = 1): number => clearOfItself(topo, train, dir, trackBeyond(topo, {}, train, dir, 5000));
+
+  it('never does so on a ring that is longer than it, and has no place on a shorter one', () => {
+    const { track, topo } = lay((t) => t.line(pose(-280, 0), 'S280*2 L280*4 S280*2 L280*4'));
+    const round = 4 * 280 + 2 * Math.PI * 280;
+    const on = (length: number): TrainState => placeTrain(topo, {}, { piece: track.pieces[0].id, path: 0, s: 100 }, length)!.train;
+    for (const spare of [500, PASSING + 5]) {
+      expect(isOverItself(topo, on(round - spare))).toBe(false);
+      for (const dir of [1, -1] as const) expect(ahead(topo, on(round - spare), dir)).toBe(Infinity);
+    }
+    for (const spare of [PASSING - 5, 0, -300]) expect(isOverItself(topo, on(round - spare))).toBe(true);
+  });
+
+  it('stops before the crossing that the last of them are still on', () => {
+    // over the crossing, round three quarters of a circle, and over it again
+    const track = new Track();
+    const across = track.add('X37-90', pose(-18.5, 0));
+    const towards = (x: number, y: number): Pose => [0, 1, 2, 3].map((port) => portPose(across, port)).find((at) => at.x * x + at.y * y > 18)!;
+    const west = track.line(towards(-1, 0), 'S280*9');
+    track.line(towards(1, 0), 'S280 S18.5 L317*6 S280 S18.5');
+    track.line(towards(0, -1), 'S280*9');
+    const topo = buildTopology({ pieces: track.pieces });
+    const loop = 317 * (2 + 1.5 * Math.PI);
+    /** A train whose front is so far beyond the middle of the crossing. */
+    const over = (length: number, beyond: number): TrainState =>
+      advance(topo, {}, placeTrain(topo, {}, { piece: west.laid[0].piece.id, path: 0, s: 31.5, dir: -1 }, length)!.train, 50 + beyond).train;
+    for (const beyond of [100, 400, 900]) {
+      expect(ahead(topo, over(loop - 65, beyond))).toBe(Infinity);
+      for (const more of [40, 200]) {
+        const long = over(loop + more, beyond);
+        expect(Math.abs(ahead(topo, long) - (loop - beyond - PASSING))).toBeLessThan(2);
+        expect(wayAhead(topo, {}, long, 1, 4000)).toMatchObject({ self: true, by: null });
+        // there is nothing in its way back
+        expect(wayAhead(topo, {}, long, -1, 4000).self).toBe(false);
+      }
+    }
+    // nobody could put it down like that
+    expect(isOverItself(topo, over(loop - 65, loop + 100))).toBe(false);
+    expect(isOverItself(topo, over(loop + 200, loop + 100))).toBe(true);
+  });
+});
+
 describe('the parts that are for one train at a time', () => {
   /** Where they are on the way of a train that goes once round the table, or as far as it gets. */
   const sharedOn = (id: string, at: TrackPoint, enough: number, switches: Switches = {}) => {
@@ -216,6 +259,32 @@ describe('the parts that are for one train at a time', () => {
       expect(length).toBeLessThan(240);
     }
     expect(layout.pieces.filter((p) => getDef(p.def).states).length).toBe(2);
+  });
+
+  it('are found right again after every change of the track, though only what lies around it is looked at anew', () => {
+    const sharedOnAll = (pieces: PlacedPiece[]) => {
+      const topo = buildTopology({ pieces });
+      return pieces.flatMap((piece) => getDef(piece.def).paths.map((path, index) =>
+        [portKey(piece.id, index), sharedAlong(topo, { piece, index, path, key: portKey(piece.id, index), from: 0, to: path.len, x: 0, y: 0, radius: 0 })]));
+    };
+    for (const id of ['city', 'yard']) {
+      let { pieces } = sampleById(id)!.build().layout;
+      const taken: PlacedPiece[] = [];
+      let seed = 7;
+      const any = (of: number): number => (seed = (seed * 16807) % 2147483647) % of;
+      for (let round = 0; round < 16; round++) {
+        if (taken.length && any(3) === 0) pieces = [...pieces, taken.splice(any(taken.length), 1)[0]];
+        else {
+          // most of all the points and what lies beside them
+          const points = pieces.filter(({ def }) => getDef(def).paths.length > 1);
+          const out = any(2) && points.length ? points[any(points.length)] : pieces[any(pieces.length)];
+          taken.push(out);
+          pieces = pieces.filter((piece) => piece !== out);
+        }
+        // nothing is known yet about a copy
+        expect(sharedOnAll(pieces), `${id}, change ${round}`).toEqual(sharedOnAll(structuredClone(pieces)));
+      }
+    }
   });
 
   it('are not the two tracks of a double line, nor a plain line', () => {

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Board } from '../../core/board';
 import { CELL, TILE, keyOf, tileAt } from '../../core/terrain/field';
+import { attribute } from '../drawing/attribute';
 import { GRID } from '../ground';
-import { attribute } from './mesher';
 
 /** The grid on ground that is not level. Its lines run along the corners of the ground, so that they lie on it everywhere. */
 

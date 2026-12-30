@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import type { Livery } from '../../../data/trains';
+import { type Livery, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { MIDDLE, belly, curve, door, over, row, skirted, st } from '../bullet';
+import { MIDDLE, belly, curve, door, openAt, over, row, skirted, st } from '../bullet';
 import { type Car, M, type SidePen, type Station, buildStreamliner, diamond, oval, singleArm, slabUp, twin } from '../kit';
 
 /**
@@ -86,10 +86,12 @@ const E8_LAMP = [[29.4, 14.7], [27.8, 13.8], [25.3, 12.1], [28.2, 12.55], [31.2,
 const E8_COVER = curve([[0, 10.1], [1.7, 9.85], [3.6, 9.05], [5, 8.05], [6, 6.8], [5.8, 5.8], [4.9, 4.4], [3.4, 3.25]], 4);
 
 export function e8(kind: string, livery: Livery): Car {
-  const cab = kind === 'cab';
+  const cab = plainModel(kind) === 'cab';
   const L = cab ? 144.2 : 128.1;
+  const open = openAt('e8', kind);
   return buildStreamliner({
     length: L,
+    open,
     stations: cab ? E8_NOSE : [{ ...E8_FULL, d: 0 }],
     side: (pen) => sideE8(pen, livery, cab),
     fit: (kit, hull) => {
@@ -117,8 +119,9 @@ export function e8(kind: string, livery: Livery): Car {
         kit.add(paint('#c9d2d2'), hull.onSide(E8_LAMP, s));
         kit.lens('head', over(hull.onSide([[26.4, 12.65], [28.1, 12.95], [30.2, 13.85], [28.9, 14], [27.8, 13.5]], s), 0.06));
         kit.lens('head', over(hull.onSide([[29.6, 14.25], [31, 14.15], [33.5, 15.05], [32.2, 15.05], [30.2, 14.65]], s), 0.06));
-        kit.add(paint('#24252a', 'bare'), hull.seam(E8_COVER.map(([a, y]) => [s * a, y] as const), 0.24));
+        if (!open) kit.add(paint('#24252a', 'bare'), hull.seam(E8_COVER.map(([a, y]) => [s * a, y] as const), 0.24));
       }
+      if (open) return;
       kit.add(paint('#24252a', 'bare'), hull.seam([[-3.4, 3.25], [3.4, 3.25]], 0.24));
       kit.add(paint('#6b6a70', 'bare'), hull.seam([[0.001, 3.25], [0.001, 6.35]], 0.12));
     },

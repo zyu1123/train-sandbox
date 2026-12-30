@@ -1,7 +1,7 @@
 import type { Livery } from '../../../data/trains';
 import { box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { GLASS, MIDDLE, PANE, belly, door, over, prow, row, skirted, st, walled } from '../bullet';
+import { GLASS, GREEN_CARS, GREEN_PITCH, MIDDLE, PANE, belly, clover, door, over, plate, prow, row, skirted, st, walled } from '../bullet';
 import { type Car, M, type SidePen, type Station, buildStreamliner, oval, slabUp, tapered, twin } from '../kit';
 
 /**
@@ -39,8 +39,10 @@ const N700_NOSE = skirted(N700_SHAPE, [
 /** Where the body colour ends and the grey of the under side begins, along the nose. */
 const N700_CHIN = [[0, 2.9], [6, 3], [16, 4.2], [25, 5.4], [30, 5.7]] as const;
 
-function sideN700(pen: SidePen, livery: Livery, cab: boolean): void {
+function sideN700(pen: SidePen, livery: Livery, kind: string): void {
   const L = pen.width;
+  const cab = kind === 'cab';
+  const green = GREEN_CARS[kind];
   const kyushu = livery.id === 'sakura';
   const blue = livery.body;
   const seam = '#9aa0a6';
@@ -90,6 +92,16 @@ function sideN700(pen: SidePen, livery: Livery, cab: boolean): void {
       pen.text('N700', at(161.2), 12.9, 2.1, '#16244e');
     }
     pen.text(kyushu ? `781-70${livery.number}` : `783-10${livery.number}`, at(143.6), 9, 0.75, '#5a5f64');
+  } else if (green) {
+    const { door: gate, mark, first, sign, crew } = green;
+    entry(gate - 2.4, gate + 2.4);
+    if (kind === 'green-mid') plate(pen, mark, 19.4, '9', blue, 0.8);
+    else pen.fill(mark - 0.8, mark + 0.8, 18.6, 20.2, blue);
+    clover(pen, mark, 17.2);
+    row(pen, first - 1.8, green.rows, GREEN_PITCH, 3.6, 13.7, 17.1, 1.2);
+    pen.fill(sign - 2.3, sign + 2.3, 18.9, 20.3, '#24282c');
+    if (crew) pen.pane(crew - 1.5, crew + 1.5, 13.9, 17.6, 1.2, '#30343a', 0.14);
+    pen.text(`${crew ? 777 : 776}-10${livery.number}`, first - 0.5, 9, 0.75, '#5a5f64');
   } else {
     entry(1, 5.8);
     entry(L - 5.8, L - 1);
@@ -108,7 +120,7 @@ export function n700(kind: string, livery: Livery): Car {
   return buildStreamliner({
     length: L,
     stations: cab ? N700_NOSE : [{ ...N700_FULL, d: 0 }],
-    side: (pen) => sideN700(pen, livery, cab),
+    side: (pen) => sideN700(pen, livery, kind),
     fit: (kit, hull) => {
       belly(kit, { colour: N700_GREY, length: L, half: 10.5, front: cab ? 38.1 : undefined, low: 1.7, over: 3.3 });
       if (kind === 'motor') {
@@ -144,8 +156,10 @@ const S500_NOSE = skirted(S500_SHAPE, [
   [5, 4.2], [12, 3], [20, 2.1], [25.4, 2], [27, 3.2], [45, 3.2], [46.6, 2], [48, 2], [48.2, 4.2],
 ]);
 
-function side500(pen: SidePen, livery: Livery, cab: boolean): void {
+function side500(pen: SidePen, livery: Livery, kind: string): void {
   const L = pen.width;
+  const cab = kind === 'cab';
+  const green = GREEN_CARS[kind];
   const at = (d: number): number => L - d;
   const seam = '#8f949a';
   const lilac = livery.body;
@@ -169,14 +183,21 @@ function side500(pen: SidePen, livery: Livery, cab: boolean): void {
     row(pen, at(87 + 10 * 6.4 + 2.8), 11, 6.4, 2.8, 13.4, 16.4, 0.8);
     pen.seam(at(163), at(158.2), 8, 19.4, '#3b4046', 0.16);
     pen.text(`521-${livery.number}`, at(150), 8.8, 0.75, '#5a5f64');
-  } else {
-    for (const x of [1.2, L - 6]) {
-      pen.seam(x, x + 4.8, 8, 19.4, '#3b4046', 0.16);
-      pen.pane(x + 1.2, x + 3.6, 13.8, 16.6, 0.8);
-    }
-    row(pen, 13.6, 20, 6.4, 2.8, 13.4, 16.4, 0.8);
-    pen.text(`526-${livery.number}`, L - 13, 8.8, 0.75, '#5a5f64');
+    return;
   }
+  for (const x of green ? [green.door - 2.4] : [1.2, L - 6]) {
+    pen.seam(x, x + 4.8, 8, 19.4, '#3b4046', 0.16);
+    pen.pane(x + 1.2, x + 3.6, 13.8, 16.6, 0.8);
+  }
+  if (green) {
+    clover(pen, green.mark, 18.5);
+    row(pen, green.first - 1.6, green.rows, GREEN_PITCH, 3.2, 13.4, 16.4, 0.8);
+    if (green.crew) pen.pane(green.crew - 1.3, green.crew + 1.3, 13.4, 16.4, 0.8);
+    pen.text(`${green.crew ? 516 : 518}-${livery.number}`, green.first, 8.8, 0.75, '#5a5f64');
+    return;
+  }
+  row(pen, 13.6, 20, 6.4, 2.8, 13.4, 16.4, 0.8);
+  pen.text(`526-${livery.number}`, L - 13, 8.8, 0.75, '#5a5f64');
 }
 
 export function s500(kind: string, livery: Livery): Car {
@@ -185,7 +206,7 @@ export function s500(kind: string, livery: Livery): Car {
   return buildStreamliner({
     length: L,
     stations: cab ? S500_NOSE : [{ ...S500_FULL, d: 0 }],
-    side: (pen) => side500(pen, livery, cab),
+    side: (pen) => side500(pen, livery, kind),
     fit: (kit, hull) => {
       belly(kit, { colour: '#b9bec4', length: L, half: 9.9, front: cab ? 35.9 : undefined });
       if (kind === 'motor') {

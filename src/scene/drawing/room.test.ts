@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Place, Room } from './room';
+import { type Place, Room, closely } from './room';
 
 const overlap = (a: Place, b: Place): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -36,5 +36,35 @@ describe('room on a sheet', () => {
   it('has none for what is larger than the sheet', () => {
     expect(new Room(100, 100).take(101, 10)).toBeNull();
     expect(new Room(100, 100).take(10, 101)).toBeNull();
+  });
+});
+
+describe('a sheet for a number of things', () => {
+  /** The drawings on a few cars: two sides, two ends, plates and signs. */
+  const CARS: [number, number][][] = [
+    [[2092, 440], [2092, 440], [279, 372], [279, 372], [420, 96], [96, 33]],
+    [[1886, 230], [1886, 230]],
+    [[2366, 836], [2366, 836], [310, 420], [310, 420], [500, 44], [500, 44], [160, 64], [160, 64], [96, 33], [96, 33]],
+    [[533, 172]],
+  ];
+
+  it('has room for all of them, each in its own place', () => {
+    for (const sizes of CARS) {
+      const { width, height, places } = closely(sizes);
+      expect(places).toHaveLength(sizes.length);
+      for (const [i, place] of places.entries()) {
+        expect([place.width, place.height]).toEqual(sizes[i]);
+        expect(place.x >= 0 && place.x + place.width <= width && place.y >= 0 && place.y + place.height <= height).toBe(true);
+        for (const other of places.slice(0, i)) expect(overlap(place, other)).toBe(false);
+      }
+    }
+  });
+
+  it('leaves hardly any of it empty', () => {
+    for (const sizes of CARS) {
+      const { width, height } = closely(sizes);
+      const covered = sizes.reduce((sum, [w, h]) => sum + w * h, 0);
+      expect(covered / (width * height)).toBeGreaterThan(0.9);
+    }
   });
 });

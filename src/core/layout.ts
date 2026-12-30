@@ -1,7 +1,7 @@
 import type { Board } from './board';
-import { DEG, type Pose, compose, meet, normAngle, seenFrom } from './math';
+import { DEG, type Pose, compose, isAlike, meet, normAngle, pose, seenFrom } from './math';
 import { type PathDef, nearestOnPath, pathPoseAt } from './path';
-import { type PieceDef, getDef } from './pieces';
+import { type PieceDef, type System, getDef } from './pieces';
 import type { Terrain } from './terrain/field';
 
 export interface PlacedPiece {
@@ -45,6 +45,8 @@ export interface PortRef {
 export interface FreePort {
   ref: PortRef;
   pose: Pose;
+  /** What goes together with it: an end of the same system. */
+  joint: System;
 }
 
 /** A spot on the track: `s` millimetres along one path of one piece. */
@@ -62,8 +64,9 @@ export interface Topology {
   freePorts: FreePort[];
   /** The signals beside it. Which track each of them is for is worked out in signals.ts. */
   signals: readonly SceneryItem[];
-  /** The radius of the tightest curve that whoever looks at the track this way can go round. All of them unless given: see `trackFor`. */
+  /** The radius of the tightest curve that whoever looks at the track this way can go round, and of the tightest that is not `sharp` to it. All of them unless given: see `trackFor`. */
   least?: number;
+  easy?: number;
 }
 
 /**
@@ -89,10 +92,13 @@ export function midOf(piece: PlacedPiece): Pose {
 
 /** All the ends of a piece. */
 export const endsOf = (piece: PlacedPiece): FreePort[] =>
-  getDef(piece.def).ports.map((_, port) => ({ ref: { piece: piece.id, port }, pose: portPose(piece, port) }));
+  getDef(piece.def).ports.map(({ joint }, port) => ({ ref: { piece: piece.id, port }, pose: portPose(piece, port), joint }));
 
 /** Are these two ends joined to each other, lying as they do? */
-export function canJoin(a: FreePort, b: FreePort): boolean {
+export const canJoin = (a: FreePort, b: FreePort): boolean => a.joint === b.joint && doMeet(a, b);
+
+/** Do they lie against each other? They are not joined for all that if one of them is T and the other K. */
+export function doMeet(a: FreePort, b: FreePort): boolean {
   if (a.ref.piece === b.ref.piece) return false;
   const dx = a.pose.x - b.pose.x;
   const dy = a.pose.y - b.pose.y;
@@ -102,10 +108,32 @@ export function canJoin(a: FreePort, b: FreePort): boolean {
   return Math.abs(normAngle(a.pose.h - b.pose.h + Math.PI)) <= JOIN_ANGLE;
 }
 
-export function buildTopology(layout: Pick<Layout, 'pieces'> & Partial<Pick<Layout, 'scenery'>>): Topology {
+/**
+ * What is joined to what on a table. `before` is what it was like until now: a
+ * tree that is put down beside the track changes nothing about it, and so
+ * everything that was found out by the topology still holds and stays the same.
+ */
+export function buildTopology(layout: Pick<Layout, 'pieces'> & Partial<Pick<Layout, 'scenery'>>, before?: { layout: Layout; topo: Topology }): Topology {
+  const signals = (layout.scenery ?? []).filter(isSignal);
+  if (before?.layout.pieces !== layout.pieces) return { ...joinUp(layout.pieces), signals };
+  return isAlike(before.topo.signals, signals) ? before.topo : { ...before.topo, signals };
+}
+
+/** The part of it that comes of the track alone. */
+type Joined = Pick<Topology, 'pieces' | 'joints' | 'freePorts'>;
+
+/** What came of the last track: more than one asks about it after a change. */
+let last: { track: readonly PlacedPiece[]; count: number; joined: Joined } | null = null;
+
+function joinUp(track: readonly PlacedPiece[]): Joined {
+  if (last?.track !== track || last.count !== track.length) last = { track, count: track.length, joined: joinAnew(track) };
+  return last.joined;
+}
+
+function joinAnew(track: readonly PlacedPiece[]): Joined {
   const pieces = new Map<string, PlacedPiece>();
   const ports: FreePort[] = [];
-  for (const piece of layout.pieces) {
+  for (const piece of track) {
     pieces.set(piece.id, piece);
     ports.push(...endsOf(piece));
   }
@@ -142,7 +170,7 @@ export function buildTopology(layout: Pick<Layout, 'pieces'> & Partial<Pick<Layo
     else grid.set(key, [i]);
   });
 
-  return { pieces, joints, freePorts: ports.filter((_, i) => !joined[i]), signals: (layout.scenery ?? []).filter(isSignal) };
+  return { pieces, joints, freePorts: ports.filter((_, i) => !joined[i]) };
 }
 
 /**
@@ -179,11 +207,12 @@ export function nearestFreePort(free: FreePort[], x: number, y: number, radius: 
 /** The points are at most this far apart, and there is always one in the middle of a path. */
 const SAMPLE_STEP = 5;
 
-/** Points along every path of a piece, in layout coordinates, as [x0, y0, x1, y1, …], and how high each of them is. Those nearer than `endMargin` to an end are left out. */
+/** Points along every path of a piece, in layout coordinates, as [x0, y0, x1, y1, …], and how high each of them is. Those nearer than `endMargin` to an end are left out. After them come those along its walls. */
 export function samplePiece(piece: PlacedPiece, endMargin: number): { points: number[]; heights: number[] } {
   const points: number[] = [];
   const heights: number[] = [];
-  for (const path of getDef(piece.def).paths) {
+  const { paths, walls = [] } = getDef(piece.def);
+  for (const path of paths) {
     const n = 2 * Math.ceil(path.len / SAMPLE_STEP / 2);
     // a piece too short for its margins still has its middle
     const margin = Math.min(endMargin, path.len / 2);
@@ -191,6 +220,14 @@ export function samplePiece(piece: PlacedPiece, endMargin: number): { points: nu
       const s = (path.len * i) / n;
       if (s < margin || s > path.len - margin) continue;
       const w = compose(piece.pose, pathPoseAt(path, s));
+      points.push(w.x, w.y);
+      heights.push(w.z);
+    }
+  }
+  for (const [from, to] of walls) {
+    const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / SAMPLE_STEP);
+    for (let i = 0; i <= n; i++) {
+      const w = compose(piece.pose, pose(from.x + ((to.x - from.x) * i) / n, from.y + ((to.y - from.y) * i) / n));
       points.push(w.x, w.y);
       heights.push(w.z);
     }

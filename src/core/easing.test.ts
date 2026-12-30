@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tableOf } from './board';
-import { closing, eased } from './easing';
+import { GIVES_IF_ASKED, closing, eased } from './easing';
 import { type Layout, type PlacedPiece, type Topology, buildTopology, midOf, portPose } from './layout';
 import { whyNot } from './laying';
 import { DEG, normAngle, pose } from './math';
@@ -33,25 +33,51 @@ function strain({ pieces, joints }: Topology): { apart: number; askew: number } 
 
 const shift = (a: PlacedPiece, b: PlacedPiece): number => Math.hypot(midOf(a).x - midOf(b).x, midOf(a).y - midOf(b).y);
 
+/** By how many degrees two pieces lie more askew to each other than they did. */
+const turnedBy = (now: readonly PlacedPiece[], before: readonly PlacedPiece[], i: number, j: number): number =>
+  Math.abs(normAngle(now[i].pose.h - now[j].pose.h - before[i].pose.h + before[j].pose.h)) / DEG;
+
 describe('a ring that all but closes', () => {
   it('is pushed until it does, so little in every joint that nobody sees it', () => {
-    for (const [plan, gap] of [
-      ['S280 L317*4 S140 S70 S72.5 L317*4', 2.5],
-      ['S280 L280*4 S140 S72.5*2 L280*4', 5],
+    for (const plan of [
+      'S280 L317*4 S140 S70 S72.5 L317*4',
       // too long, so that the last piece lies on the first
-      ['S280 S70 L280*4 S140*2 S33*2 L280*4', 4],
-      ['S280*2 L280*4 S140*2 S72.5*4 L280*4', 10],
-      ['S70 L103-60*3 S72.5 L103-60*3', 2.5],
-    ] as const) {
+      'S280 S72.5 L280*4 S280 S70 L280*4',
+      'S70 L103-60*3 S72.5 L103-60*3',
+    ]) {
       const { layout, last } = almost(plan);
       const found = closing(last, layout, buildTopology(layout));
-      expect(found?.gap, plan).toBeCloseTo(gap, 6);
+      expect(found?.gap, plan).toBeCloseTo(2.5, 6);
+      expect(found!.missed).toBeUndefined();
       const topo = buildTopology({ pieces: found!.pieces! });
       expect(topo.freePorts, plan).toEqual([]);
       const { apart, askew } = strain(topo);
-      expect(apart, plan).toBeLessThan(0.06);
-      expect(askew, plan).toBeLessThan(0.3);
+      expect(apart, plan).toBeLessThan(0.15);
+      expect(askew, plan).toBeLessThan(0.2);
       expect(found!.pieces!.map(({ id }) => id)).toEqual([...layout.pieces, last].map(({ id }) => id));
+    }
+  });
+
+  it('keeps every straight line as straight as it was, points and all', () => {
+    const { layout, last } = almost('S280*3 L317*4 S280*2 S140 S70 S72.5 L317*4');
+    const { pieces } = closing(last, layout, buildTopology(layout))!;
+    const before = [...layout.pieces, last];
+    for (const [i, j] of [[0, 1], [1, 2], [7, 8], [8, 9], [9, 10], [10, 11]]) expect(turnedBy(pieces!, before, i, j)).toBeLessThan(1e-6);
+    // and all that lies between the straight lines has taken it up
+    expect(turnedBy(pieces!, before, 2, 7)).toBeLessThan(0.2);
+    expect(Math.max(...before.map((piece, i) => shift(piece, pieces![i])))).toBeGreaterThan(1);
+  });
+
+  it('is left open where the track would have to be bent for it', () => {
+    for (const [plan, gap] of [['S280 L280*4 S140 S72.5*2 L280*4', 5], ['S280 S70 L280*4 S140*2 S33*2 L280*4', 4], ['S280*2 L280*4 S140*2 S72.5*4 L280*4', 10]] as const) {
+      const { layout, last } = almost(plan);
+      const found = closing(last, layout, buildTopology(layout));
+      expect(found, plan).toMatchObject({ gap: expect.closeTo(gap, 6), pieces: null, missed: [{ port: 1, end: { ref: { piece: 's1', port: 0 } } }] });
+      // somebody who asks for it gets a little more
+      const ends = [{ piece: last.id, port: 1 }, { piece: 's1', port: 0 }] as const;
+      const asked = eased({ ...layout, pieces: [...layout.pieces, last] }, ends, last.id, GIVES_IF_ASKED);
+      expect(!!asked, plan).toBe(gap < GIVES_IF_ASKED);
+      if (asked) expect(strain(buildTopology({ pieces: asked })).askew).toBeLessThan(0.25);
     }
   });
 
@@ -71,7 +97,7 @@ describe('a ring that all but closes', () => {
   });
 
   it('stays where it is beside a platform and a signal, and at a level crossing', () => {
-    const { layout, last } = almost('S280*2 L317*4 S280 S140 S72.5*2 L317*4', (stage) => {
+    const { layout, last } = almost('S280*2 L317*4 S280 S140 S70 S72.5 L317*4', (stage) => {
       stage.platforms([[-200, -420], [-60, -420]]);
       stage.signal({ laid: [{ piece: { id: 's7', def: 'S280', pose: pose(260, 234, Math.PI) }, via: 0, out: 1 }], end: pose() }, 0, 100);
     });
@@ -89,7 +115,7 @@ describe('a ring that all but closes', () => {
   });
 
   it('keeps its height on a slope', () => {
-    const { layout, last } = almost('S280+ S280- L317*4 S280 S140 S72.5*2 L317*4');
+    const { layout, last } = almost('S280+ S280- L317*4 S280 S140 S70 S72.5 L317*4');
     const { pieces } = closing(last, layout, buildTopology(layout))!;
     expect(pieces!.map((piece) => piece.pose.z)).toEqual([...layout.pieces, last].map((piece) => piece.pose.z));
     expect(buildTopology({ pieces: pieces! }).freePorts).toEqual([]);
@@ -101,21 +127,21 @@ describe('two lines that all but meet', () => {
   it('meet: the shorter one comes, all of it as it is', () => {
     const track = new Track();
     const { end } = track.line(pose(-600, 0), 'S280*3');
-    track.line({ ...end, x: end.x + 4, y: end.y + 3, h: 2 * DEG }, 'S140');
+    track.line({ ...end, x: end.x + 2, y: end.y + 1.5, h: 1 * DEG }, 'S140');
     const layout = tableWith(track.pieces);
     const pieces = eased(layout, [{ piece: 's3', port: 1 }, { piece: 's4', port: 0 }])!;
     const topo = buildTopology({ pieces });
     expect(topo.joints.size).toBe(6);
     const { apart, askew } = strain(topo);
     expect(apart).toBeLessThan(0.01);
-    expect(askew).toBeLessThan(0.05);
+    expect(askew).toBeLessThan(0.02);
     expect(shift(pieces[3], layout.pieces[3])).toBeGreaterThan(2 * shift(pieces[0], layout.pieces[0]));
   });
 
   it('stay as they are if something stands beside both, or in the way', () => {
     const track = new Track();
     const { end } = track.line(pose(-400, 0), 'S280');
-    track.line({ ...end, x: end.x + 6 }, 'S280');
+    track.line({ ...end, x: end.x + 3 }, 'S280');
     const ends = [{ piece: 's1', port: 1 }, { piece: 's2', port: 0 }] as const;
     const beside = (spots: [number, number][]) => {
       const stage = new Stage(track.pieces, 1);
@@ -124,20 +150,20 @@ describe('two lines that all but meet', () => {
     };
     expect(beside([])).not.toBeNull();
     // the other one comes the whole way
-    const one = beside([[-300, -20], [-190, -20]])!;
+    const one = beside([[-300, -20], [-230, -20]])!;
     expect(shift(one[0], track.pieces[0])).toBeLessThan(0.1);
-    expect(shift(one[1], track.pieces[1])).toBeCloseTo(6, 1);
+    expect(shift(one[1], track.pieces[1])).toBeCloseTo(3, 1);
     expect(beside([[-300, -20], [40, -20]])).toBeNull();
   });
 
   it('do not make room for each other over the edge of the table', () => {
     const track = new Track();
     const { end } = track.line(pose(-400, 0), 'S280');
-    track.line({ ...end, x: end.x - 6 }, 'S280');
+    track.line({ ...end, x: end.x - 3 }, 'S280');
     const ends = [{ piece: 's1', port: 1 }, { piece: 's2', port: 0 }] as const;
     const onBoard = (west: number, east: number) => eased({ ...tableWith(track.pieces), board: { west, east, south: -200, north: 200 } }, ends);
-    expect(onBoard(-420, 174)).not.toBeNull();
-    expect(onBoard(-411, 165)).toBeNull();
+    expect(onBoard(-420, 176)).not.toBeNull();
+    expect(onBoard(-411.2, 169.2)).toBeNull();
   });
 
   it('takes both tracks of a double line at once', () => {

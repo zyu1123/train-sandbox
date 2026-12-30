@@ -22,6 +22,8 @@ export interface Doing {
 interface Glimpse {
   dt: number;
   travelled: number;
+  /** Millimetres a second, and the same as if it were a real one. */
+  speed: number;
   kmh: number;
   pace: number;
   /** How fast its speed changes, as a part of its hardest pull or of its hardest braking. */
@@ -31,22 +33,29 @@ interface Glimpse {
 
 /** What it takes to go on as fast as before: more, the faster it is. */
 const KEEPING = [0.1, 0.24] as const;
-/** One that is there when somebody begins to listen has been standing for long. */
+/** One that is there when somebody begins to listen has been standing for long, unless it is on its way. */
 const LONG = 1000;
+/** Nobody has seen how it got there if it has come more than so many times as far as it would at its speed, and so many millimetres. */
+const [TIMES, SPARE] = [3, 20];
 
 /** Keeps an eye on a train, and tells from what it sees what the train does. */
 export class Watch {
-  readonly doing: Doing = { dt: 0, moved: 0, travelled: 0, kmh: 0, pace: 0, effort: 0, asked: 0, going: 0, standing: LONG };
+  readonly doing: Doing;
 
-  note({ dt, travelled, kmh, pace, change, asked }: Glimpse): Doing {
+  constructor(travelled = 0, moves = false) {
+    this.doing = { dt: 0, moved: 0, travelled, kmh: 0, pace: 0, effort: 0, asked: 0, going: 0, standing: moves ? 0 : LONG };
+  }
+
+  note({ dt, travelled, speed, kmh, pace, change, asked }: Glimpse): Doing {
     const { doing } = this;
     const moves = pace > 0;
+    const moved = travelled - doing.travelled;
     // it does not jerk from one moment to the next, whatever the frames do
     const wanted = Math.abs(change) < 0.02 && asked > 0 ? KEEPING[0] + KEEPING[1] * pace : change;
     const effort = moves ? doing.effort + (wanted - doing.effort) * (1 - Math.exp(-dt / 0.06)) : 0;
     return Object.assign(doing, {
       dt,
-      moved: travelled - doing.travelled,
+      moved: Math.abs(moved) > TIMES * speed * dt + SPARE ? 0 : moved,
       travelled,
       kmh,
       pace,

@@ -123,8 +123,6 @@ export class Smoke {
       const { geometry, material } = billow(vapour);
       mesh = crowdMesh(geometry, material, MOST);
       mesh.count = 0;
-      mesh.castShadow = false;
-      mesh.frustumCulled = false;
       this.meshes.set(vapour, mesh);
       this.group.add(mesh);
     }

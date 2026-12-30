@@ -1,4 +1,6 @@
 import type { Control, Drive, Motors, Stage } from '../../data/trains';
+import type { Endless } from '../mixer';
+import { Valve } from '../valve';
 import { type Doing, Watch } from './doing';
 import { Bank, Hiss, type Noise, type Part, type Tone, type Way, peaking } from './nodes';
 
@@ -140,7 +142,8 @@ export class Motoring implements Part {
   private readonly current: Bank;
   private readonly turning?: Bank;
   private readonly draught: Hiss;
-  private readonly nodes: (OscillatorNode | AudioBufferSourceNode)[];
+  private readonly out: Valve;
+  private readonly nodes: Endless[];
   private notch = 0;
 
   constructor(
@@ -150,7 +153,9 @@ export class Motoring implements Part {
     const { ctx } = way.mixer;
     // the cases of the motors and the floor above them like some pitches better than others
     const body = peaking(ctx, 620, 1, 5);
-    body.connect(peaking(ctx, 2300, 0.7, -5)).connect(way.in);
+    const floor = peaking(ctx, 2300, 0.7, -5);
+    body.connect(floor);
+    this.out = new Valve(floor, way.in);
     // there are many motors, and no two of them turn quite alike
     const late = ctx.createDelay(0.05);
     late.delayTime.value = 0.013;
@@ -168,10 +173,9 @@ export class Motoring implements Part {
     const { doing } = new Watch();
     this.current = new Bank(ctx, currentTones(drive, doing).length, all);
 
-    const drift = way.mixer.loop('drift');
     const shake = ctx.createGain();
     shake.gain.value = UNSTEADY;
-    drift.connect(shake);
+    const drift = way.mixer.loop('drift', shake);
     if (drive.motors) this.turning = new Bank(ctx, turningTones(drive.motors, doing).length, all, shake);
     this.draught = new Hiss(way, 'noise', 'bandpass', 0.55);
     this.nodes = [wobble, drift];
@@ -179,9 +183,10 @@ export class Motoring implements Part {
 
   step(doing: Doing, now: number): void {
     const { motors } = this.drive;
-    this.current.play(currentTones(this.drive, doing), now);
+    const hums = this.current.play(currentTones(this.drive, doing), now);
+    const sings = !!motors && !!this.turning?.play(turningTones(motors, doing), now);
+    this.out.let(hums || sings, now);
     if (!motors) return;
-    this.turning?.play(turningTones(motors, doing), now);
     this.draught.play(draughtOf(motors, doing), now);
     if (motors.control.by !== 'steps') return;
     const notch = doing.effort > 0.05 ? Math.min(Math.floor((doing.pace / ALL_OUT) * NOTCHES) + 1, NOTCHES) : 0;

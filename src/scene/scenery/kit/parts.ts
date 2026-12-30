@@ -398,14 +398,17 @@ export function potted(b: Site, u: number, w: number, r = 1.3, pot = P.pot, v = 
 /** A bunch of flowers, or a box full of them: a mound of leaves with blossoms all over the side that is seen. */
 export function posy(b: Site, u: number, v: number, w: number, r: number, colours: readonly string[], wide = r): void {
   b.ball(P.leaves, u, v + r * 0.5, w, wide, r * 0.8, r, { round: 7, rows: 3 });
-  const rows = [[0.2, -1, -0.34, 0.34, 1], [0.8, -0.66, 0, 0.66], [1.3, -0.5, 0.6]];
-  let i = 0;
-  for (const [up, ...sides] of rows) {
-    for (const side of sides) {
-      const [x, z] = [Math.sin(side) * Math.cos(up), Math.cos(side) * Math.cos(up)];
-      b.at(u + x * wide, v + r * (0.5 + 0.8 * Math.sin(up)), w + z * r, () => b.disc(paint(colours[i++ % colours.length], 'bare'), 0, 0, r * 0.37, 0.08, 6), side, up);
+  const blossoms = (rows: readonly (readonly number[])[], size: number): void => {
+    let i = 0;
+    for (const [up, ...sides] of rows) {
+      for (const side of sides) {
+        const [x, z] = [Math.sin(side) * Math.cos(up), Math.cos(side) * Math.cos(up)];
+        b.at(u + x * wide, v + r * (0.5 + 0.8 * Math.sin(up)), w + z * r, () => b.disc(paint(colours[i++ % colours.length], 'bare'), 0, 0, r * size, 0.08, 6), side, up);
+      }
     }
-  }
+  };
+  // from further off a few large ones look like many small ones
+  b.afar(1, () => blossoms([[0.2, -1, -0.34, 0.34, 1], [0.8, -0.66, 0, 0.66], [1.3, -0.5, 0.6]], 0.37), () => b.dear(3, () => blossoms([[0.5, -0.6, 0.6], [1.3, 0]], 0.62)));
 }
 
 /** Ivy on a wall: patches that run into each other. */
@@ -432,7 +435,7 @@ const plate = (text: string): Drawing => drawing(`plate:${text}`, 1.7, 4.6, (pen
 
 /** A power pole: cross-arms, a transformer if there is one, and the wire that leads to the building. */
 export function powerPole(b: Site, u: number, w: number, { high = 70, transformer = true, wire, address = here(`${TOWN}町三丁目`, '前进路12') }: { high?: number; transformer?: boolean; wire?: Spot; address?: string } = {}): void {
-  b.rod(P.concrete, [u, 0, w], [u, high, w], 1.05, { to: 0.7, sides: 8, casts: true });
+  b.afar(1.4, () => b.rod(P.concrete, [u, 0, w], [u, high, w], 1.05, { to: 0.7, sides: 8, casts: true }), () => b.block(P.concrete, u - 0.9, u + 0.9, 0, high, w - 0.9, w + 0.9));
   for (const [v, long] of [[high - 3, 6], [high - 9, 4.6]]) {
     b.block(P.steel, u - long, u + long, v, v + 0.6, w - 0.9, w - 0.3);
     for (const s of [-0.92, -0.45, 0.45, 0.92]) b.rod(P.white, [u + s * long, v + 0.5, w - 0.6], [u + s * long, v + 1.9, w - 0.6], 0.42, { to: 0.3, sides: 6 });
@@ -506,7 +509,16 @@ export function waterTank(b: Site, u: number, v: number, w: number, round = fals
 /** A bicycle leaning on its stand, seen from the side. */
 export function bicycle(b: Site, u: number, w: number, colour: string, turn = 0): void {
   const frame = paint(colour, 'bare');
-  b.at(u, 0.5, w, () => {
+  // from further off it is two dark spots and one in the colour of its frame
+  const roughly = (): void => {
+    for (const side of [0, Math.PI]) {
+      b.at(0, 0, 0, () => {
+        for (const x of [-3.4, 3.4]) b.disc(P.dark, x, 2.1, 2.1, 0.1, 6);
+        b.shape(frame, [[-2.4, 2.4], [2.4, 2.4], [2.6, 5.4], [-2.6, 5.4]], 0.2);
+      }, side);
+    }
+  };
+  b.at(u, 0.5, w, () => b.afar(1.4, () => {
     for (const x of [-3.4, 3.4]) {
       for (const [r, coat, z] of [[2.1, P.dark, 0], [1.65, P.pavement, 0.04]] as const) {
         b.disc(coat, x, 2.1, r, z, 10);
@@ -518,5 +530,5 @@ export function bicycle(b: Site, u: number, w: number, colour: string, turn = 0)
     }
     b.rod(P.dark, [-2.2, 5.7, 0], [-0.5, 5.7, 0], 0.42, { sides: 3 }).rod(P.dark, [2.2, 6.2, -1.5], [2.2, 6.2, 1.5], 0.25, { sides: 3 });
     b.block(P.steel, 2.9, 4.7, 4.6, 5.9, -0.9, 0.9); // a basket
-  }, turn);
+  }, () => b.dear(1.6, roughly)), turn);
 }

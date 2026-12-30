@@ -1,6 +1,7 @@
 import { version } from '../../package.json';
 import { type Seat, useStore } from '../app/store';
 import { isBare } from '../core/layout';
+import { Settings } from './Settings';
 import { Sound } from './Sound';
 
 /** The icon of the application, small: a piece of track on a sheet of old paper with stains of colour. */
@@ -17,8 +18,8 @@ function Logo() {
   );
 }
 
-/** The keys for undoing, redoing and putting the table away, as the keyboard has them. */
-const [UNDO, REDO, KEEP] = /mac/i.test(navigator.platform) ? ['⌘Z', '⇧⌘Z', '⌘S'] : ['Ctrl+Z', 'Ctrl+Y', 'Ctrl+S'];
+/** The keys for undoing, redoing, taking all of it in hand and putting the table away, as the keyboard has them. */
+const [UNDO, REDO, ALL, KEEP] = /mac/i.test(navigator.platform) ? ['⌘Z', '⇧⌘Z', '⌘A', '⌘S'] : ['Ctrl+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+S'];
 
 /** The places on the train to watch from. */
 const ABOARD: { seat: Seat; name: string; title: string }[] = [
@@ -31,13 +32,14 @@ export function TopBar() {
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const empty = useStore((s) => isBare(s.layout));
+  const all = useStore((s) => s.tool.type === 'all');
   const drawer = useStore((s) => s.drawer);
   const layouts = drawer === 'mine' || drawer === 'samples';
   const ledger = drawer === 'list' || drawer === 'check';
   const anyKept = useStore((s) => s.kept.length > 0);
   const seat = useStore((s) => s.seat);
   const onTrack = useStore((s) => s.chosen !== null);
-  const { setMode, undo, redo, clearTable, setView, setSeat, toggleDrawer } = useStore.getState();
+  const { setMode, undo, redo, takeAll, clearTable, setView, setSeat, admire, toggleDrawer } = useStore.getState();
 
   return (
     <header className="topbar">
@@ -61,6 +63,9 @@ export function TopBar() {
         </button>
         <button className="btn" onClick={redo} disabled={!canRedo} title={`重做（${REDO}）`}>
           重做
+        </button>
+        <button className="btn" aria-pressed={all} onClick={takeAll} disabled={empty} title={`把桌上的东西全选，一起搬动（${ALL}）`}>
+          全选
         </button>
         <span className="divider" />
         <button className="btn" aria-expanded={drawer === 'shed'} onClick={() => toggleDrawer('shed')}>
@@ -97,7 +102,11 @@ export function TopBar() {
             {name}
           </button>
         ))}
+        <button className="btn" onClick={() => admire(true)} title="观景模式：工具栏都收起来，只看沙盘，欣赏、拍照都合适（G）">
+          观景
+        </button>
         <span className="divider" />
+        <Settings />
         <Sound />
       </div>
     </header>

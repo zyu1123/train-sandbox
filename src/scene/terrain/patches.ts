@@ -44,12 +44,9 @@ function bordersOf(heights: Float32Array): readonly [boolean, boolean, boolean] 
 export class Patches {
   readonly group = new THREE.Group();
   private readonly patches = new Map<number, Patch>();
-  private board: Board | null = null;
 
   /** Show the ground where it is `drawn`, and the grid on it if it is `ruled`. */
   show(ground: Ground, board: Board, drawn: ReadonlySet<number>, ruled: boolean): void {
-    if (this.board !== board) this.dispose();
-    this.board = board;
     const wanted = new Set<number>();
     for (const key of drawn) wanted.add(keyOf(Math.floor(columnOf(key) / TILES), Math.floor(rowOf(key) / TILES)));
     const cuts = new Map<number, Cut[]>();
@@ -71,7 +68,7 @@ export class Patches {
         this.group.add(patch.group);
       }
       const inIt = cuts.get(key) ?? [];
-      if (patch.differs(ground, drawn, inIt)) patch.make(ground, board, drawn, inIt);
+      if (patch.differs(ground, board, drawn, inIt)) patch.make(ground, board, drawn, inIt);
       patch.rule(board, ruled);
     }
   }

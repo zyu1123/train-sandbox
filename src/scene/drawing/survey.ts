@@ -11,7 +11,7 @@ export const BLOCK = 4;
 export const SURVEY = /* glsl */ `
 uniform sampler2D tColour;
 uniform sampler2D tSurface;
-uniform sampler2D tMarks;
+uniform sampler2D tChanges;
 uniform sampler2D tDepth;
 uniform vec2 uClip; // the camera's near and far planes
 
@@ -67,7 +67,7 @@ void main() {
     // on soft ground the colours run into one another without a line
     float weight = 0.0;
     for (int i = 0; i < 9; i++) {
-      weight = max(weight, textureLod(tMarks, (vec2(corner) + 1.0 + 2.0 * vec2(i % 3, i / 3)) * pixel, 0.0).b);
+      weight = max(weight, textureLod(tChanges, (vec2(corner) + 1.0 + 2.0 * vec2(i % 3, i / 3)) * pixel, 0.0).r);
     }
     change = step(0.01, weight);
   }

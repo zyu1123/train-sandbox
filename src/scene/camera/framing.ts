@@ -26,7 +26,7 @@ export const grainAt = (camera: THREE.PerspectiveCamera, spot: THREE.Vector3, he
 const MARGIN = 45;
 /** Nearer than this there is no telling where on the table one is. */
 const NEAREST = 1700;
-/** What people have built, and hills, would stick out of the top of the picture if nobody asked how high they are. */
+/** What people have built, and hills, would stick out of the top of the picture if nobody asked how high they are. So would a platform beside a viaduct. */
 const TALL: readonly Sort[] = ['house', 'shop', 'tower', 'hall', 'works', 'hill'];
 /** And so would ground that has been piled up higher than this. */
 const RISE = 20;
@@ -43,8 +43,8 @@ export function landmarks(layout: Layout, whole = false): THREE.Vector3[] {
   }
   for (const item of scenery) {
     const { kind, pose } = item;
-    const { sort, footprint, height } = getSceneryDef(kind);
-    if (!TALL.includes(sort)) continue;
+    const { sort, footprint, height, level } = getSceneryDef(kind);
+    if (!TALL.includes(sort) && !level) continue;
     const reach = footprint.shape === 'rect' ? Math.max(footprint.w, footprint.d) / 2 : footprint.r;
     box.expandByPoint(new THREE.Vector2(pose.x - reach, pose.y - reach));
     box.expandByPoint(new THREE.Vector2(pose.x + reach, pose.y + reach));

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { Livery } from '../../../data/trains';
-import { bar, box, once, rod, sheet } from '../../drawing/build';
+import { bar, box, keep, once, rod, sheet } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import { st } from '../bullet';
 import { type Car, M, type SidePen, type Station, buildStreamliner, loft, prism, slabUp } from '../kit';
@@ -163,7 +163,7 @@ const plate = (body: string): HTMLCanvasElement =>
     }
     // the outer end stands out against what is behind it
     area([[RIDGE.outer + 0.3, 24], [-5, 24], [-5, 28], [RIDGE.outer + 0.3, 28]], '#4a5054');
-    return canvas;
+    return keep(canvas);
   });
 
 /** The arch between the plates spread out, its outer end on the right: smooth at first, then three fields of slots on either slope. */
@@ -185,7 +185,7 @@ const arch = (): HTMLCanvasElement =>
       }
     }
     area(w - 0.22, w, 0, h, '#5b6062');
-    return canvas;
+    return keep(canvas);
   });
 
 /** The housing of the air conditioning at an end of a car: a plate on either side, and an arch over them that is open towards the gap. */

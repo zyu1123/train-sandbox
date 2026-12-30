@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import type { Livery } from '../../../data/trains';
+import { type Livery, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { curve, over, st } from '../bullet';
+import { curve, openAt, over, st } from '../bullet';
 import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, halfSection, loft, oval, prism, singleArm, twin } from '../kit';
 import { crest, drawnOut, emblem, folded, mirror, post, railSign, ribbon, ring, rooted, settled, slice, welled } from './crh';
 
@@ -346,7 +346,7 @@ const SKIRT = [
   [[20.9, 8.35, 2], [18.5, 8.1, 2], [16.2, 7.87, 2], [14, 7.6, 2], [11.4, 7.15, 2], [8.4, 6.45, 2], [6.2, 5.35, 2], [4.8, 4.5, 2], [3.8, 3.5, 2], [3.2, 2, 2], [2.9, 0, 2]],
 ] as const;
 
-function face(kit: Car, hull: Hull, first: boolean): void {
+function face(kit: Car, hull: Hull, first: boolean, open: boolean): void {
   const at = (d: number): number => CAB / 2 - d;
   const ink = paint('#2a2c30', 'bare');
   const [grey, black] = [paint(first ? '#5b5c67' : '#4c4f57'), paint('#22262a', 'bare')];
@@ -383,14 +383,16 @@ function face(kit: Car, hull: Hull, first: boolean): void {
     kit.add(paint(first ? '#b7b9b6' : '#868c8c'), over(hull.onFront(glass), 0.05));
     kit.lens('head', over(hull.onFront(oval(s * 5.95, 11.6, 0.4, 0.46, 20)), 0.1));
     kit.lens('tail', over(hull.onFront(oval(s * 5.22, 10.62, 0.27, 0.32, 16)), 0.1));
-    kit.add(ink, ...rooted(hull.seam(COVER.map(([a, y]) => [s * a, y] as const), 0.14)));
+    if (!open) kit.add(ink, ...rooted(hull.seam(COVER.map(([a, y]) => [s * a, y] as const), 0.14)));
     // the crease above the windscreen, where the hood turns towards the sides
     kit.add(paint('#7d818a', 'bare'), over(hull.onTop(ribbon([[28.6, s * 6.1], [31.5, s * 5.95], [35, s * 5.6], [38.8, s * 5]], 0.12)), 0.03));
   }
-  kit.add(ink, hull.seam([[-3.5, 3.76], [3.5, 3.76]], 0.14), over(hull.onFront([[-0.05, 5.6], [0.05, 5.6], [0.05, 9.55], [-0.05, 9.55]]), 0.04));
   kit.add(ink, ...NAME.map((line) => settled(hull.seam(line, 0.11))));
-  kit.add(black, over(hull.onFront(HOLE), 0.04));
-  kit.add(M.steel, bar([at(3), 4.95, -0.5], [at(0.75), 4.56, -1.38], 0.3));
+  if (!open) {
+    kit.add(ink, hull.seam([[-3.5, 3.76], [3.5, 3.76]], 0.14), over(hull.onFront([[-0.05, 5.6], [0.05, 5.6], [0.05, 9.55], [-0.05, 9.55]]), 0.04));
+    kit.add(black, over(hull.onFront(HOLE), 0.04));
+    kit.add(M.steel, bar([at(3), 4.95, -0.5], [at(0.75), 4.56, -1.38], 0.3));
+  }
   // the grille in the bonnet, and the wiper, which lies on the left
   for (let i = 0; i < 6; i++) kit.add(black, over(hull.onTop([[13.7 + i * 0.22, -1.65], [13.7 + i * 0.22, 1.65], [13.8 + i * 0.22, 1.65], [13.8 + i * 0.22, -1.65]]), 0.05));
   for (const [line, wide] of [[[[18.7, -0.5], [24.7, 4.04]], 0.2], [[[18.7, 0.04], [24.7, 4.04]], 0.2], [[[21, 3.17], [26.5, 3.7]], 0.16]] as [Points, number][]) {
@@ -565,14 +567,17 @@ const brackets = (kit: Car, pivot: number, out: 1 | -1): void => {
   for (const [from, to] of [[-5.2, -1.8], [3.3, 6.7]]) for (const z of [-10, 10]) kit.add(paint('#f1eee5'), box(to - from, 1.35, 0.3, pivot + (out * (from + to)) / 2, 6.3, z));
 };
 
-export function crh5a(kind: string, livery: Livery): Car {
+export function crh5a(model: string, livery: Livery): Car {
+  const kind = plainModel(model);
   const cab = kind === 'cab';
+  const open = openAt('crh5a', model);
   const first = isFirst(livery);
   const L = cab ? CAB : MIDDLE;
   const drawings: HTMLCanvasElement[] = [];
   return buildStreamliner({
     length: L,
     stations: cab ? NOSE : bodyOf(kind),
+    open,
     side: (pen) => {
       drawings.push(pen.canvas);
       if (cab) sideCab(pen, livery);
@@ -592,7 +597,7 @@ export function crh5a(kind: string, livery: Livery): Car {
       }
       const on: Top = { kit, hull, length: L, first };
       if (!cab) return roof(on, kind, drawings);
-      face(kit, hull, first);
+      face(kit, hull, first, !!open);
       cooler(on, -32, -13, 1);
       converter(on, -79.8, -59, -74.4);
       for (const d of [120.8, 141.7]) kit.add(M.steel, rod(0.12, 1.9, 'y', L / 2 - d, CROWN + 0.9, 0, 8));

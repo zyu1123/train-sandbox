@@ -1,7 +1,8 @@
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useStore } from '../../app/store';
+import { isBuilding, useStore } from '../../app/store';
 import { portPose } from '../../core/layout';
+import { getDef } from '../../core/pieces';
 import { piersUnder } from '../../core/piers';
 import { groundOf } from '../../core/terrain/ground';
 import { grainAt } from '../camera/framing';
@@ -13,6 +14,8 @@ import { pierModel } from './pierModel';
 import { trackModel } from './trackModel';
 
 const OPEN_END = new THREE.RingGeometry(6.5, 9.6, 32);
+/** There are so many of them round a turntable that they are smaller there. */
+const OPEN_PLACE = new THREE.RingGeometry(3.4, 5.4, 24);
 const spot = new THREE.Vector3();
 
 /** A marker at every end that has nothing joined to it yet. Those in a mountain show through it. */
@@ -22,10 +25,11 @@ function OpenEnds() {
     const ground = groundOf(s.layout);
     return ground.isLevel ? '' : s.topo.freePorts.map(({ pose }) => Number(ground.hides(pose.x, pose.y, pose.z))).join('');
   });
+  const tables = useStore((s) => s.topo.pieces);
   return free.map(({ ref, pose }, i) => (
     <mesh
       key={`${ref.piece}:${ref.port}`}
-      geometry={OPEN_END}
+      geometry={getDef(tables.get(ref.piece)!.def).places ? OPEN_PLACE : OPEN_END}
       material={buried[i] === '1' ? through(MAT.openEnd) : MAT.openEnd}
       position={[pose.x, pose.z + 0.4, -pose.y]}
       rotation-x={-Math.PI / 2}
@@ -60,7 +64,7 @@ function GhostPiece() {
 
 /** Everything that turns the mouse into track on the table. */
 export function BuildLayer() {
-  const building = useStore((s) => s.mode === 'build');
+  const building = useStore(isBuilding);
   const pointerAt = useStore((s) => s.pointerAt);
   const clickTable = useStore((s) => s.clickTable);
   const get = useThree((s) => s.get);

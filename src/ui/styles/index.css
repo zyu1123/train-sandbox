@@ -5,7 +5,7 @@
 @import './base.css';       /* the paper, the ink and the hand it is lettered in; the page, and the frame of a panel */
 @import './buttons.css';    /* buttons of every kind */
 @import './topbar.css';     /* the bar along the top */
-@import './sound.css';      /* the dials for the sound, below that bar */
+@import './slips.css';      /* the slips of paper that hang below that bar, with the dials for the sound */
 @import './parts.css';      /* the parts box, with its drawings of track and scenery */
 @import './controller.css'; /* the desk along the bottom: the trains on the table and the dial of the chosen one */
 @import './tags.css';       /* the numbers beside the trains, and the symbols of the signals */
@@ -14,4 +14,5 @@
 @import './layouts.css';    /* the layouts to choose from, and plans of them */
 @import './ledger.css';     /* the list of the parts, and what has been found out about the table */
 @import './size.css';       /* the slip for the size of the table */
+@import './monitor.css';    /* what the computer has to do at the moment, for whoever knows the key */
 @import './hints.css';      /* what the mouse and keys do, short messages, and the one instead of a picture */

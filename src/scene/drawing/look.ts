@@ -13,10 +13,14 @@ export const PAINT = {
 };
 
 const [BLUE, BROWN, VERMILION, STRAW] = ['#2f66c9', '#5d4f3d', '#c8452e', '#fff1c4'];
+const [BRASS, DARK] = ['#e6c473', '#46382b'];
 
 /** A wash that goes over the whole of something which is there already lies right on every side of it. */
 const CLOSE = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
 const over = (color: string, opacity: number): THREE.ShaderMaterial => Object.assign(wash(color, opacity), CLOSE);
+
+/** Whatever else is there, this is in front of it, and drawn after all the washes that let something show through. */
+export const above = (color: string): THREE.ShaderMaterial => Object.assign(wash(color), { depthFunc: THREE.AlwaysDepth, transparent: true, blending: THREE.NoBlending });
 
 /**
  * Washes for what only exists while building: the piece being held, open ends,
@@ -48,15 +52,15 @@ export const MAT = {
   mindedUnder: wash('#f2cc68'),
   /** Track in a tunnel, while somebody builds: see `through`. */
   buried: wash('#4a3c2d', 0.62),
-  /** The stripe along the way the points are set, and along the other. */
-  routeSet: wash(STRAW),
-  routeIdle: wash('#5f574c'),
   /** The arrows along the track that a signal guards, and the same if it is kept at red. */
   guarded: wash('#f3cf6b'),
   closed: wash(VERMILION),
   /** The knobs by which the table is drawn out, and the arrows on them. */
-  knob: wash('#e6c473'),
-  knobMark: wash('#46382b'),
+  knob: wash(BRASS),
+  knobMark: wash(DARK),
+  /** The same for the one in the middle of everything, where there may be a house. */
+  knobAbove: above(BRASS),
+  knobMarkAbove: above(DARK),
 };
 
 const buried = new Map<THREE.ShaderMaterial, THREE.ShaderMaterial>();

@@ -1,9 +1,12 @@
 import type * as THREE from 'three';
 import type { SceneryItem } from '../../core/layout';
 import { getSceneryDef, isChinese, isFlat, japaneseOf } from '../../core/scenery';
-import { type Assembly, Later, type Model, once } from '../drawing/build';
+import { type Assembly, type Model, drawnAgain, once } from '../drawing/build';
+import { Later } from '../drawing/later';
+import { Sheet } from '../drawing/sheets';
 import { signal, standOf } from '../signals/model';
 import { inChina } from './kit/country';
+import { forPicture } from './kit/sheet';
 import { type Kinds, type Site, choose, pick } from './kit/site';
 import { CHINA } from './models/china';
 import { CIVIC } from './models/civic';
@@ -13,11 +16,12 @@ import { crossing } from './models/crossing';
 import { HOUSES, houseFor } from './models/houses';
 import { LEISURE } from './models/leisure';
 import { GROWTH, LEAVES, NEEDLES, PLANTS, conifer, grown, tree } from './models/plants';
+import { platform } from './models/platforms';
 import { RAILWAY } from './models/railway';
 import { ROADS } from './models/roads';
 import { SACRED } from './models/sacred';
 import { SHOPS, shopFor } from './models/shops';
-import { openPlatform, roofedPlatform, station } from './models/station';
+import { station } from './models/station';
 import { STREET_FURNITURE } from './models/street';
 import { TOWERS, TOWERS_CN, towerFor } from './models/towers';
 import { VEHICLES } from './models/vehicles';
@@ -40,8 +44,6 @@ export const tracksOf = (kind: string): readonly number[] => getSceneryDef(kind)
 
 /** Those kinds whose looks come up equally often. One of China that is not here looks like the same thing in Japan, but for what the country makes of it. */
 const MODELS: Kinds = {
-  platform: { '': openPlatform },
-  'platform-roof': { '': roofedPlatform },
   station: { '': station },
   'station-wood': { '': woodenStation },
   // the barriers go up and down, and are drawn by themselves
@@ -97,6 +99,7 @@ function making({ kind, variant }: Pick<SceneryItem, 'kind' | 'variant'>, above:
       return { name: stand, make: () => signal(kind, stand) };
     }
     default: {
+      if (getSceneryDef(kind).sort === 'platform') return platform(kind, variant);
       const looks = MODELS[kind] ?? MODELS[japaneseOf(kind)];
       if (!looks) throw new Error(`no model for ${kind}`);
       const name = choose(Object.keys(looks), variant, 1);
@@ -105,22 +108,49 @@ function making({ kind, variant }: Pick<SceneryItem, 'kind' | 'variant'>, above:
   }
 }
 
+/** A model that says where the drawings on it come from, for they need not be there all the time. */
+function remade(make: () => Model): Model {
+  const model = make();
+  Sheet.of(model.material)?.comesFrom(() => drawnAgain(make));
+  return model;
+}
+
 /** What an item looks like. A signal so high above the ground hangs on the side of a viaduct. */
 export function sceneryLook(item: Omit<SceneryItem, 'id'>, above = item.pose.z): Look {
   const { name, make } = making(item, above);
   const size = GROWTH[item.kind];
   return {
-    model: once(`look:${item.kind}:${name}`, () => new Later(() => atHome(item.kind, make).model())),
+    model: once(`look:${item.kind}:${name}`, () => new Later(() => remade(() => atHome(item.kind, make).model()))),
     fit: size && grown(item.variant, ...size),
     flat: isFlat(item.kind),
   };
 }
 
-/** The same for one that is in hand, or in a picture: what moves by itself on the table is a part of it. */
+/** How it is made if what moves by itself on the table is a part of it. Undefined if there is nothing like that about it. */
+function makingWhole({ kind }: Pick<SceneryItem, 'kind'>): Making['make'] | undefined {
+  const { through } = getSceneryDef(kind);
+  return through?.level ? () => crossing(through.at, true) : undefined;
+}
+
+/** The same for one that is in hand: what moves by itself on the table is a part of it. */
 export function wholeLook(item: Omit<SceneryItem, 'id'>, above?: number): Look {
   const look = sceneryLook(item, above);
-  const { through } = getSceneryDef(item.kind);
-  return through?.level ? { ...look, model: once(`whole:${item.kind}`, () => new Later(() => atHome(item.kind, () => crossing(through.at, true)).model())) } : look;
+  const make = makingWhole(item);
+  return make ? { ...look, model: once(`whole:${item.kind}`, () => new Later(() => atHome(item.kind, make).model())) } : look;
+}
+
+/**
+ * The same for a picture. Somebody who goes through the parts box gets to see
+ * hundreds of things that never come on the table. So if there is no model of
+ * it yet, there is one for as long as the picture is being taken, and `clear`
+ * throws it away.
+ */
+export function sitterLook(item: Omit<SceneryItem, 'id'>): Look & { clear(): void } {
+  const look = wholeLook(item);
+  if (!look.model.missing) return { ...look, clear: () => undefined };
+  const make = makingWhole(item) ?? making(item, item.pose.z).make;
+  const model = new Later(() => forPicture(() => atHome(item.kind, make).model()));
+  return { ...look, model, clear: () => model.forget() };
 }
 
 /** The name of the look that an item has. */

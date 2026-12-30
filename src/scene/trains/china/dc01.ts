@@ -3,7 +3,7 @@ import type { Livery } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import { over } from '../bullet';
-import { type Car, FacePen, type Hull, M, SidePen, type Station, buildStreamliner, halfSection, hung, loft, mirrored, oval, prism, rounded, slab, slabUp } from '../kit';
+import { type Car, FacePen, type Hull, M, RAISED, SidePen, type Station, buildStreamliner, halfSection, hung, loft, mirrored, oval, prism, rounded, slab, slabUp } from '../kit';
 
 /**
  * DC01, the first trains of the Shanghai metro. Four photographs of them, from
@@ -442,25 +442,27 @@ function roof(kit: Car, hull: Hull, length: number, from: number, top: Top): voi
 
 /** The pantograph of set 101, painted red: one tube below its knee, two that spread above it. */
 function pantograph(kit: Car, hull: Hull, x: (d: number) => number, [d, knee]: readonly [number, 1 | -1]): void {
-  const [, crown] = hull.crown(d, 0).toArray();
-  const red = paint('#a2433e');
-  const grey = paint('#8f8b82');
-  const base = crown - 0.15;
-  for (const dx of [-4.6, 4.6]) for (const z of [-3, 3]) kit.add(M.insulator, rod(0.42, 0.7, 'y', x(d) + dx, crown - 0.45, z, 10));
-  for (const z of [-3, 3]) kit.add(red, box(10, 0.36, 0.36, x(d), base, z));
-  for (const dx of [-4.6, 0, 4.6]) kit.add(red, box(0.36, 0.36, 6.3, x(d) + dx, base, 0));
-  const [foot, joint, head]: [number, number, number][] = [[x(d) - knee * 4, base + 0.35, 0], [x(d) + knee * 5.2, crown + 3.9, 0], [x(d) - knee * 1.6, crown + 7.7, 0]];
-  kit.add(grey, bar(foot, joint, 0.55), rod(0.42, 1.6, 'z', ...foot, 12), rod(0.36, 1.7, 'z', ...joint, 12));
-  kit.add(M.steel, bar([foot[0] + knee * 1.9, foot[1], 0.55], [joint[0] - knee * 0.5, joint[1] - 0.8, 0.45], 0.16));
-  for (const s of [-1, 1]) {
-    kit.add(red, bar([joint[0], joint[1], s * 0.6], [head[0], head[1] - 0.45, s * 2.15], 0.32));
-    for (const dx of [-0.95, 0.95]) {
-      kit.add(M.black, bar([head[0] + dx, head[1], 0], [head[0] + dx, head[1], s * 3.3], 0.3));
-      kit.add(M.black, bar([head[0] + dx, head[1], s * 3.2], [head[0] + dx, head[1] - 0.3, s * 4.1], 0.26), bar([head[0] + dx, head[1] - 0.28, s * 4.05], [head[0] + dx, head[1] - 1.15, s * 5.05], 0.24));
+  kit.dear(RAISED, () => {
+    const [, crown] = hull.crown(d, 0).toArray();
+    const red = paint('#a2433e');
+    const grey = paint('#8f8b82');
+    const base = crown - 0.15;
+    for (const dx of [-4.6, 4.6]) for (const z of [-3, 3]) kit.add(M.insulator, rod(0.42, 0.7, 'y', x(d) + dx, crown - 0.45, z, 10));
+    for (const z of [-3, 3]) kit.add(red, box(10, 0.36, 0.36, x(d), base, z));
+    for (const dx of [-4.6, 0, 4.6]) kit.add(red, box(0.36, 0.36, 6.3, x(d) + dx, base, 0));
+    const [foot, joint, head]: [number, number, number][] = [[x(d) - knee * 4, base + 0.35, 0], [x(d) + knee * 5.2, crown + 3.9, 0], [x(d) - knee * 1.6, crown + 7.7, 0]];
+    kit.add(grey, bar(foot, joint, 0.55), rod(0.42, 1.6, 'z', ...foot, 12), rod(0.36, 1.7, 'z', ...joint, 12));
+    kit.add(M.steel, bar([foot[0] + knee * 1.9, foot[1], 0.55], [joint[0] - knee * 0.5, joint[1] - 0.8, 0.45], 0.16));
+    for (const s of [-1, 1]) {
+      kit.add(red, bar([joint[0], joint[1], s * 0.6], [head[0], head[1] - 0.45, s * 2.15], 0.32));
+      for (const dx of [-0.95, 0.95]) {
+        kit.add(M.black, bar([head[0] + dx, head[1], 0], [head[0] + dx, head[1], s * 3.3], 0.3));
+        kit.add(M.black, bar([head[0] + dx, head[1], s * 3.2], [head[0] + dx, head[1] - 0.3, s * 4.1], 0.26), bar([head[0] + dx, head[1] - 0.28, s * 4.05], [head[0] + dx, head[1] - 1.15, s * 5.05], 0.24));
+      }
+      kit.add(M.steel, box(2.2, 0.3, 0.3, head[0], head[1] - 0.25, s * 2.6));
     }
-    kit.add(M.steel, box(2.2, 0.3, 0.3, head[0], head[1] - 0.25, s * 2.6));
-  }
-  kit.add(red, bar([joint[0] * 0.42 + head[0] * 0.58, joint[1] * 0.42 + head[1] * 0.58 - 0.2, -1.5], [joint[0] * 0.42 + head[0] * 0.58, joint[1] * 0.42 + head[1] * 0.58 - 0.2, 1.5], 0.2));
+    kit.add(red, bar([joint[0] * 0.42 + head[0] * 0.58, joint[1] * 0.42 + head[1] * 0.58 - 0.2, -1.5], [joint[0] * 0.42 + head[0] * 0.58, joint[1] * 0.42 + head[1] * 0.58 - 0.2, 1.5], 0.2));
+  });
 }
 
 /** The roofs of the three kinds of cars. The coolers at the ends of two cars look at each other over the gap. */

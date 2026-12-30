@@ -3,7 +3,8 @@ import type { SceneryLabel } from '.';
 /** What there is to stand on the table, but for what stands only in China: that is in chinese.ts. */
 
 /** What the hints say about where a thing goes. */
-const BESIDE = '贴着直线轨道放，一段 140 mm，可以首尾相接';
+const BESIDE = '贴着直线轨道放，靠近高架会自己架高。一段 140 mm，可以首尾相接';
+const BETWEEN = '移到两条平行的直线轨道中间，宽度会自动合适，靠近高架会自己架高。一段 140 mm';
 const JOINED = '一段接一段，靠近另一段的头上会自动接上';
 const ROAD = '首尾相接，靠近路的尽头会自动接上';
 const DRIVES = '移到路上会自动开进车道';
@@ -11,6 +12,15 @@ const DRIVES = '移到路上会自动开进车道';
 export const STATION: readonly SceneryLabel[] = [
   { kind: 'platform', name: '站台', detail: BESIDE },
   { kind: 'platform-roof', name: '带雨棚站台', detail: BESIDE },
+  { kind: 'platform-stairs', name: '站台楼梯', detail: `楼梯通到地道，架高以后一直通到地面。${BESIDE}` },
+  { kind: 'platform-doors', name: '站台门', detail: `新式站台，边上有一排站台门。${BESIDE}` },
+  { kind: 'platform-end', name: '站台端头', detail: '70 mm，接在一排站台的头上，斜坡自动朝外' },
+  { kind: 'platform-wood', name: '木板站台', detail: '乡下的小站，只停一两节车。贴着直线轨道放' },
+  { kind: 'island', name: '岛式站台', detail: `两边都停车。${BETWEEN}` },
+  { kind: 'island-roof', name: '岛式雨棚', detail: `两边都停车。${BETWEEN}` },
+  { kind: 'island-stairs', name: '岛式楼梯', detail: `楼梯通到地道，架高以后一直通到地面。${BETWEEN}` },
+  { kind: 'island-doors', name: '岛式站台门', detail: `新式站台，两边都有站台门。${BETWEEN}` },
+  { kind: 'island-end', name: '岛式端头', detail: '70 mm，接在一排岛式站台的头上，斜坡自动朝外' },
   { kind: 'station', name: '站房', detail: '正面朝街，背面朝站台' },
   { kind: 'station-wood', name: '木造小站', detail: '乡下的小站，长椅上坐着一只猫' },
   { kind: 'footbridge', name: '跨线天桥', detail: '骑在两条平行的轨道上，两头落在站台后面' },

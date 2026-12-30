@@ -8,12 +8,12 @@ import { describePiece } from '../labels';
 export interface Said {
   title: string;
   text: string;
-  /** What the button does about it, and what is said once that has been done. With `track` all of the track is pushed a little for it. */
+  /** What the button does about it, and what is said once that has been done. With `track` some of what lies there changes as well. */
   cure?: { does: string; done: string; wanted: Wanted[]; track?: PlacedPiece[] };
 }
 
 /** These pieces by name. Two that are alike are said to be two. */
-function named(wanted: readonly Wanted[]): string {
+function named(wanted: readonly Pick<Wanted, 'def'>[]): string {
   const counts = new Map<string, number>();
   for (const { def } of wanted) {
     const { name } = describePiece(levelForm(getDef(def)));
@@ -43,8 +43,15 @@ const list = (ids: readonly number[]): string => ids.join('、');
 export function say(finding: Finding, nameOf: (train: number) => string): Said {
   switch (finding.kind) {
     case 'gap': {
-      const { mend, track, misfit } = finding;
+      const { mend, track, instead, misfit } = finding;
       if (!mend) return { title: '差一点没接上', text: `两头${missing(misfit)}，没有哪块轨道正好补得上。把这一圈里的直线换换长短，让两头碰到一起。` };
+      if (instead) {
+        return {
+          title: '差一点没接上',
+          text: `两头${missing(misfit)}，中间也塞不进别的。把旁边的${named([{ def: instead }])}换成${named(mend)}，就正好接上。`,
+          cure: { does: '换上', done: `换上了${named(mend)}，可以撤销`, wanted: mend, ...(track && { track }) },
+        };
+      }
       if (track && !mend.length) {
         return {
           title: '差一点没接上',
@@ -70,8 +77,10 @@ export function say(finding: Finding, nameOf: (train: number) => string): Said {
     case 'loose':
       return { title: '有一块没接上', text: '这块轨道单独放着，哪一头都没有接上别的。' };
     case 'tight': {
-      const { trains, least, radii } = finding;
-      return { title: '弯太急', text: `${trains.map(nameOf).join('、')}要半径 ${least} mm 以上的弯，这条线上有 ${list(radii)} mm 的：开到弯前就得停。` };
+      const { trains, slowly, least, radii } = finding;
+      const [who, curves] = [trains.map(nameOf).join('、'), `${list(radii)} mm`];
+      if (slowly) return { title: '急弯，要慢行', text: `这条线上有半径 ${curves} 的弯，${who}开到那里会自己减速，慢慢爬过去。想照常开，就换成 ${least} mm 以上的弯。` };
+      return { title: '弯太急', text: `${who}再慢也要半径 ${least} mm 以上的弯，这条线上有 ${curves} 的：开到弯前就得停。` };
     }
     case 'jam': {
       const { signals, trains } = finding;

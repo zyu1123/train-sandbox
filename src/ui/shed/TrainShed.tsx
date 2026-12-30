@@ -4,10 +4,11 @@ import { COUNTRIES, RAILWAYS, TRAINS, countryOf, liveryOf, trainType } from '../
 import { type Pose, usePortrait } from '../../scene/portraits/trains';
 import { CarsStepper } from '../CarsStepper';
 import { Drawer } from '../Drawer';
+import { Formation } from './Formation';
 import { MakeUp } from './MakeUp';
 
-function Portrait({ type, livery, view, load }: { type: string; livery: string; view: Pose; load?: readonly string[] }) {
-  const picture = usePortrait(type, livery, view, load);
+function Portrait({ type, livery, view, load, double }: { type: string; livery: string; view: Pose; load?: readonly string[]; double?: boolean }) {
+  const picture = usePortrait(type, livery, view, load, double);
   return <span className={`portrait ${view}`}>{picture && <img src={picture} alt="" draggable={false} />}</span>;
 }
 
@@ -38,7 +39,7 @@ export function TrainShed() {
       )}
       {!adding && (
         <>
-          <Portrait type={type.id} livery={livery.id} view="side" load={spec.load} />
+          <Portrait type={type.id} livery={livery.id} view="side" load={spec.load} double={spec.double} />
           <div className="shed-title">
             <span className="train-name">{type.name}</span>
             <span className="card-line">
@@ -47,6 +48,7 @@ export function TrainShed() {
             <CarsStepper />
           </div>
           <p className="shed-about">{type.about}</p>
+          <Formation />
           <div className="chips" role="group" aria-label="涂装">
             {type.liveries.map((l) => (
               <button key={l.id} className="chip" aria-pressed={l.id === livery.id} onClick={() => setLivery(l.id)}>
@@ -55,7 +57,7 @@ export function TrainShed() {
               </button>
             ))}
           </div>
-          {type.goods && spec.load && <MakeUp key={`${own}:${type.id}`} type={type} goods={type.goods} livery={livery.id} load={spec.load} />}
+          {type.goods && spec.load && <MakeUp key={`${own}:${type.id}`} type={type} goods={type.goods} livery={livery.id} load={spec.load} double={spec.double} />}
         </>
       )}
 

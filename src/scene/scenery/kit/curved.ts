@@ -32,17 +32,10 @@ export function curvedRoof(b: Site, tiles: Paint, eaves: readonly Corner[], tops
   };
   const near = (p: Spot, q: Spot): boolean => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-6;
   for (let side = 0; side < n; side++) {
-    for (let i = 0; i < across; i++) {
-      const [s0, s1] = [i / across, (i + 1) / across];
-      for (let k = 0; k < up; k++) {
-        const [a, c, d, e] = [at(side, s0, k / up), at(side, s1, k / up), at(side, s1, (k + 1) / up), at(side, s0, (k + 1) / up)];
-        b.facet(tiles, near(d, e) ? [a, c, d] : [a, c, d, e]);
-      }
-      // the edge of the eaves, and the boards under them
-      const [a, c] = [at(side, s0, 0), at(side, s1, 0)];
-      b.facet(verge, [at(side, s0, 0, thick), at(side, s1, 0, thick), c, a], false);
-      b.facet(verge, [at(side, s1, 0, thick), at(side, s0, 0, thick), at(side, s0, 0.45, thick), at(side, s1, 0.45, thick)], false);
-    }
+    b.skin(tiles, up, across, (i, k) => at(side, i / across, k / up));
+    // the edge of the eaves, and the boards under them
+    b.skin(verge, 1, across, (i, k) => at(side, i / across, 0, k ? 0 : thick), false);
+    b.skin(verge, 1, across, (i, k) => at(side, 1 - i / across, k * 0.45, thick), false);
     for (let k = 0; k < up; k++) {
       const [a, c] = [at(side, 0, k / up, -0.15), at(side, 0, (k + 1) / up, -0.15)];
       if (!near(a, c)) b.rod(ridge, a, c, bead, { sides: 6, open: true });

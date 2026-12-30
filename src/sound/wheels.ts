@@ -26,9 +26,9 @@ export interface Knock {
 /** Rails that cross both rails of a path no further apart than this are gone over in one knock. */
 const TOGETHER = 3;
 
-/** The gaps in the rails of one path of a piece, as distances along it. */
+/** The gaps in the rails of one path of a piece, as distances along it. On a turntable the paths are never there at the same time. */
 function gapsIn(def: PieceDef, path: number): number[] {
-  const all = def.paths.length > 1 && def.kind !== 'double' ? frogsOf(def)[path] : [];
+  const all = def.paths.length > 1 && def.kind !== 'double' && !def.places ? frogsOf(def)[path] : [];
   return all.filter(({ s }: Frog, i) => !i || s - all[i - 1].s > TOGETHER).map(({ s }) => s);
 }
 

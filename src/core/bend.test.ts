@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Box, REACH, leastOf, pinchOn, reachOn } from './bend';
+import { type Box, CRAWLING, EASY, leastOf, pinchOn, reachOn } from './bend';
 
 /** A coach of 20 m and a tram of 12, to scale. */
 const coach: Box = { length: 133, width: 19, insets: [20, 20] };
@@ -33,12 +33,18 @@ describe('what a curve asks of a vehicle', () => {
 
   it('decides the tightest curve that a train gets round', () => {
     const train = (car: Box, gap = 4) => Array.from({ length: 4 }, () => ({ ...car, gap }));
-    expect(leastOf(RADII, train(tram))).toBe(103);
-    expect(leastOf(RADII, train(coach))).toBe(140);
-    expect(reachOn(140, coach)).toBeLessThan(REACH);
+    const least = leastOf(train(coach), EASY);
+    expect(least).toBeGreaterThan(117);
+    expect(least).toBeLessThan(140);
+    expect(leastOf(train(tram), EASY)).toBeLessThan(103);
+    // it is just the one at which it still fits
+    const asks = (radius: number) => reachOn(radius, coach) <= EASY.reach && pinchOn(radius, coach, coach, 4) <= EASY.pinch;
+    expect([asks(least - 1), asks(least)]).toEqual([false, true]);
     // the longest of its vehicles counts, wherever it runs
-    expect(leastOf(RADII, [...train(tram), { ...coach, gap: 4 }])).toBe(140);
+    expect(leastOf([...train(tram), { ...coach, gap: 4 }], EASY)).toBeGreaterThan(least - 5);
     // and there is always an answer, if only that of the widest curve
-    expect(leastOf(RADII, train({ length: 260, width: 21, insets: [30, 30] }))).toBe(280);
+    expect(leastOf(train({ length: 260, width: 21, insets: [30, 30] }), EASY)).toBe(280);
+    // at a crawl it gets round tighter ones
+    expect(leastOf(train(coach), CRAWLING)).toBeLessThan(least);
   });
 });

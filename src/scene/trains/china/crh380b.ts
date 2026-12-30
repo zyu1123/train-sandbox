@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
-import type { Livery } from '../../../data/trains';
+import { type Livery, isLong, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { along, curve, over, st } from '../bullet';
+import { along, curve, openAt, over, st } from '../bullet';
 import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, loft, oval, prism, singleArm, tapered, twin } from '../kit';
 import { cableEnd, drawnOut, emblem, fin, folded, hood, insulator, post, railSign, ring, rooted, settled, welled } from './crh';
 
@@ -115,7 +115,7 @@ function lower(pen: SidePen, at: At, from: number, joints: readonly number[], re
   for (let d = from + 5; d < L - 4; d += 9.7) for (const k of [-0.4, 0.4]) pen.disc(at(d + k), 5.35, 0.14, '#8f8e88');
 }
 
-function sideCab(pen: SidePen, livery: Livery): void {
+function sideCab(pen: SidePen, livery: Livery, long: boolean): void {
   const at: At = (d) => CAB - d;
   const line = (points: ReadonlyArray<readonly [number, number]>) => points.map(([d, y]) => [at(d), y] as const);
   pen.fill(0, CAB, pen.low, pen.high, WHITE);
@@ -144,10 +144,10 @@ function sideCab(pen: SidePen, livery: Livery): void {
   railSign(pen, at(sign), 18.9, 2.35, 2.2, '#2f4378');
   [...'和谐号'].forEach((letter, i) => drawnOut(pen, letter, at(name[i]), 20.05, 2.75, 1.5, '#2b3038', 'xing'));
 
-  pen.text(`CRH380B-${livery.number}`, at(42.45), 8.65, 1.3, '#34383b', 6.8, 'hei');
+  pen.text(long ? `CRH380BL-${LONG}` : `CRH380B-${livery.number}`, at(42.45), 8.65, 1.3, '#34383b', long ? 7.3 : 6.8, 'hei');
   pen.text('一等座车', at(138), 9.02, 0.72, '#4c4f52', undefined, 'hei');
   pen.text('First Class Coach', at(138), 8.42, 0.36, '#6a6d70', 2.7, 'hei');
-  pen.text(`ZYS ${livery.number}01`, at(133.6), 8.75, 1, '#34383b', 4.4, 'hei');
+  pen.text(long ? `ZYG ${LONG}01` : `ZYS ${livery.number}01`, at(133.6), 8.75, 1, '#34383b', 4.4, 'hei');
   pen.text('250.85m', at(94.7), 6.95, 0.62, '#5a5d60', undefined, 'hei');
   pen.text('350km/h', at(87.2), 6.95, 0.62, '#5a5d60', undefined, 'hei');
   // the lifting points, and the hatches over the couplings for towing
@@ -202,12 +202,21 @@ const NAMES: Record<string, [string, string, string, string]> = {
   trailer: ['二等座车', 'Second Class Coach', 'ZE', '04'],
   buffet: ['二等座车/餐车', 'Second Class/Dining', 'ZEC', '05'],
 };
+/** The same in a CRH380BL, which has sixteen cars and in the ninth of them nothing but the kitchen and its tables. */
+const NAMES_OF_16: typeof NAMES = {
+  panto: ['二等座车', 'Second Class Coach', 'ZE', '10'],
+  plain: ['二等座车', 'Second Class Coach', 'ZE', '06'],
+  trailer: ['二等座车', 'Second Class Coach', 'ZE', '05'],
+  buffet: ['餐车', 'Dining Car', 'CA', '09'],
+};
+const LONG = 3501;
 
-function sideMiddle(pen: SidePen, livery: Livery, kind: string): void {
+function sideMiddle(pen: SidePen, livery: Livery, kind: string, long: boolean): void {
   const L = MIDDLE;
   const at: At = (d) => L - d;
   const { doors, narrow, band, panes, text, vents: v } = LAYOUTS[kind];
-  const [title, english, letters, last2] = NAMES[kind];
+  const [title, english, letters, last2] = (long ? NAMES_OF_16 : NAMES)[kind];
+  const code = long ? LONG : livery.number;
   pen.fill(0, L, pen.low, pen.high, WHITE);
   pen.fill(0, L, 11.25, 11.9, livery.body);
   lower(pen, at, 0, [38.5, 48.5, 58.5, 68.5, 78, 88.4, 98, 108, 117], [88.4]);
@@ -224,7 +233,7 @@ function sideMiddle(pen: SidePen, livery: Livery, kind: string): void {
     const out = d < L / 2 ? -1 : 1; // the class is on the side of the door
     pen.text(title, at(d + out * 2.1), 9.02, 0.72, '#4c4f52', 2.9, 'hei');
     pen.text(english, at(d + out * 2.1), 8.42, 0.36, '#6a6d70', 2.7, 'hei');
-    pen.text(`${letters} ${livery.number}${last2}`, at(d - out * 1.7), 8.75, 1, '#34383b', 4.2, 'hei');
+    pen.text(`${letters} ${code}${last2}`, at(d - out * 1.7), 8.75, 1, '#34383b', 4.2, 'hei');
   }
   vents(pen, at, v.big, v.slits, v.box);
 }
@@ -244,6 +253,14 @@ const [HIGHER, LOWER] = [[3.85, 10.85], [3.3, 9.67]] as const;
 const HATCH = [[4.45, 11.5], [2.55, 11.4], [2.25, 11.2], [1.3, 9.1], [1.4, 8.9], [3.4, 8.8], [3.6, 9], [4.62, 11.3], [4.45, 11.5]] as const;
 /** Half the cover over the coupler and the joint behind the nose, seen the same way. */
 const COVER = curve([[0, 8.72], [1.5, 8.72], [3, 8.7], [4.1, 8.5], [4.65, 8.15], [5, 7.75], [5.2, 7.2], [5.3, 6.5], [5.25, 5.8], [5, 5.1], [4.5, 4.5], [4, 4.12], [3.4, 3.95], [2.4, 3.85]], 3);
+/**
+ * Without the cover: how far back its two halves are when they have been drawn
+ * in, the edge that the lip above them has, and what is seen of the outline of
+ * the cover behind them.
+ */
+const MOUTH = 2.5;
+const LIP = [[MOUTH, 8.45], [2.42, 8.5], [2.11, 8.58], [1.79, 8.65], [1.46, 8.7], [1.2, 8.72], [0.7, 8.72]] as const;
+const DRAWN_IN = COVER.slice(10, 37);
 const JOINT = curve([[4.2, 12.7], [5, 12.15], [5.7, 11.2], [6.2, 9.8], [6.5, 8.4], [6.5, 7.3], [6.45, 6.3], [6.3, 5.5], [6, 4.8], [5.7, 4.3], [5, 3.6], [4.4, 3.15]], 3);
 
 /** The name between the lamps and the cowl, stroke by stroke as it is written there, seen from in front. */
@@ -283,7 +300,7 @@ const PLOUGH = [
   { y: 3, edge: [[4.4, 0], [5, 2], [5.6, 2.7], [6.3, 3.3], [8, 4.2], [11, 5], [14.8, 6]] },
 ] as const;
 
-function face(kit: Car, hull: Hull): void {
+function face(kit: Car, hull: Hull, open: boolean): void {
   const ink = paint('#2a2c30', 'bare');
   const black = paint('#22262a', 'bare');
   kit.add(paint('#a0a3a7'), hull.onTop(twin(COWL)));
@@ -295,11 +312,13 @@ function face(kit: Car, hull: Hull): void {
     kit.add(paint('#b9c6c5'), hull.onFront(LENS.map(([a, y]) => [s * a, y] as const)));
     const lamp = ([a, y]: typeof HIGHER | typeof LOWER, by: number) => over(hull.onFront(oval(s * a, y, 0.46, 0.46, 20)), by);
     kit.lens('head', lamp(HIGHER, 0.06)).lens('head', lamp(LOWER, 0.06)).lens('tail', lamp(LOWER, 0.12), true);
-    for (const [line, wide, by] of [[HATCH, 0.09, 0.06], [COVER, 0.14, 0.09], [JOINT, 0.1, 0.09]] as const) kit.add(ink, ...rooted(hull.seam(line.map(([a, y]) => [s * a, y] as const), wide), by));
+    for (const [line, wide, by] of [[HATCH, 0.09, 0.06], [open ? DRAWN_IN : COVER, 0.14, 0.09], [JOINT, 0.1, 0.09]] as const) {
+      kit.add(ink, ...rooted(hull.seam(line.map(([a, y]) => [s * a, y] as const), wide), by));
+    }
   }
   // the joint down the middle of the cover, with its lower part under the chin
   const joint = (y0: number, y1: number): THREE.BufferGeometry => hull.onFront([[-0.05, y0], [0.05, y0], [0.05, y1], [-0.05, y1]]);
-  kit.add(ink, hull.seam([[-2.4, 3.85], [2.4, 3.85]], 0.14), over(joint(5.5, 8.72), 0.04), joint(3.85, 5.75).translate(0.05, -0.05, 0));
+  if (!open) kit.add(ink, hull.seam([[-2.4, 3.85], [2.4, 3.85]], 0.14), over(joint(5.5, 8.72), 0.04), joint(3.85, 5.75).translate(0.05, -0.05, 0));
   kit.add(ink, ...NAME.map((line) => settled(hull.seam(line, 0.1))));
   kit.add(black, over(hull.onFront(NOTCH), 0.12), over(hull.seam(ARM, 0.24), 0.16), over(hull.seam(BLADE, 0.14), 0.12), over(hull.seam([[2.35, 16.02], [2.95, 15.85]], 0.16), 0.14));
   // the plough, and the dampers beside the first bogie
@@ -427,13 +446,16 @@ function gangway(kit: Car, end: number): void {
   part('#dedacd', 0.12, 22.9);
 }
 
-export function crh380b(kind: string, livery: Livery): Car {
+export function crh380b(model: string, livery: Livery): Car {
+  const [kind, long] = [plainModel(model), isLong(model)];
   const cab = kind === 'cab';
+  const open = openAt('crh380b', model) !== undefined;
   const L = cab ? CAB : MIDDLE;
   return buildStreamliner({
     length: L,
     stations: cab ? NOSE : BODY,
-    side: (pen) => (cab ? sideCab(pen, livery) : sideMiddle(pen, livery, kind.split('-')[0])),
+    ...(open && { open: MOUTH, lip: LIP }),
+    side: (pen) => (cab ? sideCab(pen, livery, long) : sideMiddle(pen, livery, kind.split('-')[0], long)),
     fit: (kit, hull) => {
       gangway(kit, -L / 2);
       if (!cab) gangway(kit, L / 2);
@@ -445,7 +467,7 @@ export function crh380b(kind: string, livery: Livery): Car {
         for (const z of [-8.4, 8.4]) kit.add(M.black, rod(0.34, 3, 'y', x + s * 1.2, 3.3, z, 10));
       }
       if (!cab) return roof(kit, kind);
-      face(kit, hull);
+      face(kit, hull, open);
       cooler(kit, L, 108.5, 133.5, 152);
       for (const [d, z] of [[74.3, 0], [91.5, 0], [107.3, 0], [104, 4.6], [104, -4.6]]) fin(kit, L / 2 - d, z ? ROOF - 0.13 : ROOF, z);
       for (const z of [-0.22, 0.22]) kit.add(M.grille, box(1.1, 0.5, 0.3, L / 2 - 42, ROOF + 0.15, z));

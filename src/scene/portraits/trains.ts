@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { type PlacedPiece, buildTopology } from '../../core/layout';
 import { pose } from '../../core/math';
 import { carPoses, consistLength, placeTrain } from '../../core/train';
-import { type TrainType, type Unit, streamlined, trainType, wagonOf } from '../../data/trains';
+import { type TrainType, type Unit, doubled, streamlined, trainType, wagonOf } from '../../data/trains';
 import { solidMesh } from '../drawing/build';
 import { INK } from '../drawing/ink';
 import { placeAt } from '../drawing/look';
-import { TrainModel, prepare } from '../fleet/trainModel';
+import { prepare } from '../fleet/bodies';
+import { TrainModel } from '../fleet/trainModel';
 import { trackModel } from '../track/trackModel';
-import { type Sitting, usePicture } from './album';
+import { type Pause, type Sitting, usePicture } from './album';
 
 /** Pictures of the trains for the shed: the very models that run on the table, each drawn once on a length of track. */
 
@@ -28,14 +29,15 @@ const FRONT_X = 840 - 280 * 4 - FRONT.s;
 const topo = buildTopology({ pieces: LINE });
 
 /** The picture of a train, or null while it is being taken. A goods train is shown with its own `load`, if it is given. */
-export function usePortrait(id: string, livery: string, view: Pose, load?: readonly string[]): string | null {
-  return usePicture([id, livery, view, ...(load ?? [])].join(':'), () => {
+export function usePortrait(id: string, livery: string, view: Pose, load?: readonly string[], double?: boolean): string | null {
+  return usePicture([id, livery, view, double ? 2 : 1, ...(load ?? [])].join(':'), () => {
     const type = trainType(id);
     const { size, length, from } = POSES[view];
     const span = length(type);
     // as many vehicles as are in the picture
     let room = span * 1.4;
-    const units = type.units(type.cars.usual, load).filter(({ length: long }) => (room -= long) > -long);
+    const all = type.units(type.cars.usual, load);
+    const units = (double ? doubled(type, all) : all).filter(({ length: long }) => (room -= long) > -long);
     return { size, sit: () => sit(type, units, livery, span, from) };
   });
 }
@@ -67,7 +69,7 @@ export function useWagonPortrait(id: string, livery: string, model: string, view
   });
 }
 
-function* sit(type: TrainType, units: Unit[], livery: string, span: number, from: THREE.Vector3): Generator<void, Sitting> {
+function* sit(type: TrainType, units: Unit[], livery: string, span: number, from: THREE.Vector3): Generator<Pause, Sitting> {
   yield* prepare(type, units, livery);
 
   const placed = placeTrain(topo, {}, FRONT, consistLength(units, type.gap));

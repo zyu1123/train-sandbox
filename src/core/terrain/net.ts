@@ -1,8 +1,10 @@
 import type { PlacedPiece } from '../layout';
 import { compose } from '../math';
 import { pathPoseAt } from '../path';
+import { keyOf, tileAt } from './field';
 import { type Line, type Stretch, linesOf, numberOf } from './lines';
-import { type Way, footOn, mayReach, mostBeside, undersideOf, waysOf } from './ways';
+import { type Setting, settingOf } from './setting';
+import { REACH, type Way, footOn, mayReach, mostBeside, undersideOf, waysOf } from './ways';
 
 /**
  * What lies beside plain track, as far as that has to do with tunnels: next to
@@ -18,7 +20,7 @@ const APART = 30;
 /** As much lower than another track, a track passes under it. */
 const UNDER = 30;
 /** What is further away than this from a track cuts nothing off the ground above it, however low it lies. */
-const FAR = 115;
+const FAR = Math.min(115, REACH);
 
 /** A point of another line that has to be in a tunnel as well if this one is to be. */
 export interface Beside {
@@ -35,8 +37,10 @@ export class Net {
   /** Which part of which line each way through plain track is. */
   private readonly on = new Map<Way, { line: number; stretch: Stretch }>();
   private readonly known: (readonly Beside[] | null)[][];
+  private readonly setting: Setting;
 
-  constructor(private readonly pieces: readonly PlacedPiece[]) {
+  constructor(pieces: readonly PlacedPiece[]) {
+    this.setting = settingOf(pieces);
     this.lines = linesOf(pieces);
     this.lines.forEach(({ stretches }, line) => stretches.forEach((stretch) => this.on.set(wayOf(stretch), { line, stretch })));
     this.known = this.lines.map(() => []);
@@ -52,21 +56,19 @@ export class Net {
     const line = this.lines[n];
     const [x, y, z, h] = [line.x[point], line.y[point], line.z[point], line.h[point]];
     const found: Beside[] = [];
-    for (const piece of this.pieces) {
-      if (!mayReach(piece, x, y, FAR)) continue;
-      for (const way of waysOf(piece)) {
-        const foot = footOn(way, x, y);
-        // wherever it is not in a tunnel itself, the ground over it is cut away
-        if (undersideOf(way, foot.z) >= z + ROOF || mostBeside(way, { ...foot, dist: foot.dist - BESIDE }) >= z + ROOF) continue;
-        const other = this.on.get(way);
-        if (!other) return null;
-        const its = numberOf(other.stretch, foot.s);
-        if (other.line === n && this.isSame(line, point, its)) continue;
-        if (foot.z - z >= UNDER || (Math.abs(foot.z - z) < UNDER && foot.dist < APART)) return null;
-        const at = compose(piece.pose, pathPoseAt(way.path, foot.s));
-        const left = (at.y - y) * Math.cos(h) - (at.x - x) * Math.sin(h);
-        found.push({ line: other.line, point: Math.round(its) % this.lines[other.line].x.length, off: z - foot.z >= UNDER ? Infinity : Math.sign(left) * foot.dist });
-      }
+    for (const { way } of this.setting.tracksIn(keyOf(tileAt(x), tileAt(y))).open) {
+      if (!mayReach(way.piece, x, y, FAR)) continue;
+      const foot = footOn(way, x, y);
+      // wherever it is not in a tunnel itself, the ground over it is cut away
+      if (undersideOf(way, foot.z) >= z + ROOF || mostBeside(way, { ...foot, dist: foot.dist - BESIDE }) >= z + ROOF) continue;
+      const other = this.on.get(way);
+      if (!other) return null;
+      const its = numberOf(other.stretch, foot.s);
+      if (other.line === n && this.isSame(line, point, its)) continue;
+      if (foot.z - z >= UNDER || (Math.abs(foot.z - z) < UNDER && foot.dist < APART)) return null;
+      const at = compose(way.piece.pose, pathPoseAt(way.path, foot.s));
+      const left = (at.y - y) * Math.cos(h) - (at.x - x) * Math.sin(h);
+      found.push({ line: other.line, point: Math.round(its) % this.lines[other.line].x.length, off: z - foot.z >= UNDER ? Infinity : Math.sign(left) * foot.dist });
     }
     return found;
   }

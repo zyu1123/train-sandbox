@@ -18,7 +18,7 @@ function OnTheShelf({ type, livery, wagon }: { type: string; livery: string; wag
 }
 
 /** What a goods train is made up of: whole trains to choose from, its own wagons one by one, and all those that can be coupled on. */
-export function MakeUp({ type, goods, livery, load }: { type: TrainType; goods: Goods; livery: string; load: readonly string[] }) {
+export function MakeUp({ type, goods, livery, load, double }: { type: TrainType; goods: Goods; livery: string; load: readonly string[]; double?: boolean }) {
   const { setLoad } = useStore.getState();
   const [siding, setSiding] = useState<Siding>(SIDINGS[0]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -60,9 +60,11 @@ export function MakeUp({ type, goods, livery, load }: { type: TrainType; goods: 
       </div>
 
       <div className="rake" role="group" aria-label="这列车的车厢">
-        <span className="rake-engine">
-          <InTheRake type={type.id} livery={livery} model="engine" length={engine} />
-        </span>
+        {(double ? [1, 2] : [1]).map((n) => (
+          <span key={n} className="rake-engine">
+            <InTheRake type={type.id} livery={livery} model="engine" length={engine} />
+          </span>
+        ))}
         {load.map((model, i) => {
           const wagon = wagonOf(goods, model);
           if (!wagon) return null;

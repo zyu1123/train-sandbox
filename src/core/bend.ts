@@ -8,6 +8,8 @@ export interface Box {
   width: number;
   /** Distance from the end that leads to the bogie pivot there, and from the other end to the other pivot. */
   insets: readonly [lead: number, trail: number];
+  /** Half of its width at the end that leads, if that is less than the half of all of it: the nose of a fast train with the cover off its coupler. */
+  mouth?: number;
 }
 
 /** The spot on a circle round the origin that lies `s` along it, facing along it. It bends to the left. */
@@ -39,25 +41,40 @@ export function pinchOn(radius: number, front: Box, rear: Box, gap: number): num
   const first = frontOn(radius, front, 0);
   const second = frontOn(radius, rear, -front.length - gap);
   // the corners on the inside of the curve are those that come near to each other
-  const corner = compose(second, pose(0, rear.width / 2));
+  const corner = compose(second, pose(0, rear.mouth ?? rear.width / 2));
   const [dx, dy] = [corner.x - first.x, corner.y - first.y];
   return dx * Math.cos(first.h) + dy * Math.sin(first.h) + front.length;
 }
 
-/** No vehicle may reach further from its track than this on any curve, or it would brush against what stands beside it. */
-export const REACH = 18.2;
-/** How deep the corners of two vehicles may be in one another before it shows. */
-const PINCH = 4;
+/** What a curve may ask of a train: how far a vehicle reaches from the middle of its track, and how deep the corners of two of them are in one another. */
+export interface Strain {
+  reach: number;
+  pinch: number;
+}
+/** With no more than this nothing shows, and nothing that stands beside the track is brushed against. */
+export const EASY: Strain = { reach: 18.2, pinch: 4 };
+/** With more than this no train gets round, however slowly: the middle of a long car would be off its track altogether. */
+export const CRAWLING: Strain = { reach: 24.5, pinch: 6.5 };
 
 /** A vehicle of a train, and the gap to the one behind it. */
 export type Coupled = Box & { gap: number; nose?: Nose };
 
-/** The first of these radii, which go from tight to wide, that a train gets round. The last of them if it is none before that. */
-export function leastOf(radii: readonly number[], train: readonly Coupled[]): number {
+/** The tightest curve there can be, and one that everything gets round. */
+const [TIGHTEST, WIDE] = [80, 280];
+
+/** The radius of the tightest curve that asks no more than that of a train, in whole millimetres. */
+export function leastOf(train: readonly Coupled[], { reach, pinch }: Strain): number {
   const fits = (radius: number): boolean =>
     train.every((car, i) => {
       const next = train[i + 1];
-      return reachOn(radius, car, car.nose) <= REACH && (!next || pinchOn(radius, car, next, car.gap) <= PINCH);
+      return reachOn(radius, car, car.nose) <= reach && (!next || pinchOn(radius, car, next, car.gap) <= pinch);
     });
-  return radii.find(fits) ?? radii[radii.length - 1];
+  // the wider a curve is, the less it asks: so half of what is left can be left out each time
+  let [no, yes] = [TIGHTEST - 1, WIDE];
+  while (yes - no > 1) {
+    const middle = (no + yes) >> 1;
+    if (fits(middle)) yes = middle;
+    else no = middle;
+  }
+  return yes;
 }

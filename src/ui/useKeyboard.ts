@@ -18,9 +18,12 @@ export function useKeyboard(): void {
 
       if (e.metaKey || e.ctrlKey) {
         const key = keyOf(e).toLowerCase();
-        if (key !== 'z' && key !== 'y' && key !== 's') return;
+        if (key !== 'z' && key !== 'y' && key !== 's' && key !== 'a') return;
         e.preventDefault();
+        // nobody works on the table without seeing what they do
+        if (s.admiring) return;
         if (key === 's') s.keep();
+        else if (key === 'a') s.tool.type !== 'all' && s.takeAll();
         else if (e.shiftKey || key === 'y') s.redo();
         else s.undo();
         return;
@@ -30,8 +33,8 @@ export function useKeyboard(): void {
       // Space and Enter belong to whichever button has the focus.
       const onControl = e.target instanceof HTMLElement && e.target.closest('button, input, select, textarea');
       if (onControl && (e.key === ' ' || e.key === 'Enter')) return;
-      // and the arrows to a slider
-      if (e.target instanceof HTMLInputElement && /^(Arrow|Page|Home|End)/.test(e.key)) return;
+      // and the arrows to a slider, or to whoever moves everything on the table
+      if ((e.target instanceof HTMLInputElement || s.tool.type === 'all') && /^(Arrow|Page|Home|End)/.test(e.key)) return;
 
       switch (keyOf(e)) {
         case 'Escape':
@@ -45,9 +48,17 @@ export function useKeyboard(): void {
         case 'F':
           s.flip();
           break;
+        case 't':
+        case 'T':
+          s.makeFit();
+          break;
         case 'v':
         case 'V':
           s.setSeat(SEATS[(SEATS.indexOf(s.seat) + 1) % SEATS.length]);
+          break;
+        case 'g':
+        case 'G':
+          if (!e.repeat) s.admire(!s.admiring);
           break;
         case 'h':
         case 'H':

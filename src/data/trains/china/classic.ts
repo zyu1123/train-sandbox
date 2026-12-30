@@ -22,6 +22,7 @@ export const CLASSIC: TrainType[] = [
     ...hauling([{ model: 'engine', length: 121.25, width: 19.5, insets: [28.3, 28.3] }], 6.05, CHINA_WAGONS, mixed([
       ['gondola', 1], ['gondola', 4], ['tank', 2], ['tank', 6], ['boxcar', 3], ['flat-0', 5], ['flat-1', 7], ['gondola', 8], ['boxcar', 9], ['tank', 10], ['gondola', 11],
     ])),
+    pairs: { engine: 1, gap: 6.05 },
   },
   {
     id: 'ss8',

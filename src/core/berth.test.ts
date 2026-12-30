@@ -67,6 +67,20 @@ describe('a place for one more train', () => {
     expect(Math.cos(front(topo, train).h)).toBeCloseTo(-1, 3);
   });
 
+  it('is on either side of an island, if that is as high up as the line', () => {
+    const track = new Track();
+    for (const y of [0, 74]) track.line(pose(-840, y, 0, 55), 'HS280*6');
+    const topo = buildTopology({ pieces: track.pieces });
+    const at = (kind: string, others: Other[] = []) => found(findBerth(topo, {}, 400, others, { scenery: [{ id: 'island', kind, pose: pose(420, 37), variant: 0.5 }] })).train;
+    /** Is the middle of the island beside some part of the train? */
+    const calls = (train: TrainState): boolean => Math.abs(middle(topo, train).x - 420) <= 200;
+    const first = at('island^55');
+    const second = at('island^55', [other(topo, 1, first)]);
+    expect([first, second].every(calls)).toBe(true);
+    expect(Math.abs(middle(topo, first).y - middle(topo, second).y)).toBeCloseTo(74, 6);
+    expect(calls(at('island'))).toBe(false);
+  });
+
   it('can be found for a whole tableful, none of them in the way of another', () => {
     for (const { id, build } of SAMPLES) {
       const { layout } = build();

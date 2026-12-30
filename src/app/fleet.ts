@@ -1,18 +1,26 @@
-import { type Nose, leastOf } from '../core/bend';
+import { CRAWLING, EASY, type Nose, leastOf } from '../core/bend';
 import type { Other } from '../core/berth';
 import type { Topology } from '../core/layout';
-import { PIECES, tightestOf } from '../core/pieces';
 import { type Hold, holdOf } from '../core/traffic';
-import { type Switches, type Temper, type TrainState, consistLength, trackFor } from '../core/train';
-import { PACE, type TrainType, type Unit, kmhToModelSpeed, liveryOf, resizedLoad, streamlined, trainType, wagonOf } from '../data/trains';
+import { type Switches, type Temper, type TrainState, type Turning, consistLength, trackFor } from '../core/train';
+import {
+  PACE, type Unit, canCouple, doubled, joined, kmhToModelSpeed, lengthsOf, liveryOf, resizedLoad, streamlined, trainType, wagonOf,
+} from '../data/trains';
 
-export interface TrainSpec {
+/** Vehicles that belong together: what type they are, what they wear and how many of them there are. */
+export interface Rake {
   type: string;
   livery: string;
-  /** How many vehicles it has, with its engine. */
   cars: number;
+}
+
+export interface TrainSpec extends Rake {
   /** The wagons of a goods train by the names of their models, front first. */
   load?: readonly string[];
+  /** Two engines pull it. The second one is not counted among its vehicles. */
+  double?: true;
+  /** Another train that is coupled to its rear end and runs with it as one. */
+  behind?: Rake;
 }
 
 /** A train on the table, as far as it changes only when somebody does something about it. */
@@ -37,6 +45,10 @@ export interface Moving {
   permit: Permit | null;
   /** The number of a train that it lets go first, because that one has been waiting. */
   after: number | null;
+  /** Some of it is on a curve that it can only creep round. */
+  creeps: boolean;
+  /** The turntable that all of it has stood on, and which it may leave now without stopping there once more. */
+  stood: string | null;
 }
 
 /** Leave to go past a red signal, slowly and with an eye to the train ahead, and for how many millimetres that is. */
@@ -55,50 +67,79 @@ export const MOST_TRAINS = 6;
  */
 export const sim = new Map<number, Moving>();
 
-export const standing = (at: TrainState): Moving => ({ at, v: 0, a: 0, claim: 0, cleared: [], permit: null, after: null });
+export const standing = (at: TrainState): Moving => ({ at, v: 0, a: 0, claim: 0, cleared: [], permit: null, after: null, creeps: false, stood: null });
 
-/** The highest speed of a type in millimetres a second, and how it gets there and back. */
-export function powerOf({ family, maxSpeedKmh, scale }: TrainType): Temper & { top: number } {
-  const top = kmhToModelSpeed(maxSpeedKmh, scale);
+/** The highest speed of a train in km/h. Of two that are coupled, the slower one sets it. */
+export const topSpeedOf = ({ type, behind }: Pick<TrainSpec, 'type' | 'behind'>): number =>
+  Math.min(...[type, ...(behind ? [behind.type] : [])].map((id) => trainType(id).maxSpeedKmh));
+
+/** The same in millimetres a second, and how the train gets there and back. */
+export function powerOf(spec: Pick<TrainSpec, 'type' | 'behind'>): Temper & { top: number } {
+  const { family, scale } = trainType(spec.type);
+  const top = kmhToModelSpeed(topSpeedOf(spec), scale);
   const { start, stop, ease } = PACE[family];
   return { top, pull: top / start, brake: top / stop, ease };
 }
 
-export const unitsOf = ({ type, cars, load }: TrainSpec): Unit[] => trainType(type).units(cars, load);
+/** Its vehicles, front first. */
+export function unitsOf({ type: id, livery, cars, load, double, behind }: TrainSpec): Unit[] {
+  const type = trainType(id);
+  const units = double ? doubled(type, type.units(cars, load)) : type.units(cars, load);
+  if (!behind) return units;
+  const other = trainType(behind.type);
+  return joined({ type, livery, units }, { type: other, livery: behind.livery, units: other.units(behind.cars) });
+}
 
 export const trainLength = (spec: TrainSpec): number => consistLength(unitsOf(spec), trainType(spec.type).gap);
 
-/** The radii of all the curves there are, up to that of the widest which some train needs, from tight to wide. */
-const WIDEST = 280;
-const RADII = [...new Set(PIECES.map((def) => Math.round(tightestOf(def))))].filter((r) => r <= WIDEST).sort((a, b) => a - b);
+const turning = new Map<string, Turning>();
 
-const least = new Map<string, number>();
-
-/** The radius of the tightest curve that a train gets round. */
-export function leastRadius(spec: TrainSpec): number {
-  const key = `${spec.type}:${spec.cars}:${spec.load?.join() ?? ''}`;
-  let radius = least.get(key);
-  if (radius === undefined) {
-    const type = trainType(spec.type);
-    const noseOf = ({ model, turned }: Unit): Nose | undefined => (streamlined(type) && model === 'cab' ? (turned ? 'trail' : 'lead') : undefined);
-    radius = leastOf(RADII, unitsOf(spec).map((unit) => ({ ...unit, gap: unit.gap ?? type.gap, nose: noseOf(unit) })));
-    least.set(key, radius);
+/** The curves that a train gets round, slowly or at its own pace. */
+export function turningOf(spec: TrainSpec): Turning {
+  const { type: id, cars: count, load, double, behind } = spec;
+  const key = [id, count, load?.join(), double, behind?.type, behind?.cars].join(':');
+  let found = turning.get(key);
+  if (!found) {
+    const type = trainType(id);
+    // the driving cars of the fast trains
+    const noseOf = ({ model, turned, of }: Unit): Nose | undefined =>
+      streamlined(of ? trainType(of.type) : type) && /^(cab|tail|gran)/.test(model) ? (turned ? 'trail' : 'lead') : undefined;
+    const cars = unitsOf(spec).map((unit) => ({ ...unit, gap: unit.gap ?? type.gap, nose: noseOf(unit) }));
+    turning.set(key, (found = { least: leastOf(cars, CRAWLING), easy: leastOf(cars, EASY) }));
   }
-  return radius;
+  return found;
 }
 
-/** The track as it is for a certain train: a curve too tight for it is like the end of the line. */
-export const trackOf = (topo: Topology, spec: TrainSpec): Topology => trackFor(topo, leastRadius(spec));
+const tracks = new WeakMap<Topology, WeakMap<TrainSpec, Topology>>();
+
+/** The track as it is for a certain train, which is asked for in every step. */
+export function trackOf(topo: Topology, spec: TrainSpec): Topology {
+  let known = tracks.get(topo);
+  if (!known) tracks.set(topo, (known = new WeakMap()));
+  let track = known.get(spec);
+  if (!track) known.set(spec, (track = trackFor(topo, turningOf(spec))));
+  return track;
+}
 
 /** What was asked for, or what comes nearest to it of what there is. */
-export function normalSpec({ type: id, livery, cars, load }: TrainSpec): TrainSpec {
+function normalRake({ type: id, livery, cars }: Rake, coupled: boolean): Rake {
   const type = trainType(id);
-  const { min, max, usual, step = 1 } = type.cars;
-  const spec = { type: type.id, livery: liveryOf(type, livery).id, cars: cars >= min && cars <= max && (cars - min) % step === 0 ? cars : usual };
+  const worn = liveryOf(type, livery).id;
+  const { min, max, usual, step } = lengthsOf(type, worn, coupled);
+  // nothing was said about it, or nothing that could be
+  const count = cars < min ? usual : Math.min(cars, max);
+  return { type: type.id, livery: worn, cars: min + Math.floor((count - min) / step) * step };
+}
+
+export function normalSpec({ load, double, behind, ...rake }: TrainSpec): TrainSpec {
+  const type = trainType(rake.type);
+  const second = behind && normalRake(behind, true);
+  const coupled = !!second && second.type === behind.type && canCouple(type, liveryOf(type, rake.livery).id, trainType(second.type), second.livery);
+  const spec: TrainSpec = { ...normalRake(rake, coupled), ...(double && type.pairs && { double }), ...(coupled && { behind: second }) };
   if (!type.goods) return spec;
   const { goods } = type;
   // wagons that only a later version has are left out
-  const known = load?.filter((model) => wagonOf(goods, model)).slice(0, max - goods.engine.length);
+  const known = load?.filter((model) => wagonOf(goods, model)).slice(0, type.cars.max - goods.engine.length);
   return known ? withLoad(spec, known) : { ...spec, load: resizedLoad(goods, [], spec.cars - goods.engine.length) };
 }
 
@@ -111,11 +152,17 @@ export function resized(spec: TrainSpec, cars: number): TrainSpec {
   return goods ? withLoad(spec, resizedLoad(goods, spec.load ?? [], cars - goods.engine.length)) : { ...spec, cars };
 }
 
+/** The lengths that vehicles of a type can have together, from this one down to the shortest. */
+const downFrom = ({ type, cars }: Rake): number[] => {
+  const { min, step = 1 } = trainType(type).cars;
+  return Array.from({ length: Math.floor((cars - min) / step) + 1 }, (_, i) => cars - i * step);
+};
+
 /** The same train in every length it can have, from its own down to the shortest. */
-export function shorter(spec: TrainSpec): TrainSpec[] {
-  const { min, step = 1 } = trainType(spec.type).cars;
-  return Array.from({ length: Math.floor((spec.cars - min) / step) + 1 }, (_, i) => resized(spec, spec.cars - i * step));
-}
+export const shorter = (spec: TrainSpec): TrainSpec[] => downFrom(spec).map((cars) => resized(spec, cars));
+
+/** The same train with another one coupled to it, that one in every length from its own down. */
+export const coupledTo = (spec: TrainSpec, behind: Rake): TrainSpec[] => downFrom(behind).map((cars) => normalSpec({ ...spec, behind: { ...behind, cars } }));
 
 /** The lowest number that no train has, or null if there are as many as there may be. */
 export const freeNumber = (trains: Train[]): number | null =>

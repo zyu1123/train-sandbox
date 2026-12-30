@@ -35,5 +35,6 @@ export const MODERN: TrainType[] = [
     cars: { min: 2, max: 12, usual: 7 },
     liveries: [{ id: 'daqin', name: '太局湖段', body: '#33609c', number: 16 }],
     ...hauling([HXD1, turnRound({ ...HXD1, model: 'half-b' })], 2.3, CHINA_WAGONS, HEAVY),
+    pairs: { engine: 2, gap: 5.75 },
   },
 ];

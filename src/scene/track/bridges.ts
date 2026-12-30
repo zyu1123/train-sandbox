@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { type PieceDef, SPACING } from '../../core/pieces';
+import { DEG } from '../../core/math';
+import { type PieceDef, spacingOf } from '../../core/pieces';
 import { type Assembly, bar, box as solid } from '../drawing/build';
 import { CONCRETE, STEEL, lighter } from './coats';
 
 /**
- * Bridges, each after a part of TOMIX. All of them are straight: x runs along
- * the track, y up from the underside of its bed and z to the right of it.
+ * Bridges, each after a part of TOMIX or of KATO. All of them are straight,
+ * even one under a curve: x runs along the track, y up from the underside of
+ * its bed and z to the right of it.
  */
 
 type Spot = readonly [x: number, y: number, z: number];
@@ -34,9 +36,10 @@ function railing(length: number, z: number, from: number): THREE.BufferGeometry[
 }
 
 /** The floor of a truss: a beam from side to side under every joint, a girder under every rail, and a footway along either edge with a railing to it. The beams end a little below the head of a pier, which is as high as the bed. */
-function floor(length: number, joints: number[], left: number, right: number, edge: number, tracks: number): THREE.BufferGeometry[] {
+function floor(def: PieceDef, joints: number[], left: number, right: number, edge: number): THREE.BufferGeometry[] {
+  const { length = 0, paths } = def;
   const middle = (left + right) / 2;
-  const rails = Array.from({ length: tracks }, (_, i) => [i * SPACING - 5, i * SPACING + 5]).flat();
+  const rails = paths.flatMap((_, i) => [-5, 5].map((z) => i * spacingOf(def) + z));
   return [
     ...joints.map((x) => solid(2, 2.25, right - left, Math.min(Math.max(x, 1), length - 1), -1.275, middle)),
     ...rails.map((z) => solid(length, 2.1, 1.2, length / 2, -0.6, z)),
@@ -78,19 +81,22 @@ function portal(top: Spot, foot: Spot, over: number): THREE.BufferGeometry[] {
 }
 
 /** Where the trusses stand on either side of one track or of two, and how far out from them the footway reaches. */
-const flanks = ({ kind, half = 0 }: PieceDef, out: number): [left: number, right: number] => [out - half, (kind === 'double' ? SPACING : 0) + half - out];
+const flanks = (def: PieceDef, out: number): [left: number, right: number] => {
+  const { kind, half = 0 } = def;
+  return [out - half, (kind === 'double' ? spacingOf(def) : 0) + half - out];
+};
 
 /** A through truss: the trains run between its two sides and under the bracing that holds their tops apart. */
 function truss(def: PieceDef): THREE.BufferGeometry[] {
   const { length = 0, kind } = def;
-  const [edge, tracks] = kind === 'double' ? [4.4, 2] : [3.2, 1];
+  const edge = kind === 'double' ? 4.4 : 3.2;
   const [left, right] = flanks(def, edge);
   const [count, high] = kind === 'double' ? [6, 49] : [8, 46];
   const thick = { chord: 2.3, web: 1.6 };
   const [a, b] = [warren(length, count, high, left, thick), warren(length, count, high, right, thick)];
   return [
     ...a.members, ...b.members, ...bracing(a.tops, b.tops, 1.3, 0.8), ...portal(a.tops[0], [0, LOW, left], right), ...portal(a.tops[count - 1], [length, LOW, left], right),
-    ...floor(length, a.joints, left, right, edge, tracks),
+    ...floor(def, a.joints, left, right, edge),
   ];
 }
 
@@ -116,7 +122,7 @@ function bowed(def: PieceDef): THREE.BufferGeometry[] {
   const [a, b] = sides;
   return [
     ...a.members, ...b.members, ...bracing(a.tops, b.tops, 1.4, 0.8), ...portal(a.tops[0], [0, LOW, left], right), ...portal(a.tops[count - 2], [length, LOW, left], right),
-    ...floor(length, joints, left, right, 4.4, 2),
+    ...floor(def, joints, left, right, 4.4),
   ];
 }
 
@@ -143,12 +149,16 @@ function through(def: PieceDef): Steelwork {
   const { length = 0 } = def;
   const [low, high] = [-4, 9.6];
   const [left, right] = flanks(def, 1.2);
+  const middle = (left + right) / 2;
   const deep = high - low;
   const sides = [[left, -1], [right, 1]];
+  // the plates of K stand further apart than the head of a pier is wide: a beam across either end rests on it
+  const beams = def.system === 'k' ? [1.2, length - 1.2].map((x) => solid(2.4, 3.1, right - left - 0.9, x, -2.45, middle)) : [];
   return {
     members: [
+      ...beams,
       // the bed lies a little sunk into it, and it above the banks that it ends on
-      solid(length, 1.4, right - left, length / 2, -0.55, 0),
+      solid(length, 1.4, right - left, length / 2, -0.55, middle),
       ...sides.flatMap(([z, out]) => [
         solid(length, deep, 0.9, length / 2, (low + high) / 2, z),
         ...[low, high].map((y) => solid(length, 0.8, 2.3, length / 2, y, z)),
@@ -167,9 +177,20 @@ const plate = (length: number, deep: number, shallow: number, z: number): THREE.
   return new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false }).translate(0, 0, z - 0.5);
 };
 
-/** On top of two plate girders, stiffened every few millimetres and braced against each other. */
-function girder({ length = 0 }: PieceDef): Steelwork {
-  const [deep, shallow, apart] = [10, 5, 6.2];
+/** On top of two plate girders, stiffened every few millimetres and braced against each other. Under a curve they lie along its chord, a little further apart. */
+function girder(def: PieceDef): Steelwork {
+  const { radius, angle = 0 } = def;
+  if (!radius) return girders(def.length ?? 0, 6.2);
+  const half = (angle / 2) * DEG;
+  const bulge = radius * (1 - Math.cos(half));
+  const { members, ribs = [] } = girders(2 * radius * Math.sin(half), 6.2 + bulge / 4);
+  const lie = (all: THREE.BufferGeometry[]): THREE.BufferGeometry[] => all.map((g) => g.translate(0, 0, bulge / 2).rotateY(half));
+  return { members: lie(members), ribs: lie(ribs) };
+}
+
+/** Two of them, so far to either side of the middle. */
+function girders(length: number, apart: number): Steelwork {
+  const [deep, shallow] = [10, 5];
   const depthAt = (x: number): number => {
     const end = Math.min(x, length - x);
     return end < 9 ? shallow : end > 18 ? deep : shallow + ((deep - shallow) * (end - 9)) / 9;
@@ -267,5 +288,6 @@ export function bridge(kit: Assembly, def: PieceDef): void {
   if (!build) return;
   const { members, ribs = [] } = build(def);
   kit.add(STEEL[tint], ...members).add(lighter(STEEL[tint]), ...ribs);
-  if (def.kind === 'double') kit.add(STEEL[tint], solid(length, 0.8, SPACING - 16, length / 2, 2.4, SPACING / 2), ...[11, SPACING - 11].map((z) => solid(length, 2.4, 1, length / 2, 0.9, z)));
+  const apart = spacingOf(def);
+  if (def.kind === 'double') kit.add(STEEL[tint], solid(length, 0.8, apart - 16, length / 2, 2.4, apart / 2), ...[11, apart - 11].map((z) => solid(length, 2.4, 1, length / 2, 0.9, z)));
 }

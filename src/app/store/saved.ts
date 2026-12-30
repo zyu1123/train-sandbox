@@ -3,6 +3,7 @@ import { holding } from '../../core/resize';
 import { SAMPLES } from '../../core/samples';
 import { type SaveData, type Unreadable, parseFile, parseSave } from '../../core/save';
 import { standBack } from '../../core/scenery';
+import { placeOf } from '../../core/turntable';
 import { MOST_TRAINS, normalSpec, sim, trainLength } from '../fleet';
 import { seal } from './shelf';
 import type { Mode, Origin, State } from './state';
@@ -18,7 +19,8 @@ export const ORIGIN_KEY = 'train-sandbox:origin';
 export function saveOf(s: State): SaveData {
   return {
     ...s.layout,
-    switches: s.switches,
+    // a turntable that is on its way has got there as soon as it is written down
+    switches: Object.fromEntries(Object.entries(s.switches).map(([id, state]) => [id, placeOf(state)])),
     held: s.held,
     trains: s.trains.map(({ id, direction, spec }) => {
       const { route, front } = sim.get(id)!.at;

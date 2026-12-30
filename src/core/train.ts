@@ -2,8 +2,9 @@ import { type Pose, clamp, compose, normAngle } from './math';
 import { type PathDef, pathPoseAt } from './path';
 import { getDef } from './pieces';
 import { type Topology, type TrackPoint, portKey } from './layout';
+import { pathOn } from './turntable';
 
-/** Which way each turnout is set, by piece id. A missing entry means state 0. */
+/** Which way each turnout is set, by piece id, and where the bridge of each turntable is. A missing entry means state 0. */
 export type Switches = Readonly<Record<string, number>>;
 
 /** One path of one piece, travelled in a given direction (+1 runs from port a to port b). */
@@ -40,25 +41,47 @@ export function segLength(topo: Topology, seg: Seg): number {
   return segPath(topo, seg).len;
 }
 
-const views = new WeakMap<Topology, Map<number, Topology>>();
+/** The radii of two curves: the tightest that a train gets round at all, and the tightest that it need not slow down for. */
+export interface Turning {
+  least: number;
+  easy: number;
+}
 
-/** The track as it is for a train that cannot go round a curve tighter than `least`: such a curve is like the end of the line to it. */
-export function trackFor(topo: Topology, least: number): Topology {
+const views = new WeakMap<Topology, Map<string, Topology>>();
+
+/** The track as it is for a certain train: a curve too tight for it is like the end of the line to it, and a sharp one has to be taken slowly. */
+export function trackFor(topo: Topology, { least, easy }: Turning): Topology {
   let known = views.get(topo);
   if (!known) views.set(topo, (known = new Map()));
-  let view = known.get(least);
-  if (!view) known.set(least, (view = { ...topo, least }));
+  const key = `${least}:${easy}`;
+  let view = known.get(key);
+  if (!view) known.set(key, (view = { ...topo, least, easy }));
   return view;
 }
 
-/** Is a path too tight for whoever looks at the track this way? Radii are compared with a little to spare, for rounding. */
-export const tooTight = ({ least = 0 }: Topology, { bends }: PathDef): boolean => bends.some(({ k }) => Math.abs(k) * (least - 0.5) > 1);
+/** Does a path bend more than a circle of this radius? With a little to spare, for rounding. */
+const bendsMore = ({ bends }: PathDef, radius: number): boolean => bends.some(({ k }) => Math.abs(k) * (radius - 0.5) > 1);
+
+/** Is a path too tight for whoever looks at the track this way? */
+export const tooTight = ({ least = 0 }: Topology, path: PathDef): boolean => bendsMore(path, least);
+/** Is it so tight that they have to slow down? */
+export const isSharp = ({ easy = 0 }: Topology, path: PathDef): boolean => bendsMore(path, easy);
+
+/** Has a train to creep here: round a sharp curve, or over the bridge of a turntable? */
+export function mustCreep(topo: Topology, { piece, path }: Pick<Seg, 'piece' | 'path'>): boolean {
+  const { paths, places } = getDef(topo.pieces.get(piece)!.def);
+  return !!places || isSharp(topo, paths[path]);
+}
+
+/** Does any of a train stand where it has to creep? */
+export const creepsNow = (topo: Topology, { route }: TrainState): boolean => route.some((seg) => mustCreep(topo, seg));
 
 /**
  * The track reached by running off one end of `seg`: 'front' continues in the
  * direction of travel, 'rear' is the track behind. At a set of points it goes
  * the way they lie. Entering them by a leg that they do not lie for pushes
- * them over, which is reported as `throw`.
+ * them over, which is reported as `throw`. Nothing pushes the bridge of a
+ * turntable: where it does not lie, the line ends.
  */
 export function neighbour(
   topo: Topology,
@@ -73,11 +96,16 @@ export function neighbour(
   const piece = joined && topo.pieces.get(joined.piece);
   if (!joined || !piece) return null;
 
-  const { paths, states } = getDef(piece.def);
+  const def = getDef(piece.def);
+  const { paths, states } = def;
   const leads = (index: number): boolean => paths[index].a === joined.port || paths[index].b === joined.port;
   let index = states?.[switches[piece.id] ?? 0]?.find(leads) ?? -1;
   let thrown: TurnoutThrow | undefined;
-  if (index < 0) {
+  if (def.places) {
+    const open = pathOn(def, switches[piece.id]);
+    if (open === null || !leads(open)) return null;
+    index = open;
+  } else if (index < 0) {
     index = paths.findIndex((_, i) => leads(i));
     thrown = thrownFor(states, index, piece.id);
   }
@@ -159,19 +187,39 @@ export function advance(topo: Topology, switches: Switches, train: TrainState, d
   return { train: { route, front, length: train.length }, blocked, throws };
 }
 
+/** What a route leads over, up to where there is a gap in it. */
+interface Laid {
+  pieces: Topology['pieces'];
+  row: { at: Pose; path: PathDef; dir: 1 | -1 }[];
+}
+
+/** Every wheel of a train asks for this in every picture, and the route is the same until the train comes onto another piece. */
+const laid = new WeakMap<Seg[], Laid>();
+
+function rowOf({ pieces }: Topology, route: Seg[]): Laid['row'] {
+  const known = laid.get(route);
+  if (known?.pieces === pieces) return known.row;
+  const row: Laid['row'] = [];
+  for (const { piece: id, path, dir } of route) {
+    const piece = pieces.get(id);
+    if (!piece) break;
+    row.push({ at: piece.pose, path: getDef(piece.def).paths[path], dir });
+  }
+  laid.set(route, { pieces, row });
+  return row;
+}
+
 /** A spot at a distance measured from the start of the route, facing the front of the train, and how steeply the track climbs there, in radians. */
 function spotOnRoute(topo: Topology, route: Seg[], coord: number): { at: Pose; slope: number } {
+  const row = rowOf(topo, route);
   let c = Math.max(coord, 0);
-  for (let i = 0; i < route.length; i++) {
-    const seg = route[i];
-    const piece = topo.pieces.get(seg.piece);
-    if (!piece) break;
-    const path = getDef(piece.def).paths[seg.path];
+  for (let i = 0; i < row.length; i++) {
+    const { at, path, dir } = row[i];
     if (c <= path.len || i === route.length - 1) {
       const along = clamp(c, 0, path.len);
-      const w = compose(piece.pose, pathPoseAt(path, seg.dir > 0 ? along : path.len - along));
-      if (seg.dir < 0) w.h = normAngle(w.h + Math.PI);
-      return { at: w, slope: Math.atan(path.grade * seg.dir) };
+      const w = compose(at, pathPoseAt(path, dir > 0 ? along : path.len - along));
+      if (dir < 0) w.h = normAngle(w.h + Math.PI);
+      return { at: w, slope: Math.atan(path.grade * dir) };
     }
     c -= path.len;
   }
@@ -244,15 +292,16 @@ export function placeTrain(
   length: number,
 ): { train: TrainState; throws: TurnoutThrow[] } | null {
   const piece = topo.pieces.get(at.piece);
-  const path = piece && getDef(piece.def).paths[at.path];
-  if (!path || tooTight(topo, path)) return null;
+  const def = piece && getDef(piece.def);
+  const path = def?.paths[at.path];
+  if (!def || !path || tooTight(topo, path) || (def.places && pathOn(def, switches[at.piece]) !== at.path)) return null;
 
   const first: Seg = { piece: at.piece, path: at.path, dir: at.dir ?? 1 };
   const firstLen = segLength(topo, first);
   let route: Seg[] = [first];
   let front = first.dir > 0 ? at.s : firstLen - at.s;
   const throws: TurnoutThrow[] = [];
-  const { states } = getDef(piece.def);
+  const { states } = def;
   const thrown = states?.[switches[at.piece] ?? 0]?.includes(at.path) ? undefined : thrownFor(states, at.path, at.piece);
   if (thrown) throws.push(thrown);
 

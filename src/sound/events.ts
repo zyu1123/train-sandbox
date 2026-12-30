@@ -1,5 +1,5 @@
-import { type Train, sim } from '../app/fleet';
-import type { State } from '../app/store';
+import { type Train, type TrainSpec, sim } from '../app/fleet';
+import { type State, carryingNow } from '../app/store';
 import { type Layout, type PlacedPiece, type SceneryItem, isBare } from '../core/layout';
 import { compose } from '../core/math';
 import { pathPoseAt } from '../core/path';
@@ -86,6 +86,9 @@ function placeOf(s: State, id: number): Spot | undefined {
   return at && poseOnRoute(s.topo, at.route, at.front - at.length / 2);
 }
 
+/** What a train is made up of, whatever it wears. */
+const makeup = ({ cars, load, double, behind }: TrainSpec): string => [cars, load?.join(), double, behind?.type, behind?.cars].join(':');
+
 function handling(s: State, before: State): Event[] {
   const events: Event[] = [];
   const was = new Map(before.trains.map((t): [number, Train] => [t.id, t]));
@@ -98,8 +101,8 @@ function handling(s: State, before: State): Event[] {
     const spot = placeOf(s, train.id);
     const { spec, throttle, direction } = train;
     if (!old || spec.type !== old.spec.type || train.id === moved) events.push({ name: 'rerail', spot });
-    else if (spec.cars !== old.spec.cars || spec.load?.join() !== old.spec.load?.join()) events.push({ name: 'couple', spot });
-    else if (spec.livery !== old.spec.livery) events.push({ name: 'brush', spot });
+    else if (makeup(spec) !== makeup(old.spec)) events.push({ name: 'couple', spot });
+    else if (spec.livery !== old.spec.livery || spec.behind?.livery !== old.spec.behind?.livery) events.push({ name: 'brush', spot });
     else if (direction !== old.direction) events.push({ name: 'lever' });
     else if (throttle !== old.throttle) {
       // one that has come to the end of the track, which it says, stops without anybody's hand on the dial
@@ -118,7 +121,7 @@ function holding({ tool, ghost }: State, before: State): Event[] {
   const { tool: old } = before;
   if (tool !== old && tool.type !== 'select') {
     if (tool.type === 'place') return [{ name: old.type === 'place' && old.def === tool.def ? 'turn' : 'pick' }];
-    if (tool.type === 'terrain') return [{ name: 'pick' }];
+    if (tool.type === 'terrain' || tool.type === 'all') return [{ name: 'pick' }];
     if (old.type !== 'scenery' || old.kind !== tool.kind || old.looks !== tool.looks) return [{ name: 'pick' }];
     // what comes to hand after one has been put down may look different, which nobody hears
     return tool.rot !== old.rot || tool.turn !== old.turn ? [{ name: 'turn' }] : [];
@@ -131,7 +134,10 @@ export function eventsOf(s: State, before: State): Event[] {
   const events: Event[] = [];
   const add = (...more: Event[]): number => events.push(...more);
 
-  if (s.layout !== before.layout) add(...building(s.layout, before.layout));
+  // all of it has been moved, and is set down: nothing about it is new but where it is
+  const isDown = !!carryingNow(before) && !carryingNow(s) && s.past.at(-1)?.layout === before.carrying?.before;
+  if (isDown) add({ name: 'layBig' });
+  else if (s.layout !== before.layout) add(...building(s.layout, before.layout));
   // a whole table comes with its trains on it, and with its points as they lie
   const whole = events.some(({ name }) => name === 'setUp' || name === 'sweep');
   if (!whole) {
@@ -147,7 +153,7 @@ export function eventsOf(s: State, before: State): Event[] {
     }
     if (s.trains !== before.trains) add(...handling(s, before));
     if (s.toast && !s.toast.fine && s.toast !== before.toast && s.layout === before.layout && s.trains === before.trains && s.waiting === before.waiting) add({ name: 'refuse' });
-    if (s.mode !== before.mode) add({ name: 'page' });
+    if (s.mode !== before.mode || s.admiring !== before.admiring) add({ name: 'page' });
     else if (s.drawer !== before.drawer) add({ name: s.drawer ? 'open' : 'close' });
   }
 

@@ -1,18 +1,23 @@
 import * as THREE from 'three';
 import { frameUp } from '../camera/framing';
+import { picturesTaken } from '../scenery/kit/sheet';
 import { InkRenderer } from '../drawing/draughtsman';
 import { PAINT } from '../drawing/look';
+import { sheets } from '../drawing/sheets';
 import { sun } from '../drawing/sun';
 import { sheetPlane } from '../ground';
-import { type Shot, album } from './album';
+import { type Pause, type Shot, album } from './album';
 
 /** Where the pictures in the album are taken: a sheet of paper, a light, and a camera. */
 
 const LENS = 18;
-/** Pixels of a picture to each CSS pixel of it, along a side. */
+/** Pixels of a picture to each CSS pixel of it, along a side. They are so small on the page that nobody misses what is no larger than one. */
 const FINENESS = 2;
+const CARE = { fineness: FINENESS, speck: 1 };
 /** What a picture leaves free along its left, upper, right and lower edge. */
 const EDGE = [6, 5, 4, 7] as const;
+/** What it takes to take pictures is as much as a small table needs. It is given back when nobody has wanted one for so many milliseconds. */
+const REST = 5000;
 
 export class Studio {
   private readonly scene = new THREE.Scene();
@@ -20,7 +25,8 @@ export class Studio {
   private readonly ink = new InkRenderer();
   private readonly plate = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   private readonly camera = new THREE.PerspectiveCamera(LENS, 1, 40, 60000);
-  private job: Generator<void> | null = null;
+  private job: Generator<Pause, void> | null = null;
+  private resting: ReturnType<typeof setTimeout> | undefined;
 
   /** `call` is what to do when there is work: see to it that `work` is called. */
   constructor(call: () => void) {
@@ -28,23 +34,37 @@ export class Studio {
     album.onRing(call);
   }
 
-  /** Do a little of what there is to do, and say whether there is more. */
+  /** Do a little of what there is to do, and say whether there is more that can be done now. */
   work(gl: THREE.WebGLRenderer): boolean {
     if (!this.job) {
       const next = album.next();
-      this.job = next && this.take(gl, ...next);
+      if (!next) return false;
+      clearTimeout(this.resting);
+      this.job = this.take(gl, ...next);
     }
-    if (this.job?.next().done) this.job = null;
-    return !!this.job || album.waiting;
+    const { done, value } = this.job.next();
+    if (done) {
+      this.job = null;
+      if (!album.waiting) this.resting = setTimeout(() => this.putAway(), REST);
+    }
+    return value !== 'waiting' && (!done || album.waiting);
+  }
+
+  private putAway(): void {
+    this.ink.dispose();
+    this.plate.dispose();
+    this.light.shadow.map!.dispose();
+    picturesTaken();
   }
 
   dispose(): void {
     album.onRing(null);
-    this.ink.dispose();
-    this.plate.dispose();
+    clearTimeout(this.resting);
+    this.job?.return();
+    this.putAway();
   }
 
-  private *take(gl: THREE.WebGLRenderer, name: string, { size, sit }: Shot): Generator<void> {
+  private *take(gl: THREE.WebGLRenderer, name: string, { size, sit }: Shot): Generator<Pause, void> {
     const { model, corners, from, clear } = yield* sit();
     const [width, height] = size;
     const [left, top, right, bottom] = EDGE;
@@ -60,10 +80,10 @@ export class Studio {
     this.scene.add(model);
 
     this.plate.setSize(width * FINENESS, height * FINENESS);
-    this.ink.render(gl, this.scene, this.camera, distance, { width, height }, FINENESS, this.plate);
+    sheets.asTheyAre(() => this.ink.render(gl, this.scene, this.camera, distance, { width, height }, CARE, this.plate));
     this.scene.remove(model);
     clear();
-    develop(gl, this.plate, (picture) => album.add(name, URL.createObjectURL(picture)));
+    develop(gl, this.plate, (picture) => album.add(name, picture));
   }
 }
 

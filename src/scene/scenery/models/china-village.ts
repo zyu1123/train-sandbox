@@ -231,11 +231,13 @@ function earthen(): Site {
   b.facing(Math.PI);
   b.rod(STONE, [-13, 0.5, 11], [-13, 4, 11], 2.4, { sides: 12, casts: true }).rod(STONE, [-13, 4, 11], [-13, 4.9, 11], 4.4, { sides: 16 }).rod(STONE, [-13, 4.9, 11], [-13, 6.6, 11], 2.6, { sides: 14 }).rod(OAK, [-15, 6, 11], [-7.6, 6, 12.6], 0.3, { sides: 5 });
   for (const [u, w, r] of [[17, 7, 1.5], [19.6, 8.4, 1.2], [16.4, 9.8, 1.1]]) b.ball(paint('#d18a3a'), u, 0.5 + r * 0.7, w, r, r * 0.72, r, { round: 10, rows: 5 }).rod(paint('#6f7a45'), [u, 0.5 + r * 1.3, w], [u, 1 + r * 1.5, w], 0.2, { sides: 4 });
-  for (const u of [-25, 25]) for (let w = 3; w < 20; w += 2.4) b.rod(OAK, [u, 0.5, w], [u, 7, w], 0.22, { sides: 4 });
-  for (const [u0, u1] of [[-25, -4], [4, 25]]) {
-    for (let u = u0; u <= u1; u += 2.1) b.rod(OAK, [u, 0.5, 20], [u, 6.4 + (u % 2) * 0.4, 20], 0.22, { sides: 4 });
-    b.rod(OAK, [u0, 4.6, 20], [u1, 4.6, 20], 0.2, { sides: 4 });
-  }
+  b.dear(3, () => {
+    for (const u of [-25, 25]) for (let w = 3; w < 20; w += 2.4) b.rod(OAK, [u, 0.5, w], [u, 7, w], 0.22, { sides: 4 });
+    for (const [u0, u1] of [[-25, -4], [4, 25]]) {
+      for (let u = u0; u <= u1; u += 2.1) b.rod(OAK, [u, 0.5, 20], [u, 6.4 + (u % 2) * 0.4, 20], 0.22, { sides: 4 });
+      b.rod(OAK, [u0, 4.6, 20], [u1, 4.6, 20], 0.2, { sides: 4 });
+    }
+  });
   for (const [u, v] of [[-22, 4.4], [-18, 3.6], [-9.4, 4.4], [9, 4], [14, 4.6], [21.4, 3.8]]) b.ball(P.leaves, u, v, 20, 1.7, 1.6, 0.6, { round: 8, rows: 4, rough: 0.12 });
   figure(b, -4, 5.6, { ...FOLK.grandfather, holds: undefined, sits: true }, 0.5, 3.4);
   b.rod(OAK, [-4, 0.5, 5.6], [-4, 3.4, 5.6], 0.9, { sides: 7 });

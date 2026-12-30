@@ -3,10 +3,10 @@ import type { PlacedPiece } from '../../core/layout';
 import { pose } from '../../core/math';
 import { PIECES } from '../../core/pieces';
 import { SAMPLES, sampleById } from '../../core/samples';
-import { SIGNAL_BOXES } from '../../data/tomix/boxes';
-import { boxesOf, orderFor } from '../../data/tomix/order';
+import { SIGNAL_BOXES } from '../../data/boxes';
+import { boxesOf, orderFor } from '../../data/boxes/order';
 import { SIGNALS } from '../labels';
-import { type Row, asTable, asText, groupsOf } from './rows';
+import { type Row, asTable, asText, groupsOf, headingOf, makersOf } from './rows';
 
 const listOf = (id: string) => groupsOf(orderFor(sampleById(id)!.build().layout));
 const inGroups = (groups: ReturnType<typeof groupsOf>) => groups.map(({ title, rows }) => [title, rows.map(({ line }) => line.no)]);
@@ -21,7 +21,7 @@ describe('the list of parts', () => {
       ['道岔和交叉', ['1272', '1271']],
       ['信号机', ['5564', '5562']],
     ]);
-    expect(groupsOf({ track: [], piers: [], signals: [] })).toEqual([]);
+    expect(groupsOf({ track: [], own: [], piers: [], signals: [] })).toEqual([]);
   });
 
   it('says what each part is called, what else is in its box, and what comes with it', () => {
@@ -37,12 +37,33 @@ describe('the list of parts', () => {
   it('has words for every part there is', () => {
     const pieces = PIECES.map(({ id: def, level }, i): PlacedPiece => ({ id: `p${i}`, def, pose: pose(0, 400 * i, 0, level) }));
     const groups = groupsOf(orderFor({ pieces, scenery: [] }));
-    expect(groups.map(({ title }) => title)).toEqual(['直线和车挡', '曲线', '道岔和交叉', '复线', '街道', '高架', '桥', '桥墩']);
+    const makers = makersOf(groups);
+    expect(groups.map((group) => headingOf(group, makers))).toEqual([
+      ...['直线和车挡', '曲线', '道岔和交叉', '复线', '街道', '高架', '桥', '桥墩', '机务'].map((title) => `TOMIX ${title}`),
+      ...['直线和车挡', '曲线', '道岔和交叉', '复线', '高架', '桥', '桥墩', '机务'].map((title) => `KATO ${title}`),
+      '自制',
+    ]);
     const rows = groups.flatMap((group) => group.rows);
     for (const words of rows.map(wordsOf)) for (const text of words) expect(text).not.toMatch(/undefined|NaN|^\||\|0/);
-    // no two lines are called the same, or nobody could tell them apart
-    const names = rows.flatMap(({ items, line }) => items.map(({ name, model }) => `${name} ${model ?? line.no}`));
-    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+    // no two lines of one maker are called the same, or nobody could tell them apart
+    for (const maker of makers) {
+      const own = groups.filter((group) => group.maker === maker).flatMap((group) => group.rows);
+      const names = own.flatMap(({ items, line }) => items.map(({ name, model }) => `${name} ${model ?? line.no}`));
+      expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+    }
+  });
+
+  it('keeps what nobody sells apart, and says that it has to be made', () => {
+    const pieces = ['S280', 'OS55', 'OC300-10', 'OC300-10'].map((def, i): PlacedPiece => ({ id: `p${i}`, def, pose: pose(0, 400 * i) }));
+    const order = orderFor({ pieces, scenery: [] });
+    const groups = groupsOf(order);
+    expect(groups.map(({ title, maker, rows }) => [title, maker, rows.map(wordsOf)])).toEqual([
+      ['直线和车挡', 'TOMIX', [['直线 280|S280|1块', '4 块一盒']]],
+      ['自制', '自制', [['自制曲线 R300 10°||2块', '没有卖的，要自己动手做'], ['自制直线 55||1块', '没有卖的，要自己动手做']]],
+    ]);
+    const lines = asText(groups, '小桌', boxesOf(order)).split('\n');
+    expect(lines[0]).toBe('小桌：照着搭要买的 TOMIX 零件，共 1 盒');
+    expect(lines).toContain('自制曲线 R300 10°：自己做（用 2 块）');
   });
 
   it('has the signals by the numbers that they have in the box of parts', () => {
@@ -53,7 +74,7 @@ describe('the list of parts', () => {
 describe('the list as text and as a table', () => {
   it('is one line for each number, for whoever goes to the shop with it', () => {
     const order = orderFor(sampleById('tram')!.build().layout);
-    const lines = asText(groupsOf(order), '江之电小桌', boxesOf([...order.track, ...order.piers, ...order.signals])).split('\n');
+    const lines = asText(groupsOf(order), '江之电小桌', boxesOf(order)).split('\n');
     expect(lines[0]).toBe('江之电小桌：照着搭要买的 TOMIX 零件，共 15 盒');
     expect(lines).toContain('【曲线】');
     expect(lines).toContain('1802 直线 280（S280）：1 盒（用 2 块）');
@@ -64,7 +85,7 @@ describe('the list as text and as a table', () => {
     for (const { id } of SAMPLES) {
       const groups = listOf(id);
       const [head, ...lines] = asTable(groups).split('\r\n').map((line) => line.split(','));
-      expect(head).toEqual(['类别', '品番', '零件', '用到', '其中附送', '每盒', '要买几盒']);
+      expect(head).toEqual(['厂家', '类别', '品番', '零件', '用到', '其中附送', '每盒', '要买几盒']);
       expect(lines).toHaveLength(groups.flatMap(({ rows }) => rows).length);
       for (const line of lines) expect(line).toHaveLength(head.length);
     }
@@ -74,6 +95,6 @@ describe('the list as text and as a table', () => {
     const [group] = listOf('town');
     const [row] = group.rows;
     const odd = { ...group, rows: [{ ...row, box: '4 块, 或者 "8 块"' }] };
-    expect(asTable([odd]).split('\r\n')[1]).toBe('直线和车挡,1802,直线 280（S280）,9,0,"4 块, 或者 ""8 块""",3');
+    expect(asTable([odd]).split('\r\n')[1]).toBe('TOMIX,直线和车挡,1802,直线 280（S280）,9,0,"4 块, 或者 ""8 块""",3');
   });
 });

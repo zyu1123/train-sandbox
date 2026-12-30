@@ -45,6 +45,13 @@ export const isKey = (key: number): boolean => Number.isInteger(key) && key >= 0
 /** Which tile a millimetre along either side of the table falls in. */
 export const tileAt = (mm: number): number => Math.floor(mm / TILE);
 
+/** The numbers of all tiles that are no further than so many millimetres from a spot, to either side. */
+export function tilesRound(x: number, y: number, far: number): number[] {
+  const keys: number[] = [];
+  for (let column = tileAt(x - far); column <= tileAt(x + far); column++) for (let row = tileAt(y - far); row <= tileAt(y + far); row++) keys.push(keyOf(column, row));
+  return keys;
+}
+
 /** A tile with these heights. Null if all of it is level. */
 export function tileOf(heights: Int16Array): Tile | null {
   let [top, low] = [0, 0];
@@ -131,6 +138,14 @@ export function putBack(terrain: Terrain | undefined, { a, b, wide, deep, height
   }
   if (!next) return terrain;
   return next.size ? next : undefined;
+}
+
+/** The same ground `a` steps of the grid further to the east and `b` to the north. */
+export function movedBy(terrain: Terrain, a: number, b: number): Terrain | undefined {
+  const [columns, rows] = [columnOf, rowOf].map((of) => [...terrain.keys()].map(of));
+  const [west, east, south, north] = [Math.min(...columns), Math.max(...columns) + 1, Math.min(...rows), Math.max(...rows) + 1].map((tile) => tile * TILE);
+  const all = plotOf(terrain, west, south, east - CELL, north - CELL);
+  return putBack(undefined, { ...all, a: all.a + a, b: all.b + b });
 }
 
 /** A random value between 0 and 1 that is always the same for the same two numbers. */

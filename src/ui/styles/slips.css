@@ -1,8 +1,42 @@
-/* ---- the button for the sound, and the slip of paper with its dials that hangs below it ---- */
+/* ---- a button in the top bar, and the slip of paper that hangs below it ---- */
 
-.sound {
+.slip-holder {
   position: relative;
 }
+
+.slip {
+  position: absolute;
+  top: calc(100% + 20px);
+  right: -10px;
+  z-index: 3;
+  display: grid;
+  gap: 9px;
+  width: 272px;
+  padding: 7px 9px 9px;
+}
+
+/* ---- the settings, one below the other ---- */
+
+.setting {
+  display: grid;
+  gap: 5px;
+}
+
+.setting + .setting {
+  padding-top: 7px;
+  border-top: 1px dashed rgba(48, 39, 30, 0.45);
+}
+
+.setting h3 {
+  font-size: 14.5px;
+}
+
+.setting p {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+/* ---- the sound: its mark, and a dial for each kind ---- */
 
 .speaker {
   width: 19px;
@@ -17,17 +51,6 @@
 
 .speaker-body {
   fill: var(--ochre);
-}
-
-.sound-slip {
-  position: absolute;
-  top: calc(100% + 20px);
-  right: -10px;
-  z-index: 3;
-  display: grid;
-  gap: 9px;
-  width: 272px;
-  padding: 7px 9px 9px;
 }
 
 .volume {

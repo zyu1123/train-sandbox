@@ -1,8 +1,8 @@
 import { type Board, besideTrack, holds } from './board';
-import { type PlacedPiece, type Trace, canJoin, endsOf, nearestOnPiece, pieceTrace, samplePiece } from './layout';
+import { type PlacedPiece, type Trace, canJoin, doMeet, endsOf, nearestOnPiece, pieceTrace, samplePiece } from './layout';
 import { type Pose, seenFrom } from './math';
 import { nearestOnPath, pathPoseAt } from './path';
-import { SPACING, getDef } from './pieces';
+import { SPACING, getDef, isInShed } from './pieces';
 import { pierInWay } from './piers';
 
 /** Can a piece of track lie where it is being put? */
@@ -65,12 +65,41 @@ function underHill(tunnel: PlacedPiece, { points, heights }: Trace): boolean {
   return false;
 }
 
+/** What stands round an engine shed is no nearer to its walls than half a roadbed. */
+const BESIDE_WALLS = 9.5;
+
+/** Does any of these points lie in an engine shed? Those beside it at the same turntable keep clear of each other. */
+function underRoof(piece: PlacedPiece, { points, heights }: Trace): boolean {
+  const { shed } = getDef(piece.def);
+  if (!shed) return false;
+  for (let i = 0; i < points.length; i += 2) {
+    const at = seenFrom(piece.pose, points[i], points[i + 1]);
+    if (heights[i / 2] < HILL_HEIGHT && isInShed(shed, at.x, at.y, BESIDE_WALLS)) return true;
+  }
+  return false;
+}
+
+/** Is an engine shed joined to a turntable that it is not for, so that some of its tracks lead to no place there? */
+function isWrongTable(a: PlacedPiece, b: PlacedPiece): boolean {
+  const [mine, theirs] = [getDef(a.def), getDef(b.def)];
+  if (!(mine.shed && theirs.places) && !(mine.places && theirs.shed)) return false;
+  const joined = sharedJoints(a, b).length;
+  return joined > 0 && joined < (mine.shed ? mine : theirs).ports.length;
+}
+
 /**
  * Why a piece of track cannot lie where it is: on top of another one, over or
  * under one with too little room between them, with a pier where another
- * track runs, or in the hill of a tunnel.
+ * track runs, in the hill of a tunnel, with an end against one that it
+ * does not fit (`joint`), or as a shed at the wrong `table`.
  */
-export type TrackConflict = 'overlap' | 'headroom' | 'pier' | 'hill';
+export type TrackConflict = 'overlap' | 'headroom' | 'pier' | 'hill' | 'joint' | 'table';
+
+/** Do a T and a K lie against each other as if they were joined? */
+const isMisfit = (a: PlacedPiece, b: PlacedPiece): boolean => {
+  const [mine, theirs] = [endsOf(a), endsOf(b)];
+  return mine.some((end) => theirs.some((other) => end.joint !== other.joint && doMeet(end, other)));
+};
 
 /** Is one piece, all but its ends, on top of another, or too low over it? */
 function tooNear(candidate: PlacedPiece, other: PlacedPiece): TrackConflict | null {
@@ -82,7 +111,11 @@ function tooNear(candidate: PlacedPiece, other: PlacedPiece): TrackConflict | nu
   for (let i = 0; i < inner.points.length; i += 2) {
     const [x, y, z] = [inner.points[i], inner.points[i + 1], inner.heights[i / 2]];
     for (let j = 0; j < points.length; j += 2) {
-      const dist = Math.hypot(x - points[j], y - points[j + 1]);
+      const dx = x - points[j];
+      const dy = y - points[j + 1];
+      // nearly all of them are nowhere near, and that takes no root
+      if (dx * dx + dy * dy > CLEARANCE * CLEARANCE) continue;
+      const dist = Math.hypot(dx, dy);
       if (dist >= CLEARANCE) continue;
       const above = z - heights[j / 2];
       // one of them passes over the other, or what hangs under it does
@@ -127,10 +160,13 @@ export function trackConflict(candidate: PlacedPiece, others: Iterable<PlacedPie
     const cover = getDef(other.def).cover ?? 0;
     const reach = mine.radius + theirs.radius + Math.max(CLEARANCE, SPACING, hill, cover);
     if ((mine.cx - theirs.cx) ** 2 + (mine.cy - theirs.cy) ** 2 > reach * reach) continue;
+    if (isMisfit(candidate, other)) return 'joint';
+    if (isWrongTable(candidate, other)) return 'table';
     // the end of either of them may lie on the middle of the other
     const near = tooNear(candidate, other) ?? tooNear(other, candidate);
     if (near) return near;
     if ((hill && underHill(candidate, theirs)) || (cover && underHill(other, mine))) return 'hill';
+    if (!(getDef(candidate.def).shed && getDef(other.def).shed) && (underRoof(candidate, theirs) || underRoof(other, mine))) return 'overlap';
     if (pierInWay(candidate, theirs) || pierInWay(other, mine)) return 'pier';
     close.push(other);
   }

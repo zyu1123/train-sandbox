@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { jot, recall } from '../app/memo';
 import { clamp } from '../core/math';
 import { SECTIONS, type Section } from './mixer';
 
@@ -21,14 +22,14 @@ const USUAL: Pick<Settings, 'on' | Volume> = { on: true, all: 0.7, trains: 0.8, 
 function restore(): typeof USUAL {
   const settings = { ...USUAL };
   try {
-    const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Record<string, unknown>> | null;
+    const kept = JSON.parse(recall(KEY) ?? '{}') as Partial<Record<string, unknown>> | null;
     if (typeof kept?.on === 'boolean') settings.on = kept.on;
     for (const which of VOLUMES) {
       const value = kept?.[which];
       if (typeof value === 'number' && value >= 0 && value <= 1) settings[which] = value;
     }
   } catch {
-    // nothing kept, or nothing that can be read
+    // nothing that can be read
   }
   return settings;
 }
@@ -39,10 +40,4 @@ export const useSettings = create<Settings>()((set) => ({
   setVolume: (which, value) => set((s) => ({ [which]: clamp(value, 0, 1), on: s.on || value > s[which] })),
 }));
 
-useSettings.subscribe(({ on, all, trains, world, desk }) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ on, all, trains, world, desk }));
-  } catch {
-    // not kept, then
-  }
-});
+useSettings.subscribe(({ on, all, trains, world, desk }) => jot(KEY, JSON.stringify({ on, all, trains, world, desk })));

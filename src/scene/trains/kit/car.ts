@@ -14,9 +14,10 @@ type LampName = 'head' | 'tail' | 'rear-head' | 'rear-tail';
 
 /**
  * Show the lamps at one end of a vehicle for the way the train is going:
- * headlights when that end leads, tail lights when it trails.
+ * headlights when that end leads, tail lights when it trails, and none of them
+ * where something is coupled to it.
  */
-export function setLamps(body: THREE.Object3D, leading: boolean, end: '' | 'rear-' = ''): void {
+export function setLamps(body: THREE.Object3D, leading: boolean | null, end: '' | 'rear-' = ''): void {
   for (const child of body.children) {
     if (!(child instanceof THREE.Mesh)) continue;
     const head = child.name === `${end}head`;
@@ -27,9 +28,19 @@ export function setLamps(body: THREE.Object3D, leading: boolean, end: '' | 'rear
   }
 }
 
+/** All the lamps of one name on a vehicle. They are dark until somebody sets them. A hidden one cannot be seen until it is lit. */
+export function lens(name: string, shape: THREE.BufferGeometry, isHidden: boolean): THREE.Mesh {
+  const mesh = new THREE.Mesh(shape, name.endsWith('head') ? HEAD_DARK : TAIL_DARK);
+  mesh.name = name;
+  mesh.userData.hidden = isHidden;
+  return mesh;
+}
+
 /** A vehicle in the making: an assembly that can carry lamps and signs as well. */
 export class Car extends Assembly {
   private readonly lenses = new Map<string, { name: LampName; hidden: boolean; shapes: THREE.BufferGeometry[] }>();
+  /** How far forwards all of it is moved in the end: it is put on the track by its middle, which is not where it was drawn if a part of its nose is missing. */
+  ahead = 0;
 
   /** A lamp facing forwards: round, or a rectangle if given a height as well. */
   lamp(name: LampName, size: number | [number, number], x: number, y: number, z: number): this {
@@ -59,13 +70,13 @@ export class Car extends Assembly {
 
   /** The finished vehicle: its body, and a mesh for each set of lamps. */
   body(): THREE.Group {
-    const group = new THREE.Group().add(this.mesh());
-    for (const { name, hidden, shapes } of this.lenses.values()) {
-      const lens = new THREE.Mesh(mergeGeometries(shapes), name.endsWith('head') ? HEAD_DARK : TAIL_DARK);
-      lens.name = name;
-      lens.userData.hidden = hidden;
-      group.add(lens);
-    }
+    const group = new THREE.Group();
+    const add = (mesh: THREE.Mesh): void => {
+      if (this.ahead) mesh.geometry.translate(this.ahead, 0, 0);
+      group.add(mesh);
+    };
+    add(this.mesh());
+    for (const { name, hidden, shapes } of this.lenses.values()) add(lens(name, mergeGeometries(shapes), hidden));
     return group;
   }
 }

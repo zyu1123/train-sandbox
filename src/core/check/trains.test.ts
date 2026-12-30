@@ -7,8 +7,8 @@ import { placeTrain } from '../train';
 import { type Runner, jamsIn, tightFor } from './trains';
 
 /** A train of 100 mm with its front in the middle of the n-th piece of a run. */
-function runner(topo: Topology, id: number, run: Run, n: number, { least = 0, back = false } = {}): Runner {
-  return { id, least, direction: 1, at: placeTrain(topo, {}, placeOn(run, n, 105, back), 100)!.train };
+function runner(topo: Topology, id: number, run: Run, n: number, { least = 0, easy, back = false }: { least?: number; easy?: number; back?: boolean } = {}): Runner {
+  return { id, turning: { least, easy: easy ?? least }, direction: 1, at: placeTrain(topo, {}, placeOn(run, n, 105, back), 100)!.train };
 }
 
 describe('curves that are too tight', () => {
@@ -22,10 +22,19 @@ describe('curves that are too tight', () => {
   it('names them for each train that does not get round them', () => {
     const trains = [runner(topo, 1, ring, 1, { least: 280 }), runner(topo, 2, siding, 1, { least: 280 }), runner(topo, 3, ring, 0, { least: 243 })];
     expect(tightFor(topo, trains)).toEqual([
-      { trains: [1], least: 280, radii: [243], pieces: curvesOf('C243-45') },
-      { trains: [2], least: 280, radii: [177], pieces: curvesOf('C177-60') },
+      { trains: [1], slowly: false, least: 280, radii: [243], pieces: curvesOf('C243-45') },
+      { trains: [2], slowly: false, least: 280, radii: [177], pieces: curvesOf('C177-60') },
     ]);
     expect(tightFor(topo, [runner(topo, 4, ring, 1, { least: 317 })])[0].radii).toEqual([243, 280]);
+  });
+
+  it('tells those that it only has to creep round from those that it does not get round', () => {
+    const trains = [runner(topo, 1, ring, 1, { least: 200, easy: 260 }), runner(topo, 2, ring, 2, { least: 260, easy: 300 })];
+    expect(tightFor(topo, trains)).toEqual([
+      { trains: [2], slowly: false, least: 260, radii: [243], pieces: curvesOf('C243-45') },
+      { trains: [1], slowly: true, least: 260, radii: [243], pieces: curvesOf('C243-45') },
+      { trains: [2], slowly: true, least: 300, radii: [280], pieces: curvesOf('C280-45') },
+    ]);
   });
 
   it('takes trains together that have the same trouble', () => {
@@ -39,7 +48,7 @@ describe('curves that are too tight', () => {
     const { on } = line.split('L', pose(), '280-30');
     const run = line.line(on, 'S280');
     const here = buildTopology(line);
-    expect(tightFor(here, [runner(here, 1, run, 0, { least: 317 })])).toEqual([{ trains: [1], least: 317, radii: [280], pieces: ['s1'] }]);
+    expect(tightFor(here, [runner(here, 1, run, 0, { least: 317 })])).toEqual([{ trains: [1], slowly: false, least: 317, radii: [280], pieces: ['s1'] }]);
     expect(tightFor(here, [runner(here, 1, run, 0, { least: 280 })])).toEqual([]);
   });
 });

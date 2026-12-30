@@ -367,7 +367,7 @@ function sign(pen: FacePen, livery: Livery): void {
     const wing: Point[] = [[0.25, 1.7], [3.5, 2.26], [4.6, 2.74], [3.3, 2.46], [5.2, 3.1], [3, 2.74], [0.7, 2.28]];
     pen.poly(wing, '#d8bf5c');
     pen.poly(wing.map(([x, y]) => [-x, y]), '#d8bf5c');
-    pen.text('QIAN JIN 6200', 0, 1.02, 1.3, WHITE, 8.1, 'hei');
+    pen.text(`QIAN JIN ${livery.number}`, 0, 1.02, 1.3, WHITE, 8.1, 'hei');
     return;
   }
   pen.fill(-half, half, 0, high, WHITE);

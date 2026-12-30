@@ -30,7 +30,7 @@ import {
 } from '../kit/parts';
 import { DEPTH, GROUND, INKS, MIDDLE, STOREY, fascia, flagSign, front, meander, onRoof, shell, slidingDoors, waves } from '../kit/shell';
 import { type Drawing, drawing } from '../kit/sheet';
-import { NAME as STATION } from './station';
+import { NAME as STATION } from '../kit/station';
 import { TOWN } from '../kit/town';
 
 /** Shops and places that have to do with eating and drinking. All names are made up. */

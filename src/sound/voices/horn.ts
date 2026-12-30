@@ -1,4 +1,5 @@
 import type { HornName } from '../../data/trains';
+import type { Endless } from '../mixer';
 import { HORNS } from './horns';
 import type { Way } from './nodes';
 
@@ -11,7 +12,7 @@ export class Blast {
   private readonly loud: GainNode;
   /** What has to die away when it is let go. */
   private readonly fading: AudioParam[];
-  private readonly running: (OscillatorNode | AudioBufferSourceNode)[] = [];
+  private readonly running: Endless[] = [];
   private readonly pitches: AudioParam[] = [];
   private readonly horn;
 
@@ -47,14 +48,13 @@ export class Blast {
     }
 
     if (breath) {
-      const rush = mixer.loop('noise');
       const only = ctx.createBiquadFilter();
       only.type = 'highpass';
       only.frequency.value = 900;
       const part = ctx.createGain();
       part.gain.value = 1.1 * breath;
-      rush.connect(only).connect(part).connect(this.loud);
-      this.running.push(rush);
+      only.connect(part).connect(this.loud);
+      this.running.push(mixer.loop('noise', only));
     }
     if (tremble) {
       const shake = ctx.createOscillator();
@@ -68,14 +68,16 @@ export class Blast {
     }
   }
 
-  /** Let it go, now or at some time later. */
-  end(at = this.way.mixer.now): void {
+  /** Let it go, now or at some time later. Returns when nothing is left of it. */
+  end(at = this.way.mixer.now): number {
     const { fall, breath } = this.horn;
     for (const param of this.fading) {
       param.cancelScheduledValues(at);
       param.setTargetAtTime(0, at, fall / 2);
     }
     if (breath) for (const pitch of this.pitches) pitch.setTargetAtTime(LET_GO, at, fall / 2);
-    for (const node of this.running) node.stop(at + 6 * fall);
+    const over = at + 6 * fall;
+    for (const node of this.running) node.stop(over);
+    return over;
   }
 }

@@ -74,8 +74,10 @@ function length(b: Site, kind: Fence, u0: number, u1: number): void {
       for (const v of [2, 5.2]) b.block(paint('#8f7a42'), u0, u1, v, v + 0.5, 0, 0.3, false);
       break;
     case 'pickets':
-      for (const v of [2.2, 4.6]) b.block(P.white, u0, u1, v, v + 0.5, -0.6, -0.3, false);
-      for (let x = u0 + 0.6, count = Math.round((u1 - u0) / 2), i = 0; i < count; i++, x += (u1 - u0 - 1.2) / (count - 1)) b.rect(P.white, x - 0.55, x + 0.55, 0.4, 6, 0);
+      b.afar(2, () => {
+        for (const v of [2.2, 4.6]) b.block(P.white, u0, u1, v, v + 0.5, -0.6, -0.3, false);
+        for (let x = u0 + 0.6, count = Math.round((u1 - u0) / 2), i = 0; i < count; i++, x += (u1 - u0 - 1.2) / (count - 1)) b.rect(P.white, x - 0.55, x + 0.55, 0.4, 6, 0);
+      }, () => b.block(P.white, u0, u1, 0.4, 5.8, -0.6, 0, false));
       break;
   }
 }

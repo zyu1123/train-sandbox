@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Board } from '../../core/board';
+import { clamp } from '../../core/math';
 import { CELL, SPAN, WATER, keyOf } from '../../core/terrain/field';
 import type { Cut, Ground } from '../../core/terrain/ground';
 import { seenFromGate } from '../../core/terrain/shape';
@@ -41,6 +42,8 @@ export class Patch {
   private tiles: (Float32Array | null)[] = [];
   private shown = '';
   private heights: Float32Array | null = null;
+  /** Where the edges of its table were, as far as it has to do with them. */
+  private edges: readonly number[] = [];
   private readonly a0: number;
   private readonly b0: number;
 
@@ -49,8 +52,19 @@ export class Patch {
     this.b0 = row * CELLS;
   }
 
+  /** Is it cut off in another way by the edges of this table? One edge is as good as another that is anywhere beyond it on the same side. */
+  private isCutAnew({ west, east, south, north }: Board): boolean {
+    const [x, y] = [this.a0 * CELL, this.b0 * CELL];
+    const near = (edge: number, from: number): number => clamp(edge, from - CELL, from + (CELLS + 1) * CELL);
+    const edges = [near(west, x), near(east, x), near(south, y), near(north, y)];
+    const same = edges.every((edge, i) => edge === this.edges[i]);
+    this.edges = edges;
+    return !same;
+  }
+
   /** Is it other than it was? `drawn` are the tiles that are not level, and `cuts` the squares in it that portals stand in. */
-  differs(ground: Ground, drawn: ReadonlySet<number>, cuts: readonly Cut[]): boolean {
+  differs(ground: Ground, board: Board, drawn: ReadonlySet<number>, cuts: readonly Cut[]): boolean {
+    const anew = this.isCutAnew(board);
     const tiles: (Float32Array | null)[] = [];
     let shown = '';
     for (let row = -1; row <= TILES; row++) {
@@ -62,10 +76,10 @@ export class Patch {
     }
     for (const { a, b, gate, front, back } of cuts) shown += ` ${a} ${b} ${gate.x} ${gate.y} ${gate.h} ${front} ${back}`;
     const same = this.heights && shown === this.shown && tiles.every((tile, i) => tile === this.tiles[i]);
-    if (same) return false;
+    if (same) return anew;
     this.tiles = tiles;
     this.fill(ground);
-    if (this.heights && shown === this.shown && work.every((h, i) => h === this.heights![i])) return false;
+    if (this.heights && shown === this.shown && work.every((h, i) => h === this.heights![i])) return anew;
     this.shown = shown;
     (this.heights ??= new Float32Array(WIDE * WIDE)).set(work);
     return true;
@@ -145,7 +159,7 @@ export class Patch {
     for (const cut of cuts) divide(cut, board);
     this.show(mesher.solid());
     this.bare = new Set(beside.map(({ a, b }) => (b - b0) * LINE + a - a0));
-    this.isRuled = false;
+    this.rule(board, false);
   }
 
   /** Draw the grid on it, or have it without one. */

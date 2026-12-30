@@ -1,3 +1,4 @@
+import { isAlike } from '../math';
 import { CELL, SPAN, columnOf, rowOf } from './field';
 import { type Stand, leastRound, mostRound, offStand } from './stands';
 import type { Gate, Part } from './tunnels';
@@ -161,6 +162,30 @@ export function askedOf(tracks: Tracks, key: number): AskedOfTile | null {
     least[at] = asked.least;
   }
   return { most, least, raised: open.filter(isRaised) };
+}
+
+/** All that is asked for by the one or the other. */
+const byBoth = (a: AskedOfTile, b: AskedOfTile): AskedOfTile => ({
+  most: a.most.map((most, at) => Math.min(most, b.most[at])),
+  least: a.least.map((least, at) => Math.max(least, b.least[at])),
+  raised: [...a.raised, ...b.raised],
+});
+
+/** What was asked of a tile, and by which tracks. */
+export interface Known {
+  tracks: Tracks;
+  asked: AskedOfTile | null;
+}
+
+/** What is asked of a tile now, if it is known what was `before`. Whoever lays track adds to that, and then only what is new has to be looked at. */
+export function askedNow(tracks: Tracks, key: number, before?: Known): AskedOfTile | null {
+  const { open, roofed, gates } = tracks;
+  if (!before || !isAlike(before.tracks.roofed, roofed) || !isAlike(before.tracks.gates, gates)) return askedOf(tracks, key);
+  const old = before.tracks.open;
+  if (old.length > open.length || !old.every((one, i) => one === open[i])) return askedOf(tracks, key);
+  if (old.length === open.length) return before.asked;
+  const more = askedOf({ open: open.slice(old.length), roofed: [], gates }, key)!;
+  return before.asked ? byBoth(before.asked, more) : more;
 }
 
 /** The ground at a spot after the tracks have had their say. */

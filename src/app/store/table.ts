@@ -1,5 +1,5 @@
 import { type Layout, type Topology, buildTopology } from '../../core/layout';
-import type { Sample } from '../../core/samples';
+import { type Sample, laidOut } from '../../core/samples';
 import { hasTrack } from '../../core/signals';
 import { clearWay, inTheWay, trackBeyond } from '../../core/traffic';
 import { type TrainState, type TurnoutThrow, placeTrain, trainFits } from '../../core/train';
@@ -46,11 +46,15 @@ function withoutHanging(layout: Layout, topo: Topology): Layout {
 
 /** Everything that has to follow when the track or the scenery changes. */
 export function withLayout(wanted: Layout, s: State): Partial<State> {
-  const layout = withoutHanging(wanted, buildTopology(wanted));
-  const topo = buildTopology(layout);
-  const switches: Record<string, number> = {};
-  for (const [id, state] of Object.entries(s.switches)) if (topo.pieces.has(id)) switches[id] = state;
-  const held = s.held.filter((id) => topo.signals.some((signal) => signal.id === id));
+  const first = buildTopology(wanted, s);
+  const layout = withoutHanging(wanted, first);
+  const topo = layout === wanted ? first : buildTopology(layout, { layout: wanted, topo: first });
+  const set = Object.entries(s.switches);
+  const left = set.filter(([id]) => topo.pieces.has(id));
+  // all that was found out about the way the points lie goes by this object, so it stays if they do
+  const switches: Record<string, number> = left.length === set.length ? s.switches : Object.fromEntries(left);
+  const still = s.held.filter((id) => topo.signals.some((signal) => signal.id === id));
+  const held = still.length === s.held.length ? s.held : still;
 
   const next: Partial<State> = { layout, topo, switches, held, hovered: null };
   const stillThere = (id: string): boolean => topo.pieces.has(id) || layout.scenery.some((item) => item.id === id);
@@ -89,7 +93,7 @@ export function withStep({ layout, setting }: Step, s: State): Partial<State> {
   if (!setting) return withLayout(layout, s);
   const next = {
     layout,
-    topo: buildTopology(layout),
+    topo: buildTopology(layout, s),
     switches: setting.switches,
     held: setting.held,
     trains: putAll(setting.trains),
@@ -120,7 +124,8 @@ export function putThose(topo: Topology, list: { train: Train; at: TrainState | 
 
 /** A sample as it is when the table has just been set: its trains standing on it. */
 export function setTable(sample: Sample): Table {
-  const { layout, trains: list } = sample.build();
+  const { layout: laid, trains: list } = laidOut(sample);
+  const layout = { ...laid };
   const topo = buildTopology(layout);
   let switches: Record<string, number> = {};
   const trains = putThose(
@@ -135,8 +140,8 @@ export function setTable(sample: Sample): Table {
   return { layout, topo, switches, held: [], trains, chosen: trains[0]?.id ?? null, boxed: normalSpec(list[0]) };
 }
 
-/** The number of a train that stands or runs over a piece of track, if there is one. */
-export const trainOver = (piece: string): number | undefined => [...sim].find(([, { at }]) => at.route.some((seg) => seg.piece === piece))?.[0];
+/** The numbers of the trains that stand or run over a piece of track. */
+export const trainsOver = (piece: string): number[] => [...sim].filter(([, { at }]) => at.route.some((seg) => seg.piece === piece)).map(([id]) => id);
 
 /** The number of a train that would run into what another one holds before it could stop, if there is one, with the points as they are in `s`. */
 export function tooLateFor(s: State): number | undefined {

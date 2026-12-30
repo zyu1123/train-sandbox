@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Livery } from '../../../data/trains';
 import { bar, box, facePolygon, rod, shade, skin } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
+import { madeUp, ringFrom } from '../../drawing/makeup';
 import { Car, FacePen, M, SASH, type Shape, type SidePen, buildCar, diamond, hung, loft, plainEnd, prism, roofAt, rounded, tank } from '../kit';
 
 /**
@@ -88,7 +89,7 @@ function sheetOf(...corners: [Spot, Spot, Spot, Spot]): THREE.BufferGeometry {
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   g.computeVertexNormals();
-  return g;
+  return madeUp(g, { rings: [ringFrom(0, 4)] });
 }
 
 /** A sheet of glass in its frame, with the backs of the seats behind it where there are any. */

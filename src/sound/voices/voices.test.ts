@@ -141,7 +141,8 @@ describe('what a train does', () => {
   it('is seen from how it moves', () => {
     const watch = new Watch();
     const go = (seconds: number, kmh: number, change: number, asked: number): Doing => {
-      for (let i = 0; i < seconds * 60; i++) watch.note({ dt: 1 / 60, travelled: watch.doing.travelled + kmh / 10, kmh, pace: kmh / 100, change, asked });
+      const speed = 6 * kmh;
+      for (let i = 0; i < seconds * 60; i++) watch.note({ dt: 1 / 60, travelled: watch.doing.travelled + speed / 60, speed, kmh, pace: kmh / 100, change, asked });
       return watch.doing;
     };
     expect(go(1, 40, 1, 1).effort).toBeCloseTo(1);
@@ -152,6 +153,17 @@ describe('what a train does', () => {
     expect(go(1, 40, -1, 0).effort).toBeCloseTo(-1);
     expect(go(2, 0, 0, 0)).toMatchObject({ effort: 0, going: 0 });
     expect(watch.doing.standing).toBeCloseTo(2);
+  });
+
+  it('begins when somebody begins to listen, however far it has come by then', () => {
+    const now = { dt: 1 / 60, speed: 120, kmh: 65, pace: 0.8, change: 0, asked: 0.8 };
+    const watch = new Watch(50_000, true);
+    expect(watch.doing.standing).toBe(0);
+    expect(watch.note({ ...now, travelled: 50_002 }).moved).toBe(2);
+    // and nobody has heard it on a way that it cannot have gone in that time
+    expect(watch.note({ ...now, travelled: 90_000 }).moved).toBe(0);
+    expect(watch.note({ ...now, travelled: 89_998 }).moved).toBe(-2);
+    expect(new Watch(50_000).doing.standing).toBeGreaterThan(100);
   });
 });
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { type Face, letter, sheet } from '../../drawing/build';
+import { SNUG, grid, madeUp } from '../../drawing/makeup';
 import type { Car, Hull } from '../kit';
 
 /** What the fast trains built at Sifang, in Qingdao, have in common, at 1:160. */
@@ -53,5 +54,5 @@ export function onNose(kit: Car, hull: Hull, { text, d, a, size, wide = 1, turn 
   patch.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   patch.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   patch.setIndex(index);
-  kit.paste(canvas, patch);
+  kit.paste(canvas, madeUp(patch, { nets: [grid(0, up.length - 1, across.length - 1)], play: SNUG }));
 }

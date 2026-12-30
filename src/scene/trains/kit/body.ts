@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Assembly, box, skin } from '../../drawing/build';
 import type { Paint } from '../../drawing/ink';
+import { SKIN, grid, madeUp } from '../../drawing/makeup';
 import { Car } from './car';
 import { M } from './materials';
 import { FacePen, SidePen, bothSides } from './pen';
@@ -133,13 +134,15 @@ function wallGeometry(
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
   g.computeVertexNormals();
-  return g;
+  return madeUp(g, { nets: [grid(0, line.length - 1, 1)] });
 }
 
+/** So many steps from side to side make a curve. */
 const ACROSS = 20;
 
 /** An end of a car, facing +x: strips from side to side, set back as the shape of the front asks. */
 function endGeometry(s: Shape, length: number, front: Front | undefined): THREE.BufferGeometry {
+  const across = front && (front.bow || front.soft) ? ACROSS : 1;
   const line = wallTo(s, [front]);
   const wide = Math.max(...line.map(([z]) => z));
   const top = crown(s);
@@ -154,13 +157,13 @@ function endGeometry(s: Shape, length: number, front: Front | undefined): THREE.
   const uv: number[] = [];
   const index: number[] = [];
   rows.forEach(([half, y], r) => {
-    for (let c = 0; c <= ACROSS; c++) {
-      const a = half * ((2 * c) / ACROSS - 1);
+    for (let c = 0; c <= across; c++) {
+      const a = half * ((2 * c) / across - 1);
       position.push(length / 2 - setback(s, front, y, a), y, -a);
       uv.push((a + wide) / (2 * wide), (y - s.bottom) / (top - s.bottom));
       if (!r || !c) continue;
-      const at = r * (ACROSS + 1) + c;
-      const [p, q, t, u] = [at - ACROSS - 2, at - ACROSS - 1, at, at - 1];
+      const at = r * (across + 1) + c;
+      const [p, q, t, u] = [at - across - 2, at - across - 1, at, at - 1];
       index.push(p, q, t, p, t, u);
     }
   });
@@ -175,10 +178,10 @@ function endGeometry(s: Shape, length: number, front: Front | undefined): THREE.
       const over = Math.max(y - s.gutter, 0) / s.rise;
       const [up, out] = [over ** (n - 1) / s.rise, (half / s.half) ** (n - 1) / s.half];
       const length = Math.hypot(up, out);
-      for (const [c, side] of [[0, 1], [ACROSS, -1]]) facing.setXYZ(r * (ACROSS + 1) + c, 0, up / length, (side * out) / length);
+      for (const [c, side] of [[0, 1], [across, -1]]) facing.setXYZ(r * (across + 1) + c, 0, up / length, (side * out) / length);
     });
   }
-  return g;
+  return madeUp(g, { nets: [grid(0, rows.length - 1, across)], play: SKIN });
 }
 
 export interface CarPlan {

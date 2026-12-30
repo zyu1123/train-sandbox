@@ -10,3 +10,8 @@ contextBridge.exposeInMainWorld('layoutFolder', {
   move: () => ipcRenderer.invoke('layouts:move'),
   show: () => ipcRenderer.send('layouts:show'),
 });
+
+contextBridge.exposeInMainWorld('memoryUse', {
+  scripts: () => process.getHeapStatistics().usedHeapSize * 1024,
+  processes: () => ipcRenderer.invoke('memory:processes'),
+});

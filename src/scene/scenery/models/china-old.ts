@@ -98,12 +98,11 @@ function pagoda(): Site {
   const n = 8;
   const [brick, trim] = [paint('#b79a78', 'bricks'), paint('#9c7f60')];
   const ring = (r: number, v0: number, v1: number, coat: Paint, to = r): void => {
-    b.facing(0);
     const [low, high] = [polygon(n, r), polygon(n, to)];
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      b.facet(coat, [[low[i][0], v0, low[i][1]], [low[j][0], v0, low[j][1]], [high[j][0], v1, high[j][1]], [high[i][0], v1, high[i][1]]]);
-    }
+    b.facing(0).skin(coat, 1, n, (i, k) => {
+      const [x, z] = (k ? high : low)[i % n];
+      return [x, k ? v1 : v0, z];
+    });
   };
   const lid = (r: number, v: number, coat: Paint): void => void b.facing(0).facet(coat, polygon(n, r).map(([x, z]): Spot => [x, v, z]));
   ring(26, 0, 3, STONE);

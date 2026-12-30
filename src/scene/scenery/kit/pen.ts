@@ -1,5 +1,5 @@
+import type { Place } from '../../drawing/room';
 import { here } from './country';
-import type { Place } from './room';
 
 /** The hands that sign writers work in: the first typefaces of each come with a Mac, then follow their like on Windows and on Linux. */
 const TYPES = {

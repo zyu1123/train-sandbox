@@ -1,7 +1,8 @@
 import type { SceneryItem, Topology, TrackPoint } from './layout';
 import { isStraight } from './path';
 import { getDef } from './pieces';
-import { type Hold, type Stretch, PASSING, inTheWay, nearestOnStretch, spotOn, trackBeyond, trackUnder } from './traffic';
+import { getSceneryDef } from './scenery';
+import { type Hold, type Stretch, PASSING, inTheWay, isOverItself, nearestOnStretch, spotOn, trackBeyond, trackUnder } from './traffic';
 import { type Switches, type TrainState, type TurnoutThrow, advance, placeTrain, tooTight, turnedRound } from './train';
 
 /**
@@ -36,10 +37,9 @@ const FINE = 20;
 const LINE = 8000;
 /** Tracks no further apart than this belong together, as the two of a double line. */
 const DOUBLE = 45;
-/** A train standing at a platform is no further from the middle of it than this. */
-const AT_PLATFORM = 26;
+/** A train that stands at a platform may be so much further from it than it should. */
+const AT_PLATFORM = 3;
 
-const keyOf = ({ piece, index }: Stretch): string => `${piece.id}:${index}`;
 const lengthOf = (track: Iterable<Stretch>): number => [...track].reduce((sum, { from, to }) => sum + Math.abs(to - from), 0);
 
 /** The length of track beyond one end of a train until there are points, a crossing or the end of the line, or `most` if that is less. */
@@ -55,10 +55,10 @@ function runOf(topo: Topology, switches: Switches, train: TrainState, dir: 1 | -
 
 /** Does a train stand clear of every other track, so that something could run there? */
 export function standsClear(topo: Topology, switches: Switches, train: TrainState, all = allTrack(topo)): boolean {
-  const own = new Set(trackUnder(topo, train).map(keyOf));
+  const own = new Set(trackUnder(topo, train).map(({ key }) => key));
   // the piece it would go on to is near, of course
-  for (const dir of [1, -1] as const) for (const s of trackBeyond(topo, switches, train, dir, 2 * PASSING)) own.add(keyOf(s));
-  return inTheWay(topo, train, [{ id: 0, track: all.filter((s) => !own.has(keyOf(s))) }]) === null;
+  for (const dir of [1, -1] as const) for (const s of trackBeyond(topo, switches, train, dir, 2 * PASSING)) own.add(s.key);
+  return inTheWay(topo, train, [{ id: 0, track: all.filter(({ key }) => !own.has(key)) }]) === null;
 }
 
 /** All the track there is. */
@@ -78,7 +78,7 @@ function linesOf(topo: Topology, switches: Switches, others: readonly Other[]): 
   const lines = new Map<string, number>();
   for (const { at, direction } of others) {
     const note = (s: Stretch, dir: number): void => {
-      if (!lines.has(keyOf(s))) lines.set(keyOf(s), Math.sign(s.to - s.from) * dir * direction);
+      if (!lines.has(s.key)) lines.set(s.key, Math.sign(s.to - s.from) * dir * direction);
     };
     for (const s of trackUnder(topo, at)) note(s, 1);
     for (const dir of [1, -1] as const) for (const s of trackBeyond(topo, switches, at, dir, LINE)) note(s, dir);
@@ -109,7 +109,7 @@ function faced(topo: Topology, switches: Switches, train: TrainState, others: re
     let [same, beside, length] = [0, 0, 0];
     for (const s of trackBeyond(topo, switches, train, dir, LINE)) {
       const own = Math.sign(s.to - s.from) * dir; // the way it would face there, along the path or against it
-      same ||= (lines.get(keyOf(s)) ?? 0) * own;
+      same ||= (lines.get(s.key) ?? 0) * own;
       for (const { x, y, way } of beside ? [] : bodies) {
         const { s: at, dist } = nearestOnStretch(s, x, y);
         if (dist > PASSING && dist < DOUBLE) beside ||= -Math.round(Math.cos(way - lookingFrom(s, at, own)));
@@ -137,7 +137,10 @@ export function findBerth(
 ): Berth | NoBerth {
   const holds = others.map((o) => o.hold);
   const all = allTrack(topo);
-  const platforms = scenery.filter((s) => s.kind.startsWith('platform'));
+  const platforms = scenery.flatMap(({ kind, pose: { x, y } }) => {
+    const { sort, trackside, footprint, level = 0 } = getSceneryDef(kind);
+    return sort === 'platform' && trackside && footprint.shape === 'rect' ? [{ x, y, level, long: footprint.w, off: trackside.offset + AT_PLATFORM }] : [];
+  });
   const lines = linesOf(topo, switches, others);
 
   let why: NoBerth = 'short';
@@ -149,14 +152,15 @@ export function findBerth(
       why = 'taken';
       return;
     }
+    if (isOverItself(topo, train)) return;
     const under = trackUnder(topo, train);
     if (!near) {
-      if (under.some((s) => lines.has(keyOf(s)))) cost += 300;
+      if (under.some(({ key }) => lines.has(key))) cost += 300;
       cost += (100 * lengthOf(under.filter(({ path }) => !isStraight(path)))) / length;
-      const beside = platforms.filter(({ pose: { x, y } }) =>
-        under.some((s) => Math.hypot(s.x - x, s.y - y) < s.radius + AT_PLATFORM && nearestOnStretch(s, x, y).dist < AT_PLATFORM),
-      ).length;
-      cost += 80 * (1 - Math.min((beside * 140) / length, 1));
+      const beside = platforms
+        .filter(({ x, y, level, off }) => under.some((s) => Math.abs(s.piece.pose.z - level) < 1 && Math.hypot(s.x - x, s.y - y) < s.radius + off && nearestOnStretch(s, x, y).dist < off))
+        .reduce((sum, { long }) => sum + long, 0);
+      cost += 80 * (1 - Math.min(beside / length, 1));
       const [ahead, behind] = [1, -1].map((dir) => runOf(topo, switches, train, dir as 1 | -1, 400));
       cost += Math.abs(ahead - behind) / 10;
       if (best && cost >= best.cost) return;

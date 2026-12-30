@@ -22,6 +22,18 @@ export interface Livery {
   run?: string;
   /** Car number painted on the sides, shared by the whole set. */
   number?: number;
+  /** The most vehicles that trains in these colours had, where others of the type were longer. */
+  most?: number;
+  /** The lengths that they really had, where those were not the same for the whole type. */
+  runs?: readonly Run[];
+  /** What the second of two engines wears in front of a train in these colours. Without it, it is the same with the next number. */
+  mate?: { livery?: string; number?: number };
+}
+
+/** A length that real trains had, and something to know them by. */
+export interface Run {
+  cars: number;
+  note?: string;
 }
 
 /** One vehicle of a train. */
@@ -38,6 +50,12 @@ export interface Unit {
   gap?: number;
   /** Faces backwards: the rear driving car is the front one turned round. */
   turned?: boolean;
+  /** Half its width at the end that leads, where that is a nose coupled to the train in front of it and nowhere near as wide as the rest. */
+  mouth?: number;
+  /** Whose it is, in a train that is made up of two: those in front belong to the type of the whole train. */
+  of?: { type: string; livery: string };
+  /** It belongs to the second of two engines. */
+  mate?: true;
 }
 
 /** The countries whose trains there are, and the groups that the train shed sorts them into: it shows one at a time. */
@@ -111,13 +129,38 @@ export interface TrainType {
   gap: number;
   /** Degrees that the bodies tip into a curve by themselves, on trains built to do so. */
   tilt?: number;
-  /** How many vehicles a train may have; `usual` is what it starts with, and `step` how many of them cannot be parted. */
-  cars: { min: number; max: number; usual: number; step?: number };
+  /** How many vehicles a train may have; `usual` is what it starts with, `step` how many of them cannot be parted, and `runs` are the lengths of the real ones. */
+  cars: { min: number; max: number; usual: number; step?: number; runs?: readonly Run[] };
   liveries: Livery[];
   /** Of a train whose wagons can be chosen: what there is to choose from. */
   goods?: Goods;
   /** The vehicles of a train of `count`, front first. Behind an engine with goods wagons they are those of a load, if one is given. */
   units(count: number, load?: readonly string[]): Unit[];
+  /** What it can be coupled to, if the real one ever was. */
+  couples?: Coupling;
+  /** Of trains that two engines pulled at times: how many vehicles one of them is, and the gap that two of them leave between them. */
+  pairs?: { engine: number; gap: number };
+}
+
+/** How the real trains of a type were coupled to others. */
+export interface Coupling {
+  /** The types that they ran with, how many cars the other train then had, and in which of their own colours they did, if not in all of them. */
+  with: readonly { type: string; cars: number; own?: readonly string[] }[];
+  /** The end that has the coupler, where the other has none: it is turned towards the other train. */
+  end?: 'front' | 'rear';
+  /** The longest of its trains that could be coupled, if that was not all of them. */
+  most?: number;
+  /** The gap that two of its like leave between them, from one end of what is drawn to the other. */
+  gap: number;
+  /** There is a door in the front of it, and a way from one train into the other. */
+  through?: true;
+  /** It looks different then, although it is as long as ever: a cover is off, or doors stand open. */
+  opens?: true;
+  /**
+   * Of a nose with a cover over its coupler, which is opened for that: how much shorter it is without the cover, half
+   * its width there, and how much further back the coupler comes out of it, if its upper lip juts out over that.
+   */
+  nose?: readonly [off: number, half: number, back?: number];
 }
 
 /** Whose trains a group has. */
@@ -127,16 +170,48 @@ export const countryOf = (family: Family): Country => COUNTRIES.find((c) => (RAI
 export const streamlined = ({ family }: TrainType): boolean => family === '新干线' || family === '动车组';
 
 /** The same vehicle with its other end in front. */
-export const turnRound = (unit: Unit): Unit => ({ ...unit, insets: [unit.insets[1], unit.insets[0]], turned: true });
+export const turnRound = (unit: Unit): Unit => ({
+  ...unit,
+  insets: [unit.insets[1], unit.insets[0]],
+  ...(unit.trucks && { trucks: unit.trucks.map((x) => unit.length - x) }),
+  turned: !unit.turned,
+});
 
-/** Driving cars at both ends, and the middle cars given by `middles`, repeated as needed. */
-export function multipleUnit(cab: Unit, middle: Omit<Unit, 'model'>, middles: string[]) {
-  return (count: number): Unit[] => [
-    cab,
-    ...Array.from({ length: count - 2 }, (_, i) => ({ ...middle, model: middles[i % middles.length] })),
-    turnRound(cab),
-  ];
-}
+/** Vehicles in the order that they run in. The number says from which length of the train on each of them is there. */
+export type Order = readonly (readonly [model: string, from: number])[];
+export const picked = (order: Order, count: number): string[] => order.filter(([, from]) => from <= count).map(([model]) => model);
+
+/** What stands between the driving cars of a train of `count`, by the names of their models. */
+export type Middles = (count: number) => string[];
+/** The same few cars again and again. */
+export const byTurns = (...models: string[]): Middles => (count) => Array.from({ length: count - 2 }, (_, i) => models[i % models.length]);
+
+/** Driving cars at both ends, and `middles` between them; one whose name has a `<` before it is turned round. `last` is the rear one, if it is not like the first. */
+export const multipleUnit = (cab: Unit, middle: Omit<Unit, 'model'>, middles: Middles, last: (count: number) => Unit = () => cab) => (count: number): Unit[] => [
+  cab,
+  ...middles(count).map((name) => (name.startsWith('<') ? turnRound({ ...middle, model: name.slice(1) }) : { ...middle, model: name })),
+  turnRound(last(count)),
+];
 
 /** Driving cars at both ends and between them, front first, the cars that the real train of `count` would have there. `last` is the rear one, if it is not like the first. */
 export const formed = (cab: Unit, between: Record<number, Unit[]>, last = cab) => (count: number): Unit[] => [cab, ...(between[count] ?? []), turnRound(last)];
+
+/** The models of a train that is longer than its type usually is, and has another name and another number for that. */
+const LONG = '-long';
+/** The model of a driving car whose front is open, with another one coupled to it. */
+export const OPEN = '-coupled';
+export const isLong = (model: string): boolean => model.endsWith(LONG);
+export const isOpen = (model: string): boolean => model.endsWith(OPEN);
+/** A model without what has been added to its name. */
+export const plainModel = (model: string): string => model.replace(LONG, '').replace(OPEN, '');
+
+/** The same trains, but from a length of `from` on they are of the kind that looks a little different. */
+export const otherwiseFrom = (from: number, units: (count: number) => Unit[]) => (count: number): Unit[] =>
+  units(count).map((unit) => (count < from ? unit : { ...unit, model: unit.model + LONG }));
+
+/** Trains of up to eight as they are, and above that those of the kind that has sixteen, with the cars `between` in the order that they run in. */
+export const lengthened = (short: (count: number) => Unit[], between: readonly (readonly [unit: Unit, from: number])[]) => (count: number): Unit[] => {
+  if (count <= 8) return short(count);
+  const [front, rear] = short(2);
+  return [front, ...between.filter(([, from]) => from <= count).map(([unit]) => unit), rear].map((unit) => ({ ...unit, model: unit.model + LONG }));
+};

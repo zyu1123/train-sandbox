@@ -21,6 +21,7 @@
   align-items: center;
   gap: 10px;
   padding: 1px 3px 1px 5px;
+  white-space: nowrap;
 }
 
 .brand-name {
@@ -84,13 +85,23 @@
   opacity: 0.55;
 }
 
-/* in the narrowest windows its buttons stand closer together */
-@media (max-width: 1120px) {
+/* the narrower the window, the closer its buttons stand together */
+@media (max-width: 1300px) {
   .actions .btn {
-    padding: 0 7px;
+    padding: 0 4px;
   }
 
   .divider {
     margin: 0 3px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .actions {
+    gap: 1px;
+  }
+
+  .actions .btn {
+    padding: 0 3px;
   }
 }

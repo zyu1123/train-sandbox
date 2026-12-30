@@ -2,6 +2,7 @@ import { type SceneryItem, type Topology, pieceTrace, portKey } from './layout';
 import { compose, seenFrom } from './math';
 import { nearestOnPath, pathPoseAt } from './path';
 import { getDef } from './pieces';
+import { perSetting } from './setting';
 import { PASSING, ROUNDING, type Stretch, partOf, trackBeyond } from './traffic';
 import type { Seg, Switches, TrainState, TurnoutThrow } from './train';
 
@@ -89,15 +90,18 @@ export interface Met {
   after: number;
 }
 
+const NONE: readonly Met[] = [];
+
 /**
  * The signals beside a stretch of track for trains that run over it, in the
  * order that they come to them. One right at its beginning has been passed
  * already. With `way` -1 they are those for trains that come the other way.
  */
-export function signalsOn(topo: Topology, { piece, index, from, to }: Stretch, way: 1 | -1 = 1): Met[] {
-  if (!topo.signals.length) return [];
+export function signalsOn(topo: Topology, { key, from, to }: Stretch, way: 1 | -1 = 1): readonly Met[] {
+  const posts = topo.signals.length ? postsOf(topo).on.get(key) : undefined;
+  if (!posts) return NONE;
   const forth = Math.sign(to - from);
-  const met = (postsOf(topo).on.get(portKey(piece.id, index)) ?? []).flatMap(({ id, s, dir }): Met[] => {
+  const met = posts.flatMap(({ id, s, dir }): Met[] => {
     const after = (s - from) * forth;
     return dir === forth * way && after > ROUNDING && after < Math.abs(to - from) + ROUNDING ? [{ id, after }] : [];
   });
@@ -133,7 +137,6 @@ const PAST_IT = PASSING + 2;
 
 /** The way over a stretch, as it is written down for each path: 1 is along the path. */
 export const wayOver = ({ from, to }: Stretch): number => Math.sign(to - from);
-export const keyOf = ({ piece, index }: Stretch): string => portKey(piece.id, index);
 
 /** The port by which whoever goes over a stretch has come onto its piece. */
 const entryOf = ({ path, from, to }: Stretch): number => (to > from ? path.a : path.b);
@@ -187,31 +190,12 @@ function findBlock(topo: Topology, switches: Switches, { id, home, piece, path, 
       if (end) next = end.id;
       else if (length > LONGEST) break;
       else continue;
-    } else if (passing || beyond.has(keyOf(here))) break;
-    beyond.set(keyOf(here), wayOver(here));
+    } else if (passing || beyond.has(here.key)) break;
+    beyond.set(here.key, wayOver(here));
   }
   // the only one on a ring guards half of it, or no two trains could ever run there
   if (next === id) length /= 2;
   return { id, home, track: cut(track, 0, length), length, inside: cut(track, Math.min(PAST_IT, length / 2), length), next, throws, station, beyond };
-}
-
-/**
- * What does not change for as long as the track and the points stay as they
- * are, worked out only once: for each signal, or for whatever else it is about,
- * which `nameOf` tells from others of its sort.
- */
-export function perSetting<T, Of = string>(work: (topo: Topology, switches: Switches, of: Of) => T, nameOf: (of: Of) => string = String): typeof work {
-  const known = new WeakMap<Topology, WeakMap<Switches, Map<string, T>>>();
-  return (topo, switches, of) => {
-    let here = known.get(topo);
-    if (!here) known.set(topo, (here = new WeakMap()));
-    let now = here.get(switches);
-    if (!now) here.set(switches, (now = new Map()));
-    const name = nameOf(of);
-    let found = now.get(name);
-    if (found === undefined) now.set(name, (found = work(topo, switches, of)));
-    return found;
-  };
 }
 
 /** The block of a signal, with the points as they lie. The signal must have track to be for. */
@@ -232,7 +216,7 @@ interface WayOn {
 
 /** All the ways on from a signal: the one for which the points lie, and then the others, those first for which the fewest points have to be thrown. */
 export const waysFrom = perSetting((topo, switches, id): WayOn[] => {
-  const placeOf = ({ track }: Block): string => track.map(keyOf).join();
+  const placeOf = ({ track }: Block): string => track.map(({ key }) => key).join();
   const present = { throws: [], lie: switches, block: blockOf(topo, switches, id) };
   const seen = new Set([placeOf(present.block)]);
   const found: WayOn[] = [present];

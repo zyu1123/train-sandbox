@@ -1,8 +1,9 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { useStore } from '../../app/store';
+import { carryingNow, isBuilding, useStore } from '../../app/store';
 import type { Board } from '../../core/board';
+import { NOWHERE, type Way } from '../../core/carry';
 import { TILE, keyOf, tileAt } from '../../core/terrain/field';
 import type { Ground } from '../../core/terrain/ground';
 import type { Bore } from '../../core/terrain/tunnels';
@@ -52,7 +53,8 @@ class Relief {
 
   /** The board, which is another one if its sides are cut in another way, or less of it is level. */
   private level(ground: Ground, board: Board, drawn: ReadonlySet<number>, made: string): void {
-    if (this.table?.made === made && this.table.board === board && !this.isCutAnew(ground, board)) return;
+    const cut = this.isCutAnew(ground, board);
+    if (!cut && this.table?.made === made && this.table.board === board) return;
     const solid = tabletop(ground, board, drawn, BOARD_THICKNESS);
     if (this.table) {
       this.table.mesh.geometry.dispose();
@@ -146,16 +148,16 @@ function Shaped({ ground, board, ruled }: { ground: Ground; board: Board; ruled:
   return <primitive object={relief.group} />;
 }
 
-/** The ground as it comes, which is one large plane. */
-function Level({ board, ruled }: { board: Board; ruled: boolean }) {
+/** The ground as it comes, which is one large plane. While everything on it is moved it is the table that has `gone` the other way, and its grid with it. */
+function Level({ board, home, gone, ruled }: { board: Board; home: Board; gone: Way; ruled: boolean }) {
   const table = useMemo(() => tableTop(board), [board]);
-  const grid = useMemo(() => (ruled ? gridLines(board) : null), [board, ruled]);
+  const grid = useMemo(() => (ruled ? gridLines(home) : null), [home, ruled]);
   useEffect(() => () => table.geometry.dispose(), [table]);
   useEffect(() => () => grid?.dispose(), [grid]);
   return (
     <>
       <primitive object={table} />
-      {grid && <lineSegments geometry={grid} material={MAT.grid} position-y={OVER} />}
+      {grid && <lineSegments geometry={grid} material={MAT.grid} position={[-gone.x, OVER, gone.y]} />}
     </>
   );
 }
@@ -164,6 +166,11 @@ function Level({ board, ruled }: { board: Board; ruled: boolean }) {
 export function Terrain() {
   const ground = useGround();
   const board = useStore((s) => s.layout.board);
-  const building = useStore((s) => s.mode === 'build');
-  return ground.isLevel ? <Level board={board} ruled={building} /> : <Shaped ground={ground} board={board} ruled={building} />;
+  const building = useStore(isBuilding);
+  const carrying = useStore(carryingNow);
+  const gone = carrying?.way ?? NOWHERE;
+  useLayoutEffect(() => void GROUND_INK.uniforms.uGone.value.set(gone.x, 0, -gone.y), [gone]);
+  if (ground.isLevel) return <Level board={board} home={carrying?.before.board ?? board} gone={gone} ruled={building} />;
+  // between hills the grid would have to be made anew at every step
+  return <Shaped ground={ground} board={board} ruled={building && !carrying} />;
 }

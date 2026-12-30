@@ -72,3 +72,34 @@
   margin-top: 0;
   gap: 4px 8px;
 }
+
+/* ---- how long the real trains were, and what they ran coupled to ---- */
+
+.formation-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+}
+
+.formation-line h3 {
+  margin-right: 4px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.formation-line p {
+  flex: 1;
+  overflow: hidden;
+  padding-left: 4px;
+  color: var(--ink-3);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.formation-line .stepper {
+  margin-left: 10px;
+}

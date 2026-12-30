@@ -1,20 +1,32 @@
 import type * as THREE from 'three';
 import { type PathDef, pathPoseAt } from '../../core/path';
-import { BUFFER_DEPTH, type PieceDef, SPACING, isSteel } from '../../core/pieces';
+import { BUFFER_DEPTH, type PieceDef, isSteel, spacingOf } from '../../core/pieces';
 import { type Assembly, rod, box as solid } from '../drawing/build';
 import { TRACK } from '../drawing/look';
-import { CONCRETE, DECK, GRAVEL, GREY_GRAVEL, GROOVE, LAWN, PALE, PAVING, SETTS, WOOD } from './coats';
-import { isSquare, sleeperSolid, sleepersOf } from './sleepers';
+import { CONCRETE, DARK_WOOD, DECK, GRANITE, GRAVEL, GREY_GRAVEL, GROOVE, LAWN, PALE, PAVING, SETTS, SOOT, WOOD } from './coats';
+import type { Paint } from '../drawing/ink';
+import { halfOf, isSquare, sleeperSolid, sleepersOf } from './sleepers';
 import { type Profile, bank, between, box, moveTo, sweep } from './sweep';
 
 /** What the rails lie on: ballast, slabs of concrete, the floor of a bridge, or the surface of a street. */
 
 const { bedBottom, bedTop, bedHeight, sleeperPitch, sleeperTop, gauge, railWidth, railTop } = TRACK;
 
-const BALLAST = bank(bedBottom / 2, bedTop / 2, 0, bedHeight);
+/** How far ballast reaches to either side of a track, at its foot and on top: that of K has broad shoulders, and a wide bed ends where that of the next track begins. */
+type Reach = readonly [foot: number, crown: number];
+const NARROW: Reach = [bedBottom / 2, bedTop / 2];
+const BROAD: Reach = [12.5, 9.5];
+const WIDE: Reach = [18.5, 17.4];
+const reachOf = ({ system, bed }: PieceDef): Reach => (bed === 'wide' ? WIDE : system === 'k' ? BROAD : NARROW);
+const ballast = ([foot, crown]: Reach): Profile => bank(foot, crown, 0, bedHeight);
 /** On a bridge of steel the sleepers lie on girders, and stand clear of the floor below. */
 const FLOOR_TOP = 1.9;
-const FLOOR = box(TRACK.sleeperLength / 2 - 0.1, 0.4, FLOOR_TOP);
+const floorOf = (def: PieceDef): Profile => box(halfOf(def) - 0.1, 0.4, FLOOR_TOP);
+/** The sleepers of younger lines are of concrete. */
+const isYounger = ({ bed }: PieceDef): boolean => bed === 'pc' || bed === 'wide';
+/** What the stones of a piece are painted with, and its sleepers. */
+const stonesOf = (def: PieceDef): Paint => (def.system === 'k' ? GRANITE : isYounger(def) ? GREY_GRAVEL : GRAVEL);
+const timberOf = (def: PieceDef): Paint => (isYounger(def) ? PALE : def.system === 'k' ? DARK_WOOD : WOOD);
 
 /** A path cut into so many stretches of the same length, about as long as `length`. */
 function stretches({ len }: PathDef, length: number): [from: number, to: number][] {
@@ -25,25 +37,26 @@ function stretches({ len }: PathDef, length: number): [from: number, to: number]
 /** The bed under each path of a piece, cut out where another one has it already. */
 function strips(def: PieceDef, profile: Profile): THREE.BufferGeometry[] {
   return def.paths.flatMap((path, i) => {
-    if (def.kind === 'stop') return [sweep(path, profile, 0, path.len + BUFFER_DEPTH)];
+    // in a shed it ends inside of the wall
+    if (def.kind === 'stop') return [sweep(path, profile, 0, path.len + BUFFER_DEPTH - (def.shed ? 1 : 0))];
     if (!isSquare(def) || !i) return [sweep(path, profile)];
-    const mid = path.len / 2;
-    return [sweep(path, profile, 0, mid - bedTop / 2), sweep(path, profile, mid + bedTop / 2)];
+    const [mid, [, crown]] = [path.len / 2, reachOf(def)];
+    return [sweep(path, profile, 0, mid - crown), sweep(path, profile, mid + crown)];
   });
 }
 
 /** Sleepers, on ballast or on the floor of a bridge. */
 function sleepered(kit: Assembly, def: PieceDef): THREE.BufferGeometry[] {
-  const younger = def.bed === 'pc';
-  // a bridge between two plates carries its ballast along
-  const open = isSteel(def) && !younger;
-  const bed = strips(def, open ? FLOOR : BALLAST);
-  if (def.form === 'scissors') {
-    const { len } = def.paths[0];
-    bed.push(sweep(def.paths[0], bank(SPACING / 2 - 7, SPACING / 2 - 7, 0, bedHeight, -SPACING / 2), len * 0.16, len * 0.84));
+  // a bridge between two plates may carry its ballast along
+  const open = isSteel(def) && !isYounger(def);
+  const bed = strips(def, open ? floorOf(def) : ballast(reachOf(def)));
+  if (def.form === 'scissors' || def.form === 'crossover') {
+    const [{ len }, apart, k] = [def.paths[0], spacingOf(def), def.system === 'k'];
+    const [half, from] = k ? [apart / 2 - 9, 0] : [apart / 2 - 7, len * 0.16];
+    bed.push(sweep(def.paths[0], bank(half, half, 0, bedHeight, -apart / 2), from, len - from));
   }
   const sleepers = sleepersOf(def).map((sleeper) => sleeperSolid(sleeper, open ? FLOOR_TOP : bedHeight));
-  kit.add(open ? DECK : younger ? GREY_GRAVEL : GRAVEL, ...bed).add(younger ? PALE : WOOD, ...sleepers);
+  kit.add(open ? DECK : stonesOf(def), ...bed).add(timberOf(def), ...sleepers);
   return bed;
 }
 
@@ -53,42 +66,79 @@ const CENTRE = gauge / 2 + railWidth / 2;
 const SLAB = 35;
 const [BASE_TOP, STUD] = [2, 1.5];
 
+/** What holds a rail down on concrete, all along it. */
+function fastenings(path: PathDef, every: number): THREE.BufferGeometry[] {
+  return stretches(path, every).flatMap(([from, to]) => {
+    const at = pathPoseAt(path, (from + to) / 2);
+    return [1, -1].map((side) => moveTo(solid(1.3, 0.5, 2.7, 0, sleeperTop - 0.05, -side * CENTRE), at));
+  });
+}
+
 /** Track without sleepers or ballast, as the fast lines have it: the rails are held by slabs on a bed of concrete. */
 function slabs(kit: Assembly, path: PathDef): THREE.BufferGeometry[] {
   const base = sweep(path, bank(bedBottom / 2, bedBottom / 2 - 0.6, 0, BASE_TOP));
   const joints = stretches(path, SLAB);
   kit.add(CONCRETE, base, ...joints.slice(1).map(([s]) => moveTo(rod(STUD, sleeperTop - BASE_TOP, 'y', 0, (sleeperTop + BASE_TOP) / 2, 0, 14), pathPoseAt(path, s))));
   kit.add(PAVING, ...joints.map(([from, to]) => sweep(path, box(7.3, BASE_TOP, sleeperTop - 0.25), from + (from ? 0.4 : 0), to - (to < path.len ? 0.4 : 0))));
-  const pads = stretches(path, sleeperPitch).flatMap(([from, to]) => {
-    const at = pathPoseAt(path, (from + to) / 2);
-    return [1, -1].map((side) => moveTo(solid(1.3, 0.5, 2.7, 0, sleeperTop - 0.05, -side * CENTRE), at));
-  });
-  kit.add(DECK, ...pads);
+  kit.add(DECK, ...fastenings(path, sleeperPitch));
   return [base];
 }
 
 /**
- * Both tracks of a fast line on one deck, with a way for cables along either
- * edge. The walls of the deck are put there by what carries it, and in a tunnel
- * there are those of the bore instead.
+ * Two tracks on one bed. Those of T are a deck with a way for cables along
+ * either edge, as everything on a viaduct is. The walls of the deck are put
+ * there by what carries it, and in a tunnel there are those of the bore
+ * instead. Those of K have only the bed.
  */
 function onDeck(kit: Assembly, def: PieceDef, half: number): THREE.BufferGeometry[] {
   const [near] = def.paths;
-  const middle = -SPACING / 2;
+  const apart = spacingOf(def);
+  const middle = -apart / 2;
   const inside = half - 1.3; // of the walls
-  const ledges = [1, -1].map((side) => {
-    const [a, b] = [side * (SPACING / 2 + 11.6), side * (SPACING / 2 + inside)];
-    return sweep(near, between(middle + Math.min(a, b), middle + Math.max(a, b), 0, 2.6));
-  });
-  if (def.frame !== 'tunnel') kit.add(CONCRETE, ...ledges);
+  const reach = 11.6;
+  if (inside > reach && def.frame !== 'tunnel') {
+    const ledges = [1, -1].map((side) => {
+      const [a, b] = [side * (apart / 2 + reach), side * (apart / 2 + inside)];
+      return sweep(near, between(middle + Math.min(a, b), middle + Math.max(a, b), 0, 2.6));
+    });
+    kit.add(CONCRETE, ...ledges);
+  }
   if (def.bed === 'slab') {
-    const floor = sweep(near, box(SPACING / 2 + 11.6, 0, 0.9, middle));
+    const floor = sweep(near, box(apart / 2 + reach, 0, 0.9, middle));
     kit.add(CONCRETE, floor);
     return [floor, ...def.paths.flatMap((path) => slabs(kit, path))];
   }
-  const ballast = sweep(near, bank(SPACING / 2 + 11.6, SPACING / 2 + 9, 0, bedHeight, middle));
-  kit.add(GREY_GRAVEL, ballast).add(PALE, ...sleepersOf(def).map((sleeper) => sleeperSolid(sleeper)));
-  return [ballast];
+  const stones = sweep(near, bank(apart / 2 + reach, apart / 2 + 9, 0, bedHeight, middle));
+  kit.add(stonesOf(def), stones).add(timberOf(def), ...sleepersOf(def).map((sleeper) => sleeperSolid(sleeper)));
+  return [stones];
+}
+
+/** How far the walls round a pit begin from the middle of the track, and how much of either end of it is closed. */
+const [PIT, CLOSED] = [2.9, 8];
+
+/** Rails over a pit: on the edges of two walls, for the fire of an engine to be raked out between them, or on short posts, to look at a train from below. */
+function overPit(kit: Assembly, def: PieceDef): THREE.BufferGeometry[] {
+  const [path] = def.paths;
+  const [foot, crown] = reachOf(def);
+  const { len } = path;
+  if (def.pit === 'ash') {
+    const top = sleeperTop - 0.25;
+    const walls = [1, -1].map((side): Profile => (side > 0 ? [[PIT, 0], [foot, 0], [crown, top], [PIT, top]] : [[-foot, 0], [-PIT, 0], [-PIT, top], [-crown, top]]));
+    const sides = walls.map((wall) => sweep(path, wall));
+    // it is closed at either end, with a step down into it
+    const ends = [[0, CLOSED, top], [CLOSED, CLOSED + 3, 2], [len - CLOSED - 3, len - CLOSED, 2], [len - CLOSED, len, top]].map(([from, to, high]) => sweep(path, box(PIT, 0, high), from, to));
+    kit.add(CONCRETE, ...sides, ...ends).add(SOOT, sweep(path, box(PIT, 0, 0.5), CLOSED + 3, len - CLOSED - 3)).add(DECK, ...fastenings(path, 5.8));
+    return sides;
+  }
+  const base = sweep(path, bank(foot, foot - 1, 0, 0.8));
+  const girders = [1, -1].map((side) => sweep(path, box(1.1, 2.6, sleeperTop, side * CENTRE), 0.4, len - 0.4));
+  const posts = stretches(path, 7.7).flatMap(([from, to]) => {
+    const at = pathPoseAt(path, (from + to) / 2);
+    return [1, -1].map((side) => moveTo(solid(2, 1.9, 1.5, 0, 1.7, -side * CENTRE), at));
+  });
+  const ends = [[0, 3.4], [len - 3.4, len]].map(([from, to]) => sweep(path, box(foot - 3, 0.8, sleeperTop - 0.6), from, to));
+  kit.add(CONCRETE, base, ...posts, ...ends).add(DECK, ...girders);
+  return [base, ...girders];
 }
 
 /** The top of a street is level with the rails, or as good as. */
@@ -128,6 +178,7 @@ export function bed(kit: Assembly, def: PieceDef): THREE.BufferGeometry[] {
   const { bed: sort, half = 0, frame, kind } = def;
   if (sort === 'paved' || sort === 'setts' || sort === 'lawn') return street(kit, def, sort, half);
   if (frame === 'trough') return []; // its girders are the bed
+  if (def.pit) return overPit(kit, def);
   if (kind === 'double' && !isSteel(def)) return onDeck(kit, def, half);
   if (sort === 'slab') return def.paths.flatMap((path) => slabs(kit, path));
   return sleepered(kit, def);

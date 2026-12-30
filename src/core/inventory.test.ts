@@ -34,7 +34,7 @@ describe('the parts of a layout', () => {
   it('are all things that one can have, each by itself', () => {
     for (const def of PIECES) {
       for (const part of partsOf(def)) {
-        expect(getDef(part).model, `${def.id} takes ${part}`).toBeDefined();
+        expect(getDef(part).model ?? getDef(part).made, `${def.id} takes ${part}`).toBeTruthy();
         expect(partsOf(getDef(part)), part).toEqual([part]);
       }
       // what lies in it is as long as itself

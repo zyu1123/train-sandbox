@@ -1,4 +1,4 @@
-import type { Livery } from '../../../data/trains';
+import { type Livery, isOpen, plainModel } from '../../../data/trains';
 import { box, rod, shade } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import {
@@ -108,7 +108,8 @@ function side485(pen: SidePen, livery: Livery, kind: string): void {
   }
 }
 
-export function jnr485(kind: string, livery: Livery): Car {
+export function jnr485(model: string, livery: Livery): Car {
+  const kind = plainModel(model);
   const cab = kind === 'cab';
   const L = cab ? 141 : 133.3;
   const red = paint(livery.body);
@@ -155,8 +156,12 @@ export function jnr485(kind: string, livery: Livery): Car {
         kit.lamp('tail', 0.78, x + 0.36, 10.5, side * 8.3);
         kit.add(red, hull.onFront([[side * 9.6, 16.6], [side * 8.4, 16.5], [side * 7, 15.9], [side * 5.9, 14.9], [side * 7.4, 15.4], [side * 9.6, 15.6]]));
       }
-      // the red cover over the coupler
-      kit.add(red, prism([[2.4, 4.4], [3.3, 6.2], [3.3, 8.2], [-3.3, 8.2], [-3.3, 6.2], [-2.4, 4.4], [-1.6, 3.9], [1.6, 3.9]], x - 2, x + 1.5));
+      // the red cover over the coupler, or the hole that is behind it
+      const cover = [[2.4, 4.4], [3.3, 6.2], [3.3, 8.2], [-3.3, 8.2], [-3.3, 6.2], [-2.4, 4.4], [-1.6, 3.9], [1.6, 3.9]] as const;
+      if (isOpen(model)) {
+        kit.add(M.grille, prism(cover, x - 2, x + 0.15));
+        coupler(kit, x, 1);
+      } else kit.add(red, prism(cover, x - 2, x + 1.5));
       // the emblem on the brow: silver wings under a gold edge
       kit.add(M.bright, hull.onFront(mirrored([[0, 17.3], [2.9, 19.5], [0, 18.3]])));
       kit.add(M.brass, hull.onFront(mirrored([[0, 18.3], [2.9, 19.5], [0, 19.05]])));

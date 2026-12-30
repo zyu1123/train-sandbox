@@ -37,8 +37,10 @@ const SHOD_BOGIE: BogieStyle = { ...SUBWAY_BOGIE, shoes: true };
 const METRO_BOGIE: BogieStyle = { base: 15.6, wheel: 2.66, frame: 'slim' };
 
 /** An engine with coaches of one class and colour behind it. The last of them has its lamps on. */
-const withCoaches = (first: Stock, which: string): Stock =>
-  pulling(first, (kind) => coach(which, kind.replace('-last', ''), kind.endsWith('-last')), () => coachBogie(which));
+const withCoaches = (first: Stock, which: string): Stock => ({
+  ...pulling(first, (kind) => coach(which, kind.replace('-last', ''), kind.endsWith('-last')), () => coachBogie(which)),
+  alike: { 'seat-last': 'seat', 'soft-last': 'soft', 'sleeper-last': 'sleeper', 'power-last': 'power' },
+});
 
 /** An engine with goods wagons behind it. */
 const withWagons = (first: Stock): Stock => pulling(first, wagon, wagonBogie);
@@ -67,7 +69,7 @@ export const CHINESE: Record<string, Stock> = {
   cr400bf: set(cr400bf, FUXING_BOGIE),
   crh2a: set(crh2a, SIFANG_BOGIE),
   crh380a: set(crh380a, SIFANG_BOGIE),
-  crh380b: set(crh380b, FUXING_BOGIE),
+  crh380b: set(crh380b, FUXING_BOGIE, { 'panto-down': 'panto', 'panto-down-long': 'panto-long' }),
   crh5a: set(crh5a, { base: 16.9, wheel: 2.78, frame: 'slim' }),
   cr200j: {
     body: (kind, livery) => cr200j(kind, livery).body(),

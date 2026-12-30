@@ -17,7 +17,7 @@ export const BOX = { length: 24.6, width: 16.3, height: 16.7 };
 const BOX_COLOURS: Record<string, string> = { red: '#743345', blue: '#7fa3bb', white: '#e5e2d6', green: '#66805f' };
 
 /** A container of 12 feet, on which nothing says whose it is: `red`, `blue`, `white` or `green`. Its origin is in the middle of its floor. */
-export const container = (kind: string): Assembly => once(`container:${kind}`, () => buildContainer(kind));
+export const container = (kind: string): Assembly => once(`container:${kind}`, () => buildContainer(kind).keep());
 
 function buildContainer(kind: string): Car {
   const colour = BOX_COLOURS[kind];

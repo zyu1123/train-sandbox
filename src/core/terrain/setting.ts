@@ -1,10 +1,11 @@
 import { type PlacedPiece, pieceTrace } from '../layout';
+import { isAlike } from '../math';
 import { getDef } from '../pieces';
 import { Cells } from './cells';
-import { HIGHEST } from './field';
+import { HIGHEST, keyOf, tileAt } from './field';
 import { canBeCovered } from './lines';
-import { type AskedOfTile, type Open, type Tracks, askedAt, askedOf } from './shape';
-import type { Plan } from './stands';
+import { type AskedOfTile, type Known, type Open, type Tracks, askedAt, askedNow } from './shape';
+import type { Stand } from './stands';
 import { REACH, type Way, waysOf } from './ways';
 
 const opens = new WeakMap<Way, Open>();
@@ -16,8 +17,6 @@ function allOf(way: Way): Open {
   return open;
 }
 
-export const isAlike = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((one, i) => one === b[i]);
-
 /**
  * What stays as it is while somebody works on the ground: what the tracks ask
  * of it as long as there are no tunnels, and how high they let anything stand
@@ -25,8 +24,8 @@ export const isAlike = (a: readonly unknown[], b: readonly unknown[]): boolean =
  */
 export class Setting {
   private readonly open = new Cells<Open>();
-  private readonly tiles = new Map<number, AskedOfTile | null>();
-  private readonly limits = new WeakMap<Plan, { all: Float64Array; always: Float64Array }>();
+  private readonly tiles = new Map<number, Known>();
+  private readonly limits = { all: new WeakMap<Stand, number>(), always: new WeakMap<Stand, number>() };
 
   /** Where the tracks are the same as `before`, what they ask is as well. */
   constructor(pieces: readonly PlacedPiece[], private before: Setting | null = null) {
@@ -43,32 +42,32 @@ export class Setting {
   }
 
   askedOf(key: number): AskedOfTile | null {
-    let asked = this.tiles.get(key);
-    if (asked === undefined) {
-      const { before } = this;
-      const same = before?.tiles.has(key) && isAlike(before.open.in(key), this.open.in(key));
-      asked = same ? before!.tiles.get(key)! : askedOf(this.tracksIn(key), key);
-      this.tiles.set(key, asked);
+    let known = this.tiles.get(key);
+    if (!known) {
+      const tracks = this.tracksIn(key);
+      this.tiles.set(key, (known = { tracks, asked: askedNow(tracks, key, this.before?.tiles.get(key)) }));
     }
-    return asked;
+    return known.asked;
   }
 
-  /**
-   * How high each of the things on a table may stand for all the tracks beside
-   * it, or only for those that can never be in a tunnel (`always`).
-   */
-  limit(plan: Plan, which: 'all' | 'always', number: number): number {
-    let limits = this.limits.get(plan);
-    if (!limits) {
-      const unknown = () => new Float64Array(plan.stands.length).fill(NaN);
-      this.limits.set(plan, (limits = { all: unknown(), always: unknown() }));
-    }
-    const known = limits[which];
-    if (Number.isNaN(known[number])) {
+  /** How high a thing may stand for all the tracks beside it, or only for those that can never be in a tunnel (`always`). */
+  limit(stand: Stand, which: 'all' | 'always'): number {
+    let known = this.limits[which].get(stand);
+    if (known === undefined) {
       const will = which === 'all' ? () => true : ({ way }: Open) => !canBeCovered(getDef(way.piece.def));
-      known[number] = Math.min(HIGHEST, ...plan.stands[number].round.map(([x, y]) => askedAt({ open: this.open.at(x, y).filter(will), roofed: [], gates: [] }, x, y).most));
+      known = this.limitBefore(stand, which) ?? Math.min(HIGHEST, ...stand.round.map(([x, y]) => askedAt({ open: this.open.at(x, y).filter(will), roofed: [], gates: [] }, x, y).most));
+      this.limits[which].set(stand, known);
     }
-    return known[number];
+    return known;
+  }
+
+  /** The same as before, if the tracks round the thing are. */
+  private limitBefore(stand: Stand, which: 'all' | 'always'): number | undefined {
+    const { before } = this;
+    const known = before?.limits[which].get(stand);
+    if (!before || known === undefined) return undefined;
+    const keys = new Set(stand.round.map(([x, y]) => keyOf(tileAt(x), tileAt(y))));
+    return [...keys].every((key) => isAlike(before.open.in(key), this.open.in(key))) ? known : undefined;
   }
 }
 

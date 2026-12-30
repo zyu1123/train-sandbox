@@ -1,5 +1,6 @@
 import type { Topology } from './layout';
-import { type Block, STAND_OFF, blockOf, keyOf, perSetting, signalsAt, signalsOn, wayOver, waysFrom } from './signals';
+import { perSetting } from './setting';
+import { type Block, STAND_OFF, blockOf, signalsAt, signalsOn, wayOver, waysFrom } from './signals';
 import { type Hold, type Span, type Stretch, clearWay, join, partOf, sharedAlong, trackBeyond, trackUnder } from './traffic';
 import { type Seg, type Switches, type TrainState, type TurnoutThrow, segLength } from './train';
 
@@ -82,15 +83,18 @@ export function presenceOf(topo: Topology, switches: Switches, hold: Hold, train
   if (going) {
     const under = trackUnder(topo, train).length;
     // what is under it is listed from its rear to its front, and all the rest the way it goes
-    track.forEach((here, i) => runs.set(keyOf(here), wayOver(here) * (i < under ? facing : 1)));
+    track.forEach((here, i) => runs.set(here.key, wayOver(here) * (i < under ? facing : 1)));
   }
   return { id, hold, taken: { id, track }, runs };
 }
 
 /** Does a train come towards whoever goes into a block, on the line beyond it? */
-const isBeyond = ({ runs }: Presence, { beyond }: Block): boolean => [...runs].some(([key, way]) => beyond.get(key) === -way);
+const isBeyond = ({ runs }: Presence, { beyond }: Block): boolean => {
+  for (const [key, way] of runs) if (beyond.get(key) === -way) return true;
+  return false;
+};
 /** Does it do so in the block itself? */
-const isWithin = ({ runs }: Presence, { track }: Block): boolean => track.some((here) => runs.get(keyOf(here)) === -wayOver(here));
+const isWithin = ({ runs }: Presence, { track }: Block): boolean => track.some((here) => runs.get(here.key) === -wayOver(here));
 
 /** Does another train come towards whoever goes into a block, in there or beyond it? */
 export const comesTowards = (present: readonly Presence[], block: Block): boolean => present.some((other) => isWithin(other, block) || isBeyond(other, block));

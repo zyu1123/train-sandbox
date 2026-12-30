@@ -2,14 +2,13 @@ import { useEffect, useRef } from 'react';
 import { reportOn } from '../../app/inspect';
 import { type State, shownNow, useStore } from '../../app/store';
 import type { Finding } from '../../core/check';
-import { trainType } from '../../data/trains';
-import { shortName } from '../labels';
+import { trainName } from '../labels';
 import { say } from './wording';
 
 /** What a train is called: by its type, and by its number if there are others. */
 const calledIn = ({ trains }: Pick<State, 'trains'>) => (id: number): string => {
   const train = trains.find((t) => t.id === id);
-  const name = train ? shortName(trainType(train.spec.type)) : '';
+  const name = train ? trainName(train.spec, true) : '';
   return trains.length > 1 ? `${id} 号车（${name}）` : name;
 };
 

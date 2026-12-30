@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Paint } from '../../drawing/ink';
+import { type Net, SKIN, fused, grid, madeUp } from '../../drawing/makeup';
 import { Car, FacePen, M, SidePen, loft, slab } from '../kit';
 
 /**
@@ -199,10 +200,12 @@ export class Shell {
     const normal: number[] = [];
     const uv: number[] = [];
     const index: number[] = [];
+    const nets: Net[] = [];
     const strips = this.strips();
     const put = (rows: ((back: number) => number)[], slope: number): void => {
       const from = position.length / 3;
       const n = columns.length;
+      nets.push(grid(from, rows.length - 1, n - 1));
       rows.forEach((row, r) => {
         columns.forEach(({ step, z, u, x }, c) => {
           const y = row(step.back);
@@ -224,7 +227,7 @@ export class Shell {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(index);
-    return g;
+    return madeUp(g, { nets, play: SKIN });
   }
 
   /** The middle of a front, from its viewer's right to the left. */
@@ -255,7 +258,7 @@ export class Shell {
       ];
       return end * z > 0 ? line : line.reverse();
     };
-    return join([this.wall(columns(1), 1), this.wall(columns(-1), -1)]);
+    return fused(this.wall(columns(1), 1), this.wall(columns(-1), -1));
   }
 
   /** The line of the eaves round the cab at the front, `to` behind the foremost point on either side, from the left round to the right. */
@@ -322,21 +325,4 @@ export class Shell {
     }
     return shape;
   }
-}
-
-/** Indexed solids with the same attributes as one. */
-function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'uv']) {
-    const size = name === 'uv' ? 2 : 3;
-    g.setAttribute(name, new THREE.Float32BufferAttribute(parts.flatMap((p) => [...p.attributes[name].array]), size));
-  }
-  const index: number[] = [];
-  let from = 0;
-  for (const p of parts) {
-    for (const i of p.index?.array ?? []) index.push(from + i);
-    from += p.attributes.position.count;
-  }
-  g.setIndex(index);
-  return g;
 }

@@ -38,10 +38,12 @@ function ladder(b: Site, r: number, v0: number, v1: number, turn: number): void 
 /** Railings round a circle. */
 function railing(b: Site, r: number, v: number, high: number, posts: number, coat = RAIL): void {
   const at = (i: number, up: number): Spot => [r * Math.cos((i / posts) * Math.PI * 2), v + up, r * Math.sin((i / posts) * Math.PI * 2)];
-  for (let i = 0; i < posts; i++) {
-    b.rod(coat, at(i, 0), at(i, high), 0.17, { sides: 4 });
-    for (const up of [high * 0.5, high]) b.rod(coat, at(i, up), at(i + 1, up), 0.17, { sides: 4 });
-  }
+  b.dear(2, () => {
+    for (let i = 0; i < posts; i++) {
+      b.rod(coat, at(i, 0), at(i, high), 0.17, { sides: 4 });
+      for (const up of [high * 0.5, high]) b.rod(coat, at(i, up), at(i + 1, up), 0.17, { sides: 4 });
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -212,7 +214,7 @@ function oilTank(): Site {
   };
   for (let i = 0; i < steps; i++) {
     const tread = (k: number, r: number): Spot => [spot(k, r, 0)[0], spot(i, r, 0.4)[1], spot(k, r, 0)[2]];
-    b.facet(RAIL, [tread(i, R), tread(i, R + 2.6), tread(i + 1, R + 2.6), tread(i + 1, R)], false);
+    b.dear(2, () => b.facet(RAIL, [tread(i, R), tread(i, R + 2.6), tread(i + 1, R + 2.6), tread(i + 1, R)], false));
     b.rod(RAIL, spot(i, R + 2.6, 0.2), spot(i + 1, R + 2.6, 0.2), 0.28, { sides: 4 }).rod(RAIL, spot(i, R + 2.6, 3.6), spot(i + 1, R + 2.6, 3.6), 0.2, { sides: 4 });
     if (i % 3 === 0) b.rod(RAIL, spot(i, R + 2.6, 0), spot(i, R + 2.6, 3.6), 0.18, { sides: 4 });
   }
@@ -239,7 +241,7 @@ function gasHolder(): Site {
     const [a, c] = [(i / legs) * Math.PI * 2, ((i + 1) / legs) * Math.PI * 2];
     const at = (k: number, v: number, r = R - 0.4): Spot => [r * Math.cos(k), v, r * Math.sin(k)];
     b.rod(CONCRETE, at(a, 0.6), at(a, 2.2), 1.8, { sides: 8 }).rod(GALVANISED, at(a, 2.2), at(a, MID + 1), 1, { sides: 8, casts: true });
-    b.rod(RAIL, at(a, 4), at(c, 24), 0.24, { sides: 4 }).rod(RAIL, at(c, 4), at(a, 24), 0.24, { sides: 4 });
+    b.dear(2.5, () => b.rod(RAIL, at(a, 4), at(c, 24), 0.24, { sides: 4 }).rod(RAIL, at(c, 4), at(a, 24), 0.24, { sides: 4 }));
   }
   // a stair to the top along the skin, a railing round the crown
   const stair = (t: number, out: number): Spot => {
@@ -248,7 +250,7 @@ function gasHolder(): Site {
     return [(R + out) * Math.cos(e) * Math.cos(a), MID + (R + out) * Math.sin(e), (R + out) * Math.cos(e) * Math.sin(a)];
   };
   for (let i = 0; i < 26; i++) {
-    b.rod(RAIL, stair(i / 26, 0.6), stair((i + 1) / 26, 0.6), 0.5, { sides: 4 }).rod(RAIL, stair(i / 26, 3), stair((i + 1) / 26, 3), 0.2, { sides: 4 });
+    b.dear(2.5, () => b.rod(RAIL, stair(i / 26, 0.6), stair((i + 1) / 26, 0.6), 0.5, { sides: 4 })).rod(RAIL, stair(i / 26, 3), stair((i + 1) / 26, 3), 0.2, { sides: 4 });
     if (i % 2 === 0) b.rod(RAIL, stair(i / 26, 0.6), stair(i / 26, 3), 0.18, { sides: 4 });
   }
   b.rod(GALVANISED, [0, MID + R - 0.6, 0], [0, MID + R + 0.6, 0], 5, { sides: 14 });
@@ -473,17 +475,19 @@ function pylon(): Site {
   // the legs lean in as far as a waist, and go up from there almost straight
   const half = (v: number): number => (v < 120 ? 18 - (v / 120) * 12.4 : 5.6 - ((v - 120) / 108) * 3.2);
   const levels = [2.6, 30, 56, 79, 100, 120, 136, 151, 165, 178, 190, 201, 211, 220, 228];
-  for (let i = 0; i < levels.length - 1; i++) {
-    const [v0, v1] = [levels[i], levels[i + 1]];
-    const [h0, h1] = [half(v0), half(v1)];
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-    const thick = i < 5 ? 0.6 : 0.42;
-    corners.forEach(([sx, sz], k) => {
-      const [nx, nz] = corners[(k + 1) % 4];
-      b.rod(steel, [sx * h0, v0, sz * h0], [sx * h1, v1, sz * h1], thick, { sides: 4, casts: true });
-      b.rod(steel, [sx * h0, v0, sz * h0], [nx * h1, v1, nz * h1], thick * 0.5, { sides: 3 }).rod(steel, [nx * h0, v0, nz * h0], [sx * h1, v1, sz * h1], thick * 0.5, { sides: 3 }).rod(steel, [sx * h1, v1, sz * h1], [nx * h1, v1, nz * h1], thick * 0.5, { sides: 3 });
-    });
-  }
+  b.dear(2.5, () => {
+    for (let i = 0; i < levels.length - 1; i++) {
+      const [v0, v1] = [levels[i], levels[i + 1]];
+      const [h0, h1] = [half(v0), half(v1)];
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      const thick = i < 5 ? 0.6 : 0.42;
+      corners.forEach(([sx, sz], k) => {
+        const [nx, nz] = corners[(k + 1) % 4];
+        b.rod(steel, [sx * h0, v0, sz * h0], [sx * h1, v1, sz * h1], thick, { sides: 4, casts: true });
+        b.rod(steel, [sx * h0, v0, sz * h0], [nx * h1, v1, nz * h1], thick * 0.5, { sides: 3 }).rod(steel, [nx * h0, v0, nz * h0], [sx * h1, v1, sz * h1], thick * 0.5, { sides: 3 }).rod(steel, [sx * h1, v1, sz * h1], [nx * h1, v1, nz * h1], thick * 0.5, { sides: 3 });
+      });
+    }
+  });
   b.rod(steel, [0, 228, 0], [0, 235, 0], 0.9, { to: 0.2, sides: 4 });
   for (const s of [-1, 1]) for (const z of [-2.4, 2.4]) b.rod(steel, [s * half(228), 228, z * (half(228) / 2.4)], [0, 235, 0], 0.3, { sides: 3 });
   // the arms, with strings of insulators at their ends

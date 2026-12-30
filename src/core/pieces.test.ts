@@ -103,7 +103,7 @@ describe('points and crossings', () => {
   });
 
   it('lead somewhere from every end, however they lie, unless they have to be thrown first', () => {
-    for (const { id, states, paths, ports } of PIECES) {
+    for (const { id, states, paths, ports, form } of PIECES) {
       if (!states) continue;
       // every way is open in one of the states, and two that are open at once have no end in common
       expect(new Set(states.flat()).size, id).toBe(paths.length);
@@ -112,7 +112,7 @@ describe('points and crossings', () => {
         expect(new Set(ends).size, id).toBe(ends.length);
       }
       // the whole of a slip or of a double crossover can be run through in either state
-      if (states[0].length > 1) for (const open of states) expect(open.length * 2, id).toBe(ports.length);
+      if (states[0].length > 1 && form !== 'crossover') for (const open of states) expect(open.length * 2, id).toBe(ports.length);
     }
   });
 
@@ -131,11 +131,11 @@ describe('points and crossings', () => {
 });
 
 describe('the catalogue', () => {
-  it('has a name for every part, and a number for all that TOMIX makes', () => {
+  it('has a name for every part, and a number for all that somebody makes', () => {
     expect(new Set(PIECES.map(({ id }) => id)).size).toBe(PIECES.length);
-    for (const { id, model, frame } of PIECES) {
-      if (frame === 'tunnel') expect(model, id).toBeUndefined();
-      else expect(model?.no, id).toMatch(/^\d{4}$/);
+    for (const { id, model, frame, made, system } of PIECES) {
+      if (frame === 'tunnel' || made) expect(model, id).toBeUndefined();
+      else expect(model?.no, id).toMatch(system === 'k' ? /^20-\d{3}$/ : /^\d{4}$/);
     }
     expect(PIECES.length).toBeGreaterThan(120);
   });

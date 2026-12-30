@@ -35,7 +35,7 @@ export interface Line {
 }
 
 /** Can there be a tunnel over it? Not over points, nor over anything that is built to be seen. But a line may end in a mountain. */
-export const canBeCovered = (def: PieceDef): boolean => canSlope(def) || def.kind === 'stop' || def.frame === 'tunnel';
+export const canBeCovered = (def: PieceDef): boolean => canSlope(def) || (def.kind === 'stop' && !def.shed) || def.frame === 'tunnel';
 
 /** One way through one piece, while nobody knows yet where the lines begin. */
 interface Link {
@@ -73,6 +73,28 @@ function linksOf(pieces: readonly PlacedPiece[]): Link[] {
   return links;
 }
 
+/** How many steps a path is divided into. */
+const stepsOf = ({ len }: PathDef): number => Math.max(1, Math.ceil(len / STEP));
+
+/** The points along a path as it lies on the table: where each of them is, how high, and which way the path runs there. */
+export type Points = Readonly<Record<'x' | 'y' | 'z' | 'h', Float32Array>>;
+
+const laid = new WeakMap<PlacedPiece, Map<PathDef, Points>>();
+
+/** They stay as they are for as long as the piece lies there. */
+export function pointsOf(piece: PlacedPiece, path: PathDef): Points {
+  let known = laid.get(piece);
+  if (!known) laid.set(piece, (known = new Map()));
+  let points = known.get(path);
+  if (!points) {
+    const steps = stepsOf(path);
+    const all = Array.from({ length: steps + 1 }, (_, i) => compose(piece.pose, pathPoseAt(path, (path.len * i) / steps)));
+    const [x, y, z, h] = (['x', 'y', 'z', 'h'] as const).map((key) => Float32Array.from(all, (point) => point[key]));
+    known.set(path, (points = { x, y, z, h }));
+  }
+  return points;
+}
+
 /** The line that begins at an end of a way through a piece, and leads into it. */
 function follow(start: End): Line {
   const stretches: Stretch[] = [];
@@ -81,7 +103,7 @@ function follow(start: End): Line {
   while (at && !at.link.used) {
     const { link, end }: End = at;
     link.used = true;
-    const steps = Math.max(1, Math.ceil(link.path.len / STEP));
+    const steps = stepsOf(link.path);
     stretches.push({ piece: link.piece, path: link.path, back: end === 1, first: count, steps });
     count += steps;
     at = link.next[1 - end];
@@ -91,14 +113,14 @@ function follow(start: End): Line {
   const line: Line = { stretches, ring, x: new Float32Array(points), y: new Float32Array(points), z: new Float32Array(points), h: new Float32Array(points), far: new Float32Array(points), long: 0 };
   let far = 0;
   for (const stretch of stretches) {
-    const { piece, path, first, steps } = stretch;
+    const { piece, path, back, first, steps } = stretch;
+    const { x, y, z, h } = pointsOf(piece, path);
     for (let i = 0; i <= steps && first + i < points; i++) {
-      const { x, y, z, h } = compose(piece.pose, pathPoseAt(path, along(stretch, first + i)));
-      const at = first + i;
-      line.x[at] = x;
-      line.y[at] = y;
-      line.z[at] = z;
-      line.h[at] = stretch.back ? normAngle(h + Math.PI) : h;
+      const [at, on] = [first + i, back ? steps - i : i];
+      line.x[at] = x[on];
+      line.y[at] = y[on];
+      line.z[at] = z[on];
+      line.h[at] = back ? normAngle(h[on] + Math.PI) : h[on];
       line.far[at] = far + (path.len * i) / steps;
     }
     far += path.len;

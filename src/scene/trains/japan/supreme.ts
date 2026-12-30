@@ -1,6 +1,6 @@
 import type { Livery } from '../../../data/trains';
 import { paint } from '../../drawing/ink';
-import { MIDDLE, belly, curve, door, over, row, skirted, st, walled } from '../bullet';
+import { GREEN_CARS, GREEN_PITCH, MIDDLE, belly, clover, curve, door, over, row, skirted, st, walled } from '../bullet';
 import { type Car, type SidePen, type Station, buildStreamliner, twin } from '../kit';
 
 /**
@@ -39,8 +39,10 @@ const NOSE = skirted(SHAPE, [
 /** The flowing S of the emblem, from its top to the end of its tail. */
 const EMBLEM = curve([[8.9, 5.1], [8.1, 5], [7.3, 3.9], [6.5, 2.4], [5.4, 0.8], [3.9, -0.35], [2.6, -0.1], [2.7, 1], [4, 1.75], [5.6, 2.1]], 5);
 
-function side(pen: SidePen, livery: Livery, cab: boolean): void {
+function side(pen: SidePen, livery: Livery, kind: string): void {
   const L = pen.width;
+  const cab = kind === 'cab';
+  const green = GREEN_CARS[kind];
   const at = (d: number): number => L - d;
   const blue = livery.body;
   pen.fill(0, L, pen.low, pen.high, WHITE);
@@ -65,6 +67,18 @@ function side(pen: SidePen, livery: Livery, cab: boolean): void {
   if (!cab) {
     pen.fill(0, L, 11.9, 13.3, blue);
     pen.fill(0, L, 10.8, 11.3, blue);
+    if (green) {
+      const { door: gate, mark, first, sign, crew } = green;
+      entry(gate - 2.4, gate + 2.4);
+      if (crew) pen.fill(mark - 0.95, mark + 0.95, 18.95, 20.55, blue);
+      else number(mark, '9');
+      clover(pen, mark, 17.4);
+      row(pen, first - 1.75, green.rows, GREEN_PITCH, 3.5, 13.65, 17.15, 1.2);
+      plate(sign - 2.4, sign + 2.4);
+      if (crew) pen.pane(crew - 1.5, crew + 1.5, 13.8, 17.6, 1.2, '#30343a', 0.14);
+      pen.text(`${crew ? 737 : 736}-${livery.number}`, first - 0.5, 9, 0.75, '#5a5f64');
+      return;
+    }
     entry(1, 5.8);
     entry(L - 5.8, L - 1);
     number(7.8, String(livery.number));
@@ -113,7 +127,7 @@ export function n700s(kind: string, livery: Livery): Car {
   return buildStreamliner({
     length: L,
     stations: cab ? NOSE : [{ ...FULL, d: 0 }],
-    side: (pen) => side(pen, livery, cab),
+    side: (pen) => side(pen, livery, kind),
     fit: (kit, hull) => {
       belly(kit, { colour: GREY, length: L, half: 10.5, front: cab ? 38.1 : undefined, low: 1.7, over: 3 });
       if (kind === 'motor') walled(kit, ROOF, -38, 22.1, [[-17, 21.6], [-13, 24.5], [13, 24.5], [17, 21.6]], 6.6);

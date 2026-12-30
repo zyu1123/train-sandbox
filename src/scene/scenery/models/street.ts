@@ -38,9 +38,10 @@ const TOGETHER: Readonly<Record<string, { stands: readonly Stand[]; more?: (b: S
 function bench(): Site {
   const b = begin();
   for (const u of [-5.4, 5.4]) b.block(IRON, u - 0.3, u + 0.3, 0, 2.8, -1.4, 1.6, false).block(IRON, u - 0.3, u + 0.3, 2.8, 6.4, -1.9, -1.3, false).block(IRON, u - 0.35, u + 0.35, 4, 4.4, -1.6, 1.6, false);
-  for (const w of [-0.9, 0.2, 1.3]) b.block(P.timber, -6.6, 6.6, 2.8, 3.2, w - 0.45, w + 0.45, false);
-  for (const v of [4, 5.3]) b.block(P.timber, -6.6, 6.6, v, v + 0.9, -1.3, -0.95, false);
-  return b;
+  return b.afar(2, () => {
+    for (const w of [-0.9, 0.2, 1.3]) b.block(P.timber, -6.6, 6.6, 2.8, 3.2, w - 0.45, w + 0.45, false);
+    for (const v of [4, 5.3]) b.block(P.timber, -6.6, 6.6, v, v + 0.9, -1.3, -0.95, false);
+  }, () => b.block(P.timber, -6.6, 6.6, 2.4, 3.2, -1.35, 1.75, false).block(P.timber, -6.6, 6.6, 3.8, 6.2, -1.5, -0.95, false));
 }
 
 /** A pillar with a slot for letters, as they were for a hundred years: red in Japan, green in China. */
@@ -132,12 +133,13 @@ const FENCES: Looks = {
   },
   pickets: () => {
     const b = begin();
-    for (const v of [2, 5]) b.block(P.white, -25, 25, v, v + 0.6, -0.5, 0, false);
-    for (let i = 0; i < 25; i++) {
-      const u = -24 + i * 2;
-      b.prism(P.white, [[u - 0.6, 0.4], [u + 0.6, 0.4], [u + 0.6, 6.4], [u, 7.4], [u - 0.6, 6.4]], 0, 0.35, false);
-    }
-    return b;
+    return b.afar(2, () => {
+      for (const v of [2, 5]) b.block(P.white, -25, 25, v, v + 0.6, -0.5, 0, false);
+      for (let i = 0; i < 25; i++) {
+        const u = -24 + i * 2;
+        b.prism(P.white, [[u - 0.6, 0.4], [u + 0.6, 0.4], [u + 0.6, 6.4], [u, 7.4], [u - 0.6, 6.4]], 0, 0.35, false);
+      }
+    }, () => b.block(P.white, -24.8, 24.8, 0.4, 7, -0.4, 0.4, false));
   },
   bamboo: () => {
     const b = begin();

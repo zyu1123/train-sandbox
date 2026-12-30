@@ -1,4 +1,4 @@
-import { japaneseOf } from '../../core/scenery';
+import { japaneseOf, plainKind } from '../../core/scenery';
 import { SIGNALS } from '../labels';
 import { CHINESE } from './chinese';
 import { CIVIC, COUNTRY, HILLS_AND_WATER, HOUSES, PLANTS, RAILWAY, ROADS, SHOPS, SMALL_THINGS, STATION, TOWERS, VEHICLES, WORKS } from './things';
@@ -39,8 +39,9 @@ export const SHELVES: readonly SceneryShelf[] = [
 
 const ALL: readonly SceneryLabel[] = [...SHELVES.flatMap(({ parts }) => parts), ...SIGNALS];
 
-/** What something is called that stands on the table with this look. What is as it is in China goes by the same name as anywhere else. */
+/** What something is called that stands on the table with this look, whatever its size. What is as it is in China goes by the same name as anywhere else. */
 export function sceneryName(kind: string, look: string): string {
-  const of = [kind, japaneseOf(kind)].map((one) => ALL.filter((part) => part.kind === one)).find((parts) => parts.length) ?? [];
+  const plain = plainKind(kind);
+  const of = [plain, japaneseOf(plain)].map((one) => ALL.filter((part) => part.kind === one)).find((parts) => parts.length) ?? [];
   return (of.find(({ looks }) => looks?.includes(look)) ?? of[0])?.name ?? kind;
 }

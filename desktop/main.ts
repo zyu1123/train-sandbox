@@ -1,6 +1,7 @@
 import { dirname, extname, join } from 'node:path';
 import { BrowserWindow, Menu, app, dialog, nativeTheme, screen, session } from 'electron';
 import { serveLayouts } from './layouts.ts';
+import { serveMemoryUse } from './memory.ts';
 import { macMenu } from './menu.ts';
 import { PAGE, servePage } from './page.ts';
 import { choosePlace, placeFor } from './places.ts';
@@ -110,6 +111,7 @@ async function start(): Promise<void> {
   if (await leavesWrongVersion()) return app.quit();
   servePage();
   serveLayouts();
+  serveMemoryUse();
   askWhere();
   openWindow();
   // so that a power cut costs no more than the last few pieces of track

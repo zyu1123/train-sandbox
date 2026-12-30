@@ -357,7 +357,7 @@ export function c62(livery: Livery): THREE.Group {
     const shape = new THREE.Shape(out);
     if (north) shape.holes.push(new THREE.Path([[25.9, 15.4], [32, 15.4], [32, 18.3], [25.9, 18.3]].map(([x, y]) => new THREE.Vector2(x, y))));
     kit.add(IRON, new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false }).translate(0, 0, side * 9 - 0.15));
-    if (north) {
+    if (livery.number === 2) {
       const bird = SWALLOW.map(([x, y]) => new THREE.Vector2(x * 0.92 + 35.3, y * 0.92 + 18.6));
       kit.add(M.bright, new THREE.ExtrudeGeometry(new THREE.Shape(bird), { depth: 0.12, bevelEnabled: false }).translate(0, 0, side * 9.2 - 0.06));
     }

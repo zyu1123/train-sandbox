@@ -20,7 +20,7 @@ import {
 const motors = (control: Control, motor: number, axle: number, wheel: number, on?: string[]): Motors => ({ control, gear: [motor, axle], wheel, on });
 
 /** The Shinkansen has 60 waves a second in its wire west of Tokyo, and 50 north of it. Most have trailers at their ends. */
-const MIDDLE = ['mate', 'motor', 'plain', 'green'];
+const MIDDLE = ['mate', 'motor', 'plain', 'green', 'green-mid'];
 const west = (control: Control, motor: number, axle: number, on?: string[], wheel = 860): Drive => ({ motors: motors(control, motor, axle, wheel, on), mains: 60, horn: 'bullet' });
 const north = (control: Control, motor: number, axle: number, on?: string[], wheel = 860): Drive => ({ ...west(control, motor, axle, on, wheel), mains: 50 });
 

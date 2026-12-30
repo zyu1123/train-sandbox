@@ -1,8 +1,9 @@
 import { type PlacedPiece, type Topology, pieceTrace, portKey } from './layout';
-import { type Pose, clamp, compose, seenFrom } from './math';
+import { type Pose, clamp, compose, isAlike, seenFrom } from './math';
 import { type PathDef, nearestOnPath, pathPoseAt } from './path';
 import { getDef } from './pieces';
-import { type Seg, type Switches, type TrainState, type TurnoutThrow, neighbour } from './train';
+import { perSetting } from './setting';
+import { type Seg, type Switches, type TrainState, type TurnoutThrow, neighbour, segLength } from './train';
 
 /**
  * Several trains on one table. Each of them holds the track that it stands on
@@ -37,9 +38,10 @@ export const ROUNDING = 0.01;
 /** A part of one path of a piece of track, run over from `from` to `to`, both measured along the path. */
 export interface Stretch {
   piece: PlacedPiece;
-  /** Which path of the piece it is, and what that looks like. */
+  /** Which path of the piece it is, what that looks like, and what it is called on this table. */
   index: number;
   path: PathDef;
+  key: string;
   from: number;
   to: number;
   /** A circle on the table that holds all of it. */
@@ -50,16 +52,31 @@ export interface Stretch {
   against?: TurnoutThrow;
 }
 
-function stretch(topo: Topology, { piece: id, path: index }: Seg, from: number, to: number): Stretch {
-  const piece = topo.pieces.get(id);
+/** The same stretch run over the other way. */
+const reversed = (here: Stretch): Stretch => ({ ...here, from: here.to, to: here.from });
+
+/** The paths of a piece from end to end, each of them forth and back. Nearly all of the track that a train stands on or looks at is made up of these, and they stay as they are. */
+const known = new WeakMap<PlacedPiece, (readonly [forth: Stretch, back: Stretch])[]>();
+
+/** All of a path, as it is run over by whoever goes along it, or the other way if `dir` is -1. */
+function wholeOf({ pieces }: Topology, { piece: id, path: index }: Pick<Seg, 'piece' | 'path'>, dir: 1 | -1): Stretch {
+  const piece = pieces.get(id);
   if (!piece) throw new Error(`a train stands on a piece that is gone: ${id}`);
-  const path = getDef(piece.def).paths[index];
-  const { x, y } = compose(piece.pose, pathPoseAt(path, (from + to) / 2));
-  return { piece, index, path, from, to, x, y, radius: Math.abs(to - from) / 2 };
+  let paths = known.get(piece);
+  if (!paths) {
+    paths = getDef(piece.def).paths.map((path, index) => {
+      const { x, y } = compose(piece.pose, pathPoseAt(path, path.len / 2));
+      const forth: Stretch = { piece, index, path, key: portKey(id, index), from: 0, to: path.len, x, y, radius: path.len / 2 };
+      return [forth, reversed(forth)] as const;
+    });
+    known.set(piece, paths);
+  }
+  return paths[index][dir > 0 ? 0 : 1];
 }
 
 /** What lies between two spots of a stretch, `a` and `b` millimetres after its beginning. */
 export function partOf(whole: Stretch, a: number, b: number): Stretch {
+  if (!a && b === Math.abs(whole.to - whole.from)) return whole;
   const { piece, path } = whole;
   const forth = Math.sign(whole.to - whole.from);
   const [from, to] = [whole.from + forth * a, whole.from + forth * b];
@@ -67,23 +84,34 @@ export function partOf(whole: Stretch, a: number, b: number): Stretch {
   return { ...whole, from, to, x, y, radius: (b - a) / 2 };
 }
 
-const lengthOf = (topo: Topology, { piece, path }: Seg): number => {
-  const placed = topo.pieces.get(piece);
-  return placed ? getDef(placed.def).paths[path].len : 0;
-};
+/** What lies under a train is asked for several times while it stands there. */
+const under = new WeakMap<TrainState, { pieces: Topology['pieces']; track: readonly Stretch[] }>();
 
 /** The track under a train, from its rear to its front. */
-export function trackUnder(topo: Topology, { route, front, length }: TrainState): Stretch[] {
-  const out: Stretch[] = [];
+export function trackUnder(topo: Topology, train: TrainState): readonly Stretch[] {
+  const { pieces } = topo;
+  const asked = under.get(train);
+  if (asked?.pieces === pieces) return asked.track;
+  const { route, front, length } = train;
+  const track: Stretch[] = [];
   let start = 0; // of the piece, along the route
   for (const seg of route) {
-    const len = lengthOf(topo, seg);
+    if (!pieces.has(seg.piece)) continue;
+    const here = wholeOf(topo, seg, seg.dir);
+    const { len } = here.path;
     const [a, b] = [Math.max(front - length - start, 0), Math.min(front - start, len)];
-    if (b > a) out.push(seg.dir > 0 ? stretch(topo, seg, a, b) : stretch(topo, seg, len - a, len - b));
+    if (b > a) track.push(partOf(here, a, b));
     start += len;
   }
-  return out;
+  under.set(train, { pieces, track });
+  return track;
 }
+
+/** All of the next piece, as whoever runs on from the end of a stretch comes over it with the points as they are set. */
+const onward = perSetting((topo, switches, { piece, index, from, to }: Stretch): { here: Stretch; against?: TurnoutThrow } | null => {
+  const next = neighbour(topo, switches, { piece: piece.id, path: index, dir: to > from ? 1 : -1 }, 'front');
+  return next && { here: wholeOf(topo, next.seg, next.seg.dir), against: next.throw };
+});
 
 /**
  * The track beyond the front of a train, or behind its rear if `dir` is -1:
@@ -93,23 +121,21 @@ export function trackUnder(topo: Topology, { route, front, length }: TrainState)
 export function* trackBeyond(topo: Topology, switches: Switches, train: TrainState, dir: 1 | -1, length: number): Generator<Stretch> {
   const { route, front } = train;
   const ahead = dir > 0;
-  let seg = route[ahead ? route.length - 1 : 0];
-  let len = lengthOf(topo, seg);
+  const seg = route[ahead ? route.length - 1 : 0];
+  let here = wholeOf(topo, seg, seg.dir === dir ? 1 : -1);
   // how much of the first piece the end of the train has already come over
-  let done = ahead ? front - route.slice(0, -1).reduce((sum, s) => sum + lengthOf(topo, s), 0) : len - (front - train.length);
+  let done = ahead ? front - route.slice(0, -1).reduce((sum, s) => sum + segLength(topo, s), 0) : here.path.len - (front - train.length);
   let against: TurnoutThrow | undefined;
   for (let left = length; ; ) {
-    const end = Math.min(done + left, len);
-    const here = seg.dir === dir ? stretch(topo, seg, done, end) : stretch(topo, seg, len - done, len - end);
-    yield against ? { ...here, against } : here;
+    const end = Math.min(done + left, here.path.len);
+    const part = partOf(here, done, end);
+    yield against ? { ...part, against } : part;
     left -= end - done;
     // or a bit too short to be there would lie at the beginning of the next piece
     if (left <= ROUNDING) return;
-    const next = neighbour(topo, switches, seg, ahead ? 'front' : 'rear');
+    const next = onward(topo, switches, here);
     if (!next) return;
-    seg = next.seg;
-    against = next.throw;
-    len = lengthOf(topo, seg);
+    ({ here, against } = next);
     done = 0;
   }
 }
@@ -118,7 +144,7 @@ export function* trackBeyond(topo: Topology, switches: Switches, train: TrainSta
 export interface Hold {
   /** The number of the train. */
   id: number;
-  track: Stretch[];
+  track: readonly Stretch[];
 }
 
 /** What a train holds: the track under it, and `claim` millimetres of what lies ahead of it, or of what lies behind it if that is negative. */
@@ -159,14 +185,25 @@ function* reached(topo: Topology, piece: PlacedPiece, index: number, s: number, 
   }
 }
 
-/** Where a path is too near to track that is not a part of its own line, for trains to be on both. */
-function findShared(topo: Topology, piece: PlacedPiece, index: number): Span[] {
-  const path = getDef(piece.def).paths[index];
+/** The pieces out of a row that lie no farther than `reach` from one of them, itself included, by the circles that hold them. */
+function piecesNear(all: Iterable<PlacedPiece>, piece: PlacedPiece, reach: number): PlacedPiece[] {
   const own = pieceTrace(piece);
-  const beside = [...topo.pieces.values()].flatMap((other) => {
+  const near: PlacedPiece[] = [];
+  for (const other of all) {
     const { cx, cy, radius } = pieceTrace(other);
-    if (Math.hypot(cx - own.cx, cy - own.cy) > own.radius + radius + PASSING) return [];
-    return getDef(other.def).paths.flatMap((p, i) => (other === piece && i === index ? [] : [{ piece: other, path: p, key: portKey(other.id, i) }]));
+    if (Math.hypot(cx - own.cx, cy - own.cy) <= own.radius + radius + reach) near.push(other);
+  }
+  return near;
+}
+
+/** Where a path is too near to track that is not a part of its own line, for trains to be on both. `around` are the pieces that may have to do with it. */
+function findShared(topo: Topology, piece: PlacedPiece, index: number, around: readonly PlacedPiece[]): Span[] {
+  const path = getDef(piece.def).paths[index];
+  const beside = piecesNear(around, piece, PASSING).flatMap((other) => {
+    const { paths, places } = getDef(other.def);
+    // of the ways over a turntable there is only the one that its bridge lies on
+    if (other === piece && places) return [];
+    return paths.flatMap((p, i) => (other === piece && i === index ? [] : [{ piece: other, path: p, key: portKey(other.id, i) }]));
   });
 
   const isShared = (s: number): boolean => {
@@ -207,13 +244,23 @@ export function join(row: Span[], [from, to]: Span, gap: number): void {
 /** By the pieces that lie there, which are the same however tight a curve somebody can go round. */
 const sharedParts = new WeakMap<Topology['pieces'], Map<string, Span[]>>();
 
-/** The same, but looked for only once for each path. */
-function sharedOn(topo: Topology, { piece, index }: Stretch): Span[] {
+/** What lies farther from a piece than this has no part in where it is too near to other track: the line that it is on is followed no farther, and an end needs no more room than the rest of it to be joined to another. */
+const AROUND = OWN_LINE + 5;
+
+/** What was found for the paths of a piece, and what lay around it then. */
+const surroundings = new WeakMap<PlacedPiece, { around: readonly PlacedPiece[]; spans: Span[][] }>();
+
+/** The same, but looked for only once for each path, and again only if something has changed around it: whoever lays track lays it in one place, and the rest of the table stays as it is. */
+function sharedOn(topo: Topology, { piece, index, key }: Stretch): Span[] {
   let known = sharedParts.get(topo.pieces);
   if (!known) sharedParts.set(topo.pieces, (known = new Map()));
-  const key = portKey(piece.id, index);
   let found = known.get(key);
-  if (!found) known.set(key, (found = findShared(topo, piece, index)));
+  if (!found) {
+    const around = piecesNear(topo.pieces.values(), piece, AROUND);
+    let last = surroundings.get(piece);
+    if (!last || !isAlike(last.around, around)) surroundings.set(piece, (last = { around, spans: [] }));
+    known.set(key, (found = last.spans[index] ??= findShared(topo, piece, index, around)));
+  }
   return found;
 }
 
@@ -257,6 +304,9 @@ function closeTo(here: Stretch, near: readonly Held[]): { room: number; by: numb
   }
 }
 
+/** Is there any spot of the one that may be too near to one of the other, by the circles that they lie in? Asked for thousands of times in every picture. */
+const mayMeet = (a: Stretch, b: Stretch): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (a.radius + b.radius + PASSING) ** 2;
+
 /** For two pieces, by the numbers of their paths, whether those come too near to each other anywhere. Most tracks that run side by side do not. */
 const meetings = new WeakMap<PlacedPiece, WeakMap<PlacedPiece, boolean[][]>>();
 
@@ -266,8 +316,8 @@ function everMeet(a: Stretch, b: Stretch): boolean {
   if (!of) meetings.set(a.piece, (of = new WeakMap()));
   let both = of.get(b.piece);
   if (!both) of.set(b.piece, (both = []));
-  const whole = (part: Stretch): Stretch => ({ ...part, from: 0, to: part.path.len });
-  return ((both[a.index] ??= [])[b.index] ??= closeTo(whole(a), [{ id: 0, track: whole(b) }]) !== null);
+  const all = (part: Stretch): Stretch => ({ ...part, from: 0, to: part.path.len });
+  return ((both[a.index] ??= [])[b.index] ??= closeTo(all(a), [{ id: 0, track: all(b) }]) !== null);
 }
 
 /** How much of `way` can be run over before coming too near to what the others hold. */
@@ -276,13 +326,71 @@ export function clearWay(way: Iterable<Stretch>, others: readonly Hold[]): Way {
   for (const here of way) {
     const near: Held[] = [];
     for (const { id, track } of others) {
-      for (const t of track) if (Math.hypot(t.x - here.x, t.y - here.y) < t.radius + here.radius + PASSING && everMeet(here, t)) near.push({ id, track: t });
+      for (const t of track) if (mayMeet(here, t) && everMeet(here, t)) near.push({ id, track: t });
     }
     const end = near.length ? closeTo(here, near) : null;
     if (end) return { room: before + end.room, by: end.by };
     before += Math.abs(here.to - here.from);
   }
   return { room: before, by: null };
+}
+
+/** Stretches one after the other, each with how far along the row it begins. */
+function* inARow(row: Iterable<Stretch>): Generator<[here: Stretch, before: number]> {
+  let before = 0;
+  for (const here of row) {
+    yield [here, before];
+    before += Math.abs(here.to - here.from);
+  }
+}
+
+/** The track under a train from the end that leads to the other one, for one that runs forwards (1) or backwards. */
+const underFrom = (topo: Topology, train: TrainState, dir: 1 | -1): Stretch[] => {
+  const track = [...trackUnder(topo, train)];
+  return dir > 0 ? track.reverse().map(reversed) : track;
+};
+
+/**
+ * How much of `way` a train can run over before it comes to its own cars: those
+ * that are still on a crossing or in a set of points when it comes there again,
+ * or the last of them on a ring that is shorter than the train. Infinity if it
+ * never does, because the rest of it will be gone from there by then.
+ */
+export function clearOfItself(topo: Topology, train: TrainState, dir: 1 | -1, way: Iterable<Stretch>): number {
+  const { length } = train;
+  if (length <= OWN_LINE) return Infinity;
+  const rest = [...inARow(underFrom(topo, train, dir))].flatMap(([here, before]) => {
+    const long = Math.abs(here.to - here.from);
+    // what is right behind its nose is the line that it is on
+    const skip = Math.max(OWN_LINE - before, 0);
+    return skip < long ? [{ track: skip ? partOf(here, skip, long) : here, before: before + skip }] : [];
+  });
+  let room = Infinity;
+  for (const [here, before] of inARow(way)) {
+    if (before >= Math.min(room, length - OWN_LINE)) break;
+    for (const { track, before: behind } of rest) {
+      if (behind + before >= length || !mayMeet(here, track) || !everMeet(here, track)) continue;
+      const hit = closeTo(here, [{ id: 0, track }]);
+      if (!hit) continue;
+      const { x, y } = spotOn(here, here.from + Math.sign(here.to - here.from) * hit.room);
+      const there = behind + Math.abs(nearestOnStretch(track, x, y).s - track.from);
+      if (before + hit.room + there < length) room = Math.min(room, before + hit.room);
+    }
+  }
+  return room;
+}
+
+/** Does a train lie across itself, because the ring that it is on is shorter than it, or a loop leads it back over a crossing under it? */
+export function isOverItself(topo: Topology, train: TrainState): boolean {
+  const row = [...inARow(trackUnder(topo, train))];
+  return row.some(([here, before], i) =>
+    row.slice(i + 1).some(([other, start]) => {
+      const long = Math.abs(other.to - other.from);
+      const skip = Math.max(before + Math.abs(here.to - here.from) + OWN_LINE - start, 0);
+      if (skip >= long || !mayMeet(here, other) || !everMeet(here, other)) return false;
+      return closeTo(here, [{ id: 0, track: partOf(other, skip, long) }]) !== null;
+    }),
+  );
 }
 
 /** The parts of a stretch where other track is too near, in millimetres from its beginning. */

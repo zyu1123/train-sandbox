@@ -26,6 +26,10 @@ describe('what is said about a finding', () => {
     expect(only).toMatchObject({ title: '差一点没接上', text: expect.stringMatching(/^两头隔着 5 mm。.*匀进去就能合上。$/), cure: { does: '合拢', wanted: [], track } });
     const part = say({ ...at, kind: 'gap', misfit: { ...near, ahead: 277 }, mend: [S280], track }, nameOf);
     expect(part).toMatchObject({ title: '缺一截轨道', text: '两头隔着 277 mm，补“直线 280”，差的一点匀进各个接头，就能接上。', cure: { does: '补上', wanted: [S280], track } });
+    // and not if a piece that is cut to measure does it
+    const cut = [{ ...S280, def: 'OS284.6' }];
+    const other = say({ ...at, kind: 'gap', misfit: { ...near, ahead: 4.6 }, mend: cut, track, instead: 'S280' }, nameOf);
+    expect(other).toMatchObject({ title: '差一点没接上', text: '两头隔着 5 mm，中间也塞不进别的。把旁边的“直线 280”换成“自制直线 284.6”，就正好接上。', cure: { does: '换上', wanted: cut, track } });
   });
 
   it('tells by how much two ends miss each other, and only what is worth telling', () => {
@@ -43,7 +47,9 @@ describe('what is said about a finding', () => {
   });
 
   it('names the trains and the curves', () => {
-    expect(words({ ...at, kind: 'tight', trains: [1, 3], least: 243, radii: [140, 177] })).toBe('弯太急：1 号车、3 号车要半径 243 mm 以上的弯，这条线上有 140、177 mm 的：开到弯前就得停。');
+    const curves = { ...at, kind: 'tight' as const, trains: [1, 3], least: 243, radii: [140, 177] };
+    expect(words({ ...curves, slowly: false })).toBe('弯太急：1 号车、3 号车再慢也要半径 243 mm 以上的弯，这条线上有 140、177 mm 的：开到弯前就得停。');
+    expect(words({ ...curves, slowly: true })).toMatch(/^急弯，要慢行：.*140、177 mm 的弯，1 号车、3 号车开到那里会自己减速.*243 mm 以上的弯。$/);
     expect(words({ ...at, kind: 'jam', signals: ['a', 'b'], trains: [1, 2] })).toContain('分成 2 个区间，却有 2 列车');
   });
 

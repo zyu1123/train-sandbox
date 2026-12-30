@@ -17,6 +17,8 @@
   border: 0;
   background: none;
   visibility: hidden;
+  /* they move with every picture: nothing around them is painted again for that */
+  will-change: transform;
 }
 
 .number svg {

@@ -1,13 +1,19 @@
-import { useMemo } from 'react';
-import { useStore } from '../../app/store';
+import type { ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import { isBuilding, useStore } from '../../app/store';
+import { useTaste } from '../../app/taste';
 import { getDef } from '../../core/pieces';
 import { piersUnder } from '../../core/piers';
 import { groundOf } from '../../core/terrain/ground';
+import { tableAt } from '../../core/turntable';
 import { pointing, useCrowd } from '../crowds';
 import { type Model, once } from '../drawing/build';
 import { MAT, through } from '../drawing/look';
+import { RIBBON } from '../drawing/ribbon';
+import { sightOf } from '../sight';
 import { groundAt, useGround } from '../terrain/useGround';
 import { pierModel } from './pierModel';
+import { stripesOf } from './stripes';
 import { trackModel } from './trackModel';
 
 /** A wash over the piece of track that is picked out, and over the mountain if it is in there. */
@@ -28,7 +34,7 @@ const buriedModel = (def: string): Model => once(`track in a tunnel: ${def}`, ()
 
 /** All the track that is in a tunnel, as it shows through the mountain while somebody builds: they have to know where to go on. */
 function Buried() {
-  const building = useStore((s) => s.mode === 'build');
+  const building = useStore(isBuilding);
   const { bores } = useGround().tunnels;
   const pieces = useMemo(() => {
     const inside = new Set(building ? bores.flatMap(({ parts }) => parts.map(({ way }) => way.piece)) : []);
@@ -37,33 +43,36 @@ function Buried() {
   return <primitive object={useCrowd(pieces).group} />;
 }
 
-/** Stripes between the rails of a set of points. Near the toe they overlap, and those for the way it is set lie on top. */
-export function Points({ id }: { id: string }) {
-  const piece = useStore((s) => s.topo.pieces.get(id));
-  const state = useStore((s) => s.switches[id] ?? 0);
-  const open = piece && getDef(piece.def).states?.[state];
-  if (!open) return null;
-  const { x, y, z, h } = piece.pose;
-  return (
-    <group position={[x, z, -y]} rotation-y={h}>
-      {trackModel(piece.def).ways.map((way, i) => (
-        <mesh key={i} geometry={way} material={open.includes(i) ? MAT.routeSet : MAT.routeIdle} position-y={open.includes(i) ? 0.15 : 0} />
-      ))}
-    </group>
-  );
+/** The stripes that show which way the points are set. Whoever only looks at the table sees it without them. */
+function Stripes() {
+  const pieces = useStore((s) => s.layout.pieces);
+  const switches = useStore((s) => s.switches);
+  const admiring = useStore((s) => s.admiring);
+  const bold = useTaste((s) => s.boldPoints);
+  const stripes = useMemo(() => (admiring ? null : stripesOf(pieces, switches, bold)), [pieces, switches, admiring, bold]);
+  useEffect(() => () => stripes?.dispose(), [stripes]);
+  return stripes && <mesh geometry={stripes} material={RIBBON} frustumCulled={false} />;
 }
 
 /**
  * What a click on a piece of track would act on: any piece while building with
- * nothing in hand or while putting the train down, and points while running.
+ * nothing in hand or while putting the train down, and while running points, a
+ * turntable and whatever leads to one.
  */
 function active(id: string): boolean {
   const s = useStore.getState();
   if (s.drawer === 'size') return false;
   if (s.mode === 'build') return s.tool.type === 'select';
   const piece = s.topo.pieces.get(id);
-  return s.placingTrain || !!(piece && getDef(piece.def).states);
+  return s.placingTrain || !!(piece && (getDef(piece.def).states || tableAt(s.topo, id, 0, 0)));
 }
+
+/** Where on a piece the mouse is. In the pit of a turntable that is on the bridge above, which lets it through. */
+function spotOf({ ray, point }: ThreeEvent<MouseEvent>): [x: number, y: number] {
+  const sight = point.y < 0 ? sightOf(ray) : null;
+  return sight ? [sight.x + sight.lean.x * DECK, sight.y + sight.lean.y * DECK] : [point.x, -point.z];
+}
+const DECK = 3;
 
 /** One pier under every joint that lies above the ground. They are apart from the track, which stays as it is while somebody works on the ground. */
 function Piers() {
@@ -81,14 +90,14 @@ export function Tracks() {
   const busy = useStore((s) => s.mode === 'build' && s.tool.type !== 'select');
 
   const crowd = useCrowd(useMemo(() => pieces.map(({ id, def, pose }) => ({ id, pose, model: trackModel(def).model })), [pieces]));
-  const handlers = useMemo(() => pointing(crowd, active, (id, { point }) => useStore.getState().clickPiece(id, point.x, -point.z)), [crowd]);
+  const handlers = useMemo(() => pointing(crowd, active, (id, e) => useStore.getState().clickPiece(id, ...spotOf(e))), [crowd]);
 
   return (
     <>
       <primitive object={crowd.group} {...(busy ? {} : handlers)} />
       <Piers />
       <Buried />
-      {pieces.map((piece) => getDef(piece.def).states && <Points key={piece.id} id={piece.id} />)}
+      <Stripes />
       <Marked id={selected} material={MAT.selected} />
       <Marked id={hovered === selected ? null : hovered} material={MAT.hover} />
     </>

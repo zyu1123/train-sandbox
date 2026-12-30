@@ -59,40 +59,43 @@ const swallow = (load: (kind: string, livery: Livery) => Car): Stock => ({
   stacks: steam([30.1, 26.45, 0], 9.16, [32.9, 2.9, 7.9]),
 });
 
+/** Where the cars with motors differ from those without only by a pantograph, or by what is under the floor. */
+const MOTORS = { motor: 'plain' };
+
 /** How the trains of Japan are built, by the id of their type. */
 export const JAPANESE: Record<string, Stock> = {
   s0: set(s0, BULLET_BOGIE),
   s100: set(s100, BULLET_BOGIE),
   s200: set(s200, BULLET_BOGIE),
-  s300: set(s300, BULLET_BOGIE),
-  s500: set(s500, BULLET_BOGIE),
-  s700: set(s700, BULLET_BOGIE),
-  s923: set(s700, BULLET_BOGIE),
-  s800: set(s800, BULLET_BOGIE),
-  n700: set(n700, BULLET_BOGIE),
-  n700s: set(n700s, BULLET_BOGIE),
+  s300: set(s300, BULLET_BOGIE, { trailer: 'plain' }),
+  s500: set(s500, BULLET_BOGIE, MOTORS),
+  s700: set(s700, BULLET_BOGIE, MOTORS),
+  s923: set(s700, BULLET_BOGIE, MOTORS),
+  s800: set(s800, BULLET_BOGIE, MOTORS),
+  n700: set(n700, BULLET_BOGIE, MOTORS),
+  n700s: set(n700s, BULLET_BOGIE, MOTORS),
   e2: set(e2, BULLET_BOGIE),
-  e4: set(e4, BULLET_BOGIE),
-  e5: set(e5, BULLET_BOGIE),
-  e6: set(e6, BULLET_BOGIE),
-  e7: set(e7, BULLET_BOGIE),
-  e8: set(e8, BULLET_BOGIE),
+  e4: set(e4, BULLET_BOGIE, MOTORS),
+  e5: set(e5, BULLET_BOGIE, MOTORS),
+  e6: set(e6, BULLET_BOGIE, MOTORS),
+  e7: set(e7, BULLET_BOGIE, MOTORS),
+  e8: set(e8, BULLET_BOGIE, MOTORS),
 
   '485': set(jnr485, CAST),
   '583': set(jnr583, CAST),
   '285': set(sunrise285, SLIM),
-  e353: set(e353, SLIM),
-  '885': set(k885, SLIM),
+  e353: set(e353, SLIM, MOTORS),
+  '885': set(k885, SLIM, MOTORS),
   rapit: set(rapit, SLIM),
   mei7000: set(mei7000, CAST),
 
   '103': set(jnr103, CAST),
   '115': set(jnr115, CAST),
-  e235: set(e235, SLIM),
-  e233: set(e233, SLIM),
+  e235: set(e235, SLIM, MOTORS),
+  e233: set(e233, SLIM, MOTORS),
   metro1000: set(metro1000, SLIM),
-  keikyu2100: set(keikyu2100, SLIM),
-  hankyu1000: set(hankyu1000, SLIM),
+  keikyu2100: set(keikyu2100, SLIM, { pan: 'plain' }),
+  hankyu1000: set(hankyu1000, SLIM, { power: 'plain' }),
   // the bogie between the two bodies is drawn with the first of them
   enoden300: { ...set(enoden300, TRAM), trucks: (kind) => [kind === 'pan' ? TRAM : null, TRAM] },
 

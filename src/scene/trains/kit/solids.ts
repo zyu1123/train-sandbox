@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { facePolygon } from '../../drawing/build';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { facePolygon, facesOf, roundOf } from '../../drawing/build';
+import { SNUG, cells, fused, madeUp } from '../../drawing/makeup';
 
 /** A line of points: round a shape if it is closed, along its edge if it is not. */
 export type Outline = ReadonlyArray<readonly [number, number]>;
@@ -21,6 +22,91 @@ export const mirrored = (right: Outline): [number, number][] => [
 /** The same for points (d, a) seen from above. */
 export const twin = (half: Outline): [number, number][] => mirrored(half.map(([d, a]) => [a, d] as const)).map(([a, d]) => [d, a]);
 
+/** Points nearer to each other than this are one. */
+const GRAIN = 1e-3;
+/** An edge longer than `long` is cut in any case, and any other if it is further than `off` from the surface that it lies on, half way along it. */
+const NEAR = { long: 6, off: 0.012 };
+/** The same for when it is seen from further off. What is laid on a skin has to stay on it even so. */
+const FAR = { long: 12, off: 0.04 };
+
+/** A point of an outline, where that is on the surface, and which corner it is, if it is one. */
+interface Laid {
+  x: number;
+  y: number;
+  on: readonly [number, number, number];
+  corner: number;
+}
+
+/** How far the surface is from an edge, half way along it. */
+function away({ on: [ax, ay, az] }: Laid, { on: [bx, by, bz] }: Laid, { on: [mx, my, mz] }: Laid): number {
+  const [wx, wy, wz, px, py, pz] = [bx - ax, by - ay, bz - az, mx - ax, my - ay, mz - az];
+  const long = wx * wx + wy * wy + wz * wz;
+  const t = long && (px * wx + py * wy + pz * wz) / long;
+  return Math.sqrt((px - wx * t) ** 2 + (py - wy * t) ** 2 + (pz - wz * t) ** 2);
+}
+
+/**
+ * An outline laid on a surface: `place` tells where each point of it is on
+ * that. Where the surface is bent the outline is cut up into triangles, down
+ * to edges as short as `finest`, and where it is flat they stay large. From
+ * further off there are fewer of them between some of the same corners.
+ */
+export function laidOn(place: (x: number, y: number) => readonly [number, number, number], outline: Outline, finest = 0.7, hole?: Outline): THREE.BufferGeometry {
+  const ring = (points: Outline): THREE.Vector2[] => points.map(([x, y]) => new THREE.Vector2(x, y));
+  const shape = new THREE.Shape(ring(outline));
+  if (hole) shape.holes.push(new THREE.Path(ring(hole)));
+  const { index: order, attributes: { position: p } } = new THREE.ShapeGeometry(shape, 1);
+
+  const known = new Map<number, Laid>();
+  const laid = (x: number, y: number): Laid => {
+    const name = Math.trunc(x / GRAIN + 0.5) * 2 ** 21 + Math.trunc(y / GRAIN + 0.5);
+    let point = known.get(name);
+    if (!point) known.set(name, (point = { x, y, on: place(x, y), corner: -1 }));
+    return point;
+  };
+  const apart = (a: Laid, b: Laid): number => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+  // in two through the middle of the longest edge that has to be cut, and each half again
+  const halve = (a: Laid, b: Laid, c: Laid, times: number, cut: (a: Laid, b: Laid, length: number) => Laid | null, add: (point: Laid) => void): void => {
+    let [most, middle]: [number, Laid | null] = [0, null];
+    let [from, to, off] = [a, b, c];
+    for (const [one, other, third] of [[a, b, c], [b, c, a], [c, a, b]]) {
+      const length = apart(one, other);
+      const between = times && length > most ? cut(one, other, length) : null;
+      if (between) [most, middle, from, to, off] = [length, between, one, other, third];
+    }
+    if (middle) {
+      halve(from, middle, off, times - 1, cut, add);
+      halve(middle, to, off, times - 1, cut, add);
+    } else for (const corner of [a, b, c]) add(corner);
+  };
+  const position: number[] = [];
+  const cutUp = ({ long, off }: typeof NEAR): number[] => {
+    const isFirst = !position.length;
+    const index: number[] = [];
+    // whatever is on the other side of an edge is cut in the same place
+    const cut = (a: Laid, b: Laid, length: number): Laid | null => {
+      if (length <= finest ** 2) return null;
+      const middle = laid((a.x + b.x) / 2, (a.y + b.y) / 2);
+      return (isFirst || middle.corner >= 0) && (length > long ** 2 || away(a, b, middle) > off) ? middle : null;
+    };
+    const add = (point: Laid): void => {
+      if (point.corner < 0) {
+        point.corner = position.length / 3;
+        position.push(...point.on);
+      }
+      index.push(point.corner);
+    };
+    const corner = (i: number): Laid => laid(p.getX(order!.getX(i)), p.getY(order!.getX(i)));
+    for (let i = 0; i < order!.count; i += 3) halve(corner(i), corner(i + 1), corner(i + 2), 14, cut, add);
+    return index;
+  };
+  const [index, sparse] = [cutUp(NEAR), cutUp(FAR)];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setIndex(index);
+  return madeUp(g, { sparse });
+}
+
 /** An outline of (z, y) points stretched along x, closed at both ends. */
 export function prism(points: ReadonlyArray<readonly [number, number]>, x0: number, x1: number): THREE.BufferGeometry {
   // an end faces its viewer, to whose right z runs backwards at the front and forwards at the rear
@@ -38,7 +124,7 @@ export function prism(points: ReadonlyArray<readonly [number, number]>, x0: numb
   skinned.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   skinned.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   skinned.computeVertexNormals();
-  return mergeGeometries([front, back, skinned]);
+  return fused(front, back, madeUp(skinned, { nets: [cells(0, points.length, 1, [0, 5, 2, 1])] }));
 }
 
 /** A flat plate: an outline of (x, z) points, given counter-clockwise from above with z towards the viewer, between two heights. */
@@ -65,33 +151,32 @@ export function tapered(lower: Outline, upper: Outline, y0: number, y1: number):
     position.push(x, y, z);
     uv.push(0, 0);
   };
-  const middle = (points: Outline): [number, number] => [
-    points.reduce((sum, [x]) => sum + x, 0) / count,
-    points.reduce((sum, [, z]) => sum + z, 0) / count,
-  ];
   // walk round so that the faces look outwards, whichever way the outline was given
   const area = lower.reduce((sum, [x, z], i) => sum + x * lower[(i + 1) % count][1] - lower[(i + 1) % count][0] * z, 0);
-  const step = area > 0 ? -1 : 1;
-  for (let k = 0; k < count; k++) {
-    const i = (k * step + count) % count;
-    const j = (i + step + count) % count;
-    corner(lower[i], y0);
-    corner(lower[j], y0);
-    corner(upper[j], y1);
-    corner(lower[i], y0);
-    corner(upper[j], y1);
-    corner(upper[i], y1);
-    corner(upper[i], y1);
-    corner(upper[j], y1);
-    corner(middle(upper), y1);
-    corner(lower[j], y0);
-    corner(lower[i], y0);
-    corner(middle(lower), y0);
-  }
+  const [below, above] = [lower, upper].map((points) => (area > 0 ? [...points].reverse() : points));
+  below.forEach((_, i) => {
+    const j = (i + 1) % count;
+    corner(below[i], y0);
+    corner(below[j], y0);
+    corner(above[j], y1);
+    corner(below[i], y0);
+    corner(above[j], y1);
+    corner(above[i], y1);
+  });
+  // the one lid is seen from above, and the other from below
+  const rings = [[above, y1, -1] as const, [below, y0, 1] as const].map(([points, y, up]) => {
+    const middle = [0, 1].map((k) => points.reduce((sum, p) => sum + p[k], 0) / count) as [number, number];
+    const seen = ([x, z]: readonly [number, number]): [number, number] => [x * up, z];
+    const line = points.map(seen);
+    const faces = facesOf(up < 0 ? line : line.reverse(), seen(middle));
+    const first = position.length / 3;
+    for (const i of faces) corner(i < 0 ? middle : points[up < 0 ? i : count - 1 - i], y);
+    return roundOf(count, faces).map((at) => first + at);
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return toCreasedNormals(g, 0.6);
+  return madeUp(toCreasedNormals(g, 0.6), { nets: [cells(0, count, 1, [0, 1, 2, 5])], rings });
 }
 
 /** A rectangle with rounded corners, as an outline of (z, y) points for a prism. */
@@ -138,7 +223,7 @@ export function dome(x0: number, x1: number, half: number, base: number, rise: n
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
-  return toCreasedNormals(g, 0.6);
+  return madeUp(toCreasedNormals(g, 0.6), { nets: [cells(0, along + 1, across, back > 0 ? [0, 5, 2, 1] : [0, 4, 1, 2])], play: SNUG });
 }
 
 /**
@@ -158,5 +243,5 @@ export function loft(rows: [number, number, number][][], crease = 0.6): THREE.Bu
     }
   }
   g.setIndex(index);
-  return toCreasedNormals(g, crease);
+  return madeUp(toCreasedNormals(g, crease), { nets: [cells(0, rows.length - 1, across - 1, [0, 1, 2, 5])], play: SNUG });
 }

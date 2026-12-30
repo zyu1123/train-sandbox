@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Board } from '../../core/board';
 import { type Pose, compose, normAngle } from '../../core/math';
 import { pathPoseAt } from '../../core/path';
-import { SPACING, getDef } from '../../core/pieces';
+import { getDef, spacingOf } from '../../core/pieces';
 import { SHOULDER, WALL } from '../../core/terrain/shape';
 import type { Bore, Gate, Mouth, Part } from '../../core/terrain/tunnels';
 import { MARGIN } from '../../core/terrain/ways';
@@ -126,6 +126,8 @@ interface Rib extends Pose {
 }
 
 const hasHill = ({ way: { piece } }: Part): boolean => getDef(piece.def).frame === 'tunnel';
+/** How far it is from either track of such a piece to the middle between the two. */
+const halfWay = ({ way: { piece } }: Part): number => spacingOf(getDef(piece.def)) / 2;
 
 /** The places along a part of a way. */
 function ribsOf({ way: { piece, path }, from, to }: Part): Rib[] {
@@ -185,13 +187,13 @@ export function lining({ parts, left, right, gates }: Bore): THREE.BufferGeometr
       if (!open) close(at, outline, ahead, false);
       return;
     }
-    const [a, b] = beside > 0 ? [Math.max(SPACING / 2, left + ROUND + 0.6), -41] : [41, -Math.max(SPACING / 2, right + ROUND + 0.6)];
+    const [a, b] = beside > 0 ? [Math.max(halfWay(part), left + ROUND + 0.6), -41] : [41, -Math.max(halfWay(part), right + ROUND + 0.6)];
     close(at, [[b, -1], [a, -1], [a, 52], [b, 52]], ahead, open);
   };
   /** What lies under the track in it, as far as the middle between two of them. */
   const pave = (places: readonly Rib[], part: Part): void => {
     const beside = besideIn(part, places[0]);
-    const [l, r] = [beside > 0 ? SPACING / 2 : FLOOR, beside < 0 ? SPACING / 2 : FLOOR];
+    const [l, r] = [beside > 0 ? halfWay(part) : FLOOR, beside < 0 ? halfWay(part) : FLOOR];
     const edges = places.map((rib) => [corner(rib, [l, 0], 0, [0, 1]), corner(rib, [-r, 0], 0, [0, 1])]);
     for (let k = 1; k < edges.length; k++) mesher.quad(edges[k - 1][1], edges[k][1], edges[k][0], edges[k - 1][0]);
   };

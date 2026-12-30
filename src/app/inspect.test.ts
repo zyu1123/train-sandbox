@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { tableOf } from '../core/board';
-import { pose } from '../core/math';
+import { compose, pose } from '../core/math';
 import { SAMPLES } from '../core/samples';
 import { Stage, Track, placeOn } from '../core/samples/kit';
+import { sim } from './fleet';
 import { reportOn } from './inspect';
 import { shownNow, useStore } from './store';
 import { lay } from './testing';
@@ -39,7 +40,7 @@ describe('what is said about a layout', () => {
     const run = track.line(pose(-280, -177), 'S280*2 L177-60*3 S280*2 L177-60*3');
     const stage = new Stage(track.pieces, 1);
     lay(stage, [{ type: '103', livery: 'yamanote', cars: 3, at: placeOn(run, 1, 270) }, { type: 's500', livery: '', cars: 3, at: placeOn(run, 6, 270) }]);
-    expect(reportOn(s()).faults).toMatchObject([{ kind: 'tight', trains: [2], least: 243, radii: [177], pieces: track.pieces.filter(({ def }) => def === 'C177-60').map(({ id }) => id) }]);
+    expect(reportOn(s()).faults).toMatchObject([{ kind: 'tight', trains: [2], slowly: true, radii: [177], pieces: track.pieces.filter(({ def }) => def === 'C177-60').map(({ id }) => id) }]);
   });
 
   it('knows a signal from which the track has been taken away', () => {
@@ -147,6 +148,27 @@ describe('mending what has been found', () => {
       s().undo();
       expect(s().layout).toBe(layout);
     }
+  });
+
+  it('changes no piece for another while a train is on it', () => {
+    const track = new Track();
+    const { end } = track.line(pose(-700, 0), 'S280*2');
+    track.line(compose(end, pose(8, 0)), 'S280*2');
+    const mended: boolean[] = [];
+    for (const { id } of track.pieces) {
+      lay(new Stage([...track.pieces], 1), [{ type: 'ef65', livery: 'blue', cars: 1, at: { piece: id, path: 0, s: 200 } }]);
+      const { layout, trains } = s();
+      const [fault] = reportOn(s()).faults;
+      if (fault.kind !== 'gap') throw new Error(fault.kind);
+      const goes = !fault.track!.some((one) => one.id === id);
+      expect(sim.get(1)!.at.route.map(({ piece }) => piece)).toEqual([id]);
+      expect(s().layAll(fault.mend!, fault.track)).toBe(!goes);
+      expect(s().layout === layout).toBe(goes);
+      expect(s().trains).toBe(trains);
+      if (goes) expect(s().toast?.text).toBe('列车正在要换掉的那段轨道上，先把车开走或收回');
+      mended.push(!goes);
+    }
+    expect(mended.filter((did) => !did)).toHaveLength(1);
   });
 
   it('lays nothing where there is something by now', () => {

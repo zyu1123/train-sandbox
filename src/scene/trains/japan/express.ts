@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
-import type { Livery } from '../../../data/trains';
+import { type Livery, isOpen, plainModel } from '../../../data/trains';
 import { type Assembly, box, rod, shade } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
+import { clover } from '../bullet';
 import {
   type Car,
   FacePen,
@@ -509,9 +510,12 @@ function paint353(pen: SidePen, livery: Livery, kind: string): void {
   pen.fill(0, L, pen.low, pen.high, ALPINE_WHITE);
   pen.fill(0, L, 21.55, pen.high, livery.body);
   pen.fill(0, L, 23.36, pen.high, ROOF_353);
-  /** The black band round the windows, pointed at both ends: a single window at one end of it, pairs in the rest. */
-  const band = (nose: number, single: number, first: number, count: number, end: number): void => {
+  /** The black band round the windows, pointed at both ends. */
+  const frame = (nose: number, end: number): void =>
     pen.poly([[at(nose), 14.9], [at(nose + 1.5), 17.65], [at(end - 0.5), 17.65], [at(end), 14.9], [at(end - 0.5), 12.05], [at(nose + 1.9), 12.05]], '#30343a');
+  /** The windows of second class: a single one at one end of the band, pairs in the rest. */
+  const band = (nose: number, single: number, first: number, count: number, end: number): void => {
+    frame(nose, end);
     pen.pane(at(single + 5.3), at(single), 12.55, 17.25, 0.2, GASKET, 0);
     for (let i = 0; i < count; i++) pen.pane(at(first + 10.5 + i * 12.8), at(first + i * 12.8), 12.55, 17.25, 0.2, GASKET, 0);
   };
@@ -533,6 +537,20 @@ function paint353(pen: SidePen, livery: Livery, kind: string): void {
     pen.quiet(at(36), at(30.5), 13.8, 15.7);
     board(42.1);
     band(38.5, 40.5, 48.2, 7, 136.3);
+  } else if (kind === 'green') {
+    // first class in one half of the car, with four wide pairs of windows, and hardly a window in the other
+    pen.fill(0, L, 14.5, 15.3, '#30343a');
+    frame(2.5, 66.4);
+    for (const d of [4.3, 19.8, 35.3, 50.8]) {
+      pen.pane(at(d + 13.4), at(d), 12.55, 17.25, 0.2, GASKET, 0);
+      pen.fill(at(d + 6.85), at(d + 6.6), 12.55, 17.25, '#30343a');
+    }
+    pen.round(at(97.6), at(94.3), 13.1, 17.7, 0.25, '#30343a');
+    clover(pen, at(101.3), 20, 1.6, 1.8);
+    door(103.2, 6.1, [105.7, 108.8, 11.1, 18.85]);
+    board(119);
+    pen.text(`サロE353-${livery.number}`, at(65.8), 8.1, 0.8, '#55585f');
+    return;
   } else {
     pen.fill(0, L, 14.5, 15.3, '#30343a');
     band(3.4, 108.3, 5.8, 8, 116);
@@ -549,7 +567,8 @@ function hood353(kit: Assembly, x0: number, x1: number): void {
   for (const z of [-5.75, 5.75]) for (const dx of [3, 6.6, 26, 29, 32]) kit.add(M.grille, box(2.3, 0.7, 0.1, x0 - 9.5 - dx, 24.1, z));
 }
 
-export function e353(kind: string, livery: Livery): Car {
+export function e353(model: string, livery: Livery): Car {
+  const kind = plainModel(model);
   const cab = kind === 'cab';
   const L = cab ? 139.5 : 133.3;
   const white = paint(ALPINE_WHITE);
@@ -566,7 +585,7 @@ export function e353(kind: string, livery: Livery): Car {
       const roof = paint(ROOF_353);
       kit.add(roof, prism([[7.9, 23.2], [7.85, 23.46], [6.4, 23.74], [0, 23.92], [-6.4, 23.74], [-7.85, 23.46], [-7.9, 23.2]], -x + 0.05, cab ? along(38) : x - 0.05));
       if (cab) hood353(kit, along(49.5), along(92));
-      else hood353(kit, along(28), along(74));
+      else hood353(kit, along(kind === 'green' ? 24 : 28), along(kind === 'green' ? 69.5 : 74));
       if (kind === 'motor') singleArm(kit, along(9), 23.6, 1, 8.8);
       for (const [d, z] of cab ? [[48.6, 4], [48.6, -4], [115, 4], [115, -4]] : [[90, 4], [90, -4], [126, 0]]) kit.add(M.light, rod(0.55, 1.9, 'y', along(d), 24.4, z, 10, 0.42));
       kit.add(M.dark, box(L - (cab ? 40 : 12), 0.8, 5, cab ? -14 : 0, 6.4, 0));
@@ -608,11 +627,21 @@ export function e353(kind: string, livery: Livery): Car {
       // the double door with the emblem, and the opening for the coupler
       const face = new FacePen(4.5, 5.95, 21.5, 24);
       face.fill(-4.5, 4.5, 5.95, 21.5, STREAM_BLACK);
-      for (const a of [-4.4, 0, 4.4]) face.fill(a - 0.05, a + 0.05, 5.95, 21.5, '#22242a');
-      emblem353(face, 0, 17.95, 6.7, '#eceef0');
-      face.text('EAST JAPAN RAILWAY COMPANY', 1.7, 16.65, 0.42, '#c9ccd2', 3.2);
-      face.quiet(-3.6, 3.6, 16.3, 19);
       face.round(-2.8, 2.8, 5, 7.05, 0.4, '#26282d');
+      if (isOpen(model)) {
+        // both leaves are swung right round, and stand in front of the cheeks
+        face.round(-4.3, 4.3, 7.6, 20.4, 0.4, '#2b2d33');
+        const leaf = (side: number, y: number): [number, number][] => {
+          const [hinge, edge] = [mask353(4.45, y), mask353(4.45, y) - 0.65];
+          return [[along(hinge + 0.25), side * 4.35], [along(edge), side * 8.2], [along(edge - 0.3), side * 8.2], [along(hinge - 0.3), side * 4.35]];
+        };
+        for (const side of [-1, 1]) kit.add(black, tapered(leaf(side, 6), leaf(side, 19.6), 6, 19.6));
+      } else {
+        for (const a of [-4.4, 0, 4.4]) face.fill(a - 0.05, a + 0.05, 5.95, 21.5, '#22242a');
+        emblem353(face, 0, 17.95, 6.7, '#eceef0');
+        face.text('EAST JAPAN RAILWAY COMPANY', 1.7, 16.65, 0.42, '#c9ccd2', 3.2);
+        face.quiet(-3.6, 3.6, 16.3, 19);
+      }
       kit.paste(face.canvas, panel(L, mask353, 4.5, 5.95, 21.5));
 
       // lamps: a strip under the brow of the cheek, and an upright one beside the post

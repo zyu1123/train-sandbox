@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Pier, PierForm } from '../../core/piers';
-import { Assembly, Later, type Model, once, box as solid } from '../drawing/build';
+import { Assembly, type Model, once, box as solid } from '../drawing/build';
+import { Later } from '../drawing/later';
 import type { Paint } from '../drawing/ink';
 import { BRICK, CONCRETE, CUT_STONE, DRESSED_STONE } from './coats';
 

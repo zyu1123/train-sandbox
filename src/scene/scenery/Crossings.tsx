@@ -4,9 +4,6 @@ import { useStore } from '../../app/store';
 import { crossingsOf } from '../../core/crossings';
 import { BLINK, Barriers } from './barriers';
 
-/** A frame that took too long must not have the arms jump. */
-const LONGEST_STEP = 0.05;
-
 /** The barriers and the lamps of the level crossings, which follow the trains. */
 export function Crossings() {
   const invalidate = useThree((s) => s.invalidate);
@@ -25,7 +22,7 @@ export function Crossings() {
     const crossings = crossingsOf(layout.scenery);
     if (!crossings.length && !barriers.crowd.group.children.length) return;
     const now = performance.now() / 1000;
-    const moving = barriers.step(crossings, closed, Math.min(dt, LONGEST_STEP), now);
+    const moving = barriers.step(crossings, closed, dt, now);
     window.clearTimeout(next.current);
     if (moving) invalidate();
     // between two blinks there is nothing to draw

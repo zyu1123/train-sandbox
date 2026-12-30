@@ -6,7 +6,7 @@ import { sampleById } from '../../core/samples';
 import { LONGEST_NAME } from '../../core/save';
 import { LayoutMap } from './LayoutMap';
 import { sendOut, takeIn } from './files';
-import { planOf } from './plans';
+import { usePlan } from './plans';
 
 const when = (time: number): string => {
   const then = new Date(time);
@@ -132,11 +132,12 @@ function Card({ kept }: { kept: Kept }) {
   const onTable = useStore((s) => s.origin?.id === kept.id);
   // what is thrown away does not come back, so it takes a second click
   const [sure, setSure] = useState(false);
-  const { layout, trains } = planOf(kept.data);
+  const plan = usePlan(kept.data);
+  const { board, pieces, trains } = kept.data;
   return (
     <article className="card kept" data-on-table={onTable || undefined}>
       <button className="card-open" onClick={() => openKept(kept.id)} title="铺到桌上">
-        <LayoutMap layout={layout} trains={trains} />
+        <LayoutMap map={plan?.map ?? { board, paths: [] }} trains={plan?.trains} />
         {!naming && <span className="card-name">{kept.name}</span>}
       </button>
       {naming && <NameField kept={kept} />}
@@ -144,7 +145,7 @@ function Card({ kept }: { kept: Kept }) {
         {/* one without a name goes by that already */}
         {!kept.spare && <span className="card-train">{when(kept.time)}</span>}
         <span className="card-train">
-          轨道 {layout.pieces.length} 块{trains.length > 0 && ` · ${trains.length} 列车`}
+          轨道 {pieces.length} 块{trains.length > 0 && ` · ${trains.length} 列车`}
         </span>
       </span>
       {sure ? (

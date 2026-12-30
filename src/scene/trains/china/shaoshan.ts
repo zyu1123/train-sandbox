@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Assembly, bar, box, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
-import { type Car, type FacePen, M, type SidePen, bothSides, slabUp } from '../kit';
+import { SKIN, cells, madeUp } from '../../drawing/makeup';
+import { type Car, type FacePen, M, RAISED, type SidePen, bothSides, slabUp } from '../kit';
 
 /**
  * What the electric engines of the Shaoshan family have in common: a body put
@@ -97,7 +98,7 @@ export function frontSheet(at: number, rows: readonly Row[], plan: (half: number
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
-  return toCreasedNormals(g, crease);
+  return madeUp(toCreasedNormals(g, crease), { nets: [cells(0, rows.length - 1, across - 1, [0, 5, 2, 1])], play: SKIN });
 }
 
 /** The plan of a front whose corners are rounded with radius r. It is flat, or bowed so that it lies `bow` times the square of the distance further back. */
@@ -199,31 +200,33 @@ interface Arms {
  * above the roof: 4.7 folded, about 11.6 against the wire. The usual one stands on one insulator in front and two behind.
  */
 export function pantograph(kit: Assembly, x: number, roof: number, rise: number, glaze: Paint = RED_GLAZE, type: Partial<Arms> = {}): void {
-  const { ahead, lower, upper, knee, strips, feet }: Arms = { ahead: 0, lower: 11.9, upper: 12.55, knee: 1.1, strips: 1.55, feet: [[4.7, 0], [-0.3, 3.5], [-0.3, -3.5]], ...type };
-  const add = (...solids: THREE.BufferGeometry[]) => kit.add(M.steel, ...solids);
-  const [base, head] = [roof + 2.85, roof + rise];
-  const [foot, hinge, lift] = [x + ahead, 0.65 + ahead, base + 0.95];
-  // the knee, from the lengths of the two arms
-  const [ux, uy] = [-hinge, head - 0.35 - lift];
-  const span = Math.hypot(ux, uy);
-  const along = (lower ** 2 - upper ** 2 + span ** 2) / (2 * span);
-  const off = Math.sqrt(lower ** 2 - along ** 2);
-  const [kx, ky] = [x + hinge + (along * ux + off * uy) / span, lift + (along * uy - off * ux) / span];
+  kit.dear(RAISED, () => {
+    const { ahead, lower, upper, knee, strips, feet }: Arms = { ahead: 0, lower: 11.9, upper: 12.55, knee: 1.1, strips: 1.55, feet: [[4.7, 0], [-0.3, 3.5], [-0.3, -3.5]], ...type };
+    const add = (...solids: THREE.BufferGeometry[]) => kit.add(M.steel, ...solids);
+    const [base, head] = [roof + 2.85, roof + rise];
+    const [foot, hinge, lift] = [x + ahead, 0.65 + ahead, base + 0.95];
+    // the knee, from the lengths of the two arms
+    const [ux, uy] = [-hinge, head - 0.35 - lift];
+    const span = Math.hypot(ux, uy);
+    const along = (lower ** 2 - upper ** 2 + span ** 2) / (2 * span);
+    const off = Math.sqrt(lower ** 2 - along ** 2);
+    const [kx, ky] = [x + hinge + (along * ux + off * uy) / span, lift + (along * uy - off * ux) / span];
 
-  for (const [dx, z] of feet) insulator(kit, foot + dx, z, roof, base - 0.1, 0.62, glaze);
-  add(box(7.6, 0.4, 0.5, foot + 2.6, base, 0.7), box(7.6, 0.4, 0.5, foot + 2.6, base, -0.7), box(0.7, 0.45, 7.8, foot - 0.3, base, 0), box(0.6, 0.4, 2, foot + 6.2, base, 0));
-  add(rod(0.62, 3.4, 'z', x + hinge, lift, 0, 12), rod(0.42, 2.6, 'x', foot - 0.6, base + 0.5, 1.3, 8), rod(0.42, 2.6, 'x', foot - 0.6, base + 0.5, -1.3, 8));
-  add(bar([x + hinge, lift, 0], [kx, ky, 0], 0.62), bar([foot + 6.2, base + 0.2, 0.4], [kx + 0.7, ky - 0.85, 0.4], 0.18), bar([kx, ky, 0.4], [kx + 0.7, ky - 0.85, 0.4], 0.3));
-  add(rod(0.32, 2 * knee + 0.4, 'z', kx, ky, 0, 8));
-  // each strip of the shoe ends in a horn that bends down
-  const arc = [[3.9, 0], [5, -0.25], [5.9, -0.85], [6.5, -1.8]];
-  for (const z of [-1, 1]) {
-    add(bar([kx, ky, z * knee], [x, head - 0.45, z * 2.1], 0.36), box(2 * strips + 0.4, 0.22, 0.26, x, head - 0.28, z * 2.5));
-    for (const dx of [-strips, strips]) {
-      arc.slice(1).forEach(([out, down], i) => add(bar([x + dx, head + arc[i][1], z * arc[i][0]], [x + dx, head + down, z * out], 0.24)));
+    for (const [dx, z] of feet) insulator(kit, foot + dx, z, roof, base - 0.1, 0.62, glaze);
+    add(box(7.6, 0.4, 0.5, foot + 2.6, base, 0.7), box(7.6, 0.4, 0.5, foot + 2.6, base, -0.7), box(0.7, 0.45, 7.8, foot - 0.3, base, 0), box(0.6, 0.4, 2, foot + 6.2, base, 0));
+    add(rod(0.62, 3.4, 'z', x + hinge, lift, 0, 12), rod(0.42, 2.6, 'x', foot - 0.6, base + 0.5, 1.3, 8), rod(0.42, 2.6, 'x', foot - 0.6, base + 0.5, -1.3, 8));
+    add(bar([x + hinge, lift, 0], [kx, ky, 0], 0.62), bar([foot + 6.2, base + 0.2, 0.4], [kx + 0.7, ky - 0.85, 0.4], 0.18), bar([kx, ky, 0.4], [kx + 0.7, ky - 0.85, 0.4], 0.3));
+    add(rod(0.32, 2 * knee + 0.4, 'z', kx, ky, 0, 8));
+    // each strip of the shoe ends in a horn that bends down
+    const arc = [[3.9, 0], [5, -0.25], [5.9, -0.85], [6.5, -1.8]];
+    for (const z of [-1, 1]) {
+      add(bar([kx, ky, z * knee], [x, head - 0.45, z * 2.1], 0.36), box(2 * strips + 0.4, 0.22, 0.26, x, head - 0.28, z * 2.5));
+      for (const dx of [-strips, strips]) {
+        arc.slice(1).forEach(([out, down], i) => add(bar([x + dx, head + arc[i][1], z * arc[i][0]], [x + dx, head + down, z * out], 0.24)));
+      }
     }
-  }
-  for (const dx of [-strips, strips]) add(box(0.42, 0.3, 7.9, x + dx, head, 0));
+    for (const dx of [-strips, strips]) add(box(0.42, 0.3, 7.9, x + dx, head, 0));
+  });
 }
 
 /** A horn facing forwards, on a small bracket. */

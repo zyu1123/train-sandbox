@@ -1,7 +1,7 @@
-import type { Livery } from '../../../data/trains';
+import { type Livery, isLong, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { curve, cutaway, over, prow, ring, st } from '../bullet';
+import { curve, cutaway, openAt, over, prow, ring, st } from '../bullet';
 import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, oval, singleArm, slab, slabUp, twin } from '../kit';
 
 /**
@@ -11,6 +11,8 @@ import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, o
  */
 
 const HALF = 10.5;
+/** The number of a train of sixteen, which is of another batch. */
+const LONG = 5057;
 const WHITE = '#f1eee5';
 const BAND = '#343a40';
 const PANEL = '#262c32';
@@ -79,7 +81,7 @@ export function spaced(pen: SidePen, word: string, x: number, y: number, size: n
   [...word].forEach((c, i) => pen.text(c, x + (pen.far ? -1 : 1) * (i - (word.length - 1) / 2) * pitch, y, size, color, undefined, 'wei'));
 }
 
-function side(pen: SidePen, livery: Livery, kind: string): void {
+function side(pen: SidePen, livery: Livery, kind: string, long: boolean): void {
   const L = pen.width;
   const cab = kind === 'cab';
   const at = (d: number): number => L - d;
@@ -117,7 +119,7 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
   const grilles = (starts: number[]): void => starts.forEach((d) => pen.louvre(at(d + 3.9), at(d), 2.4, 4.4, 5, SLATS[0], SLATS[1]));
   const panels = (seams: number[]): void => seams.forEach((d) => pen.line([[at(d), pen.low], [at(d), 6.15]], 0.12, SEAM));
 
-  const code = `${livery.number}`;
+  const code = `${long ? LONG : livery.number}`;
   if (cab) {
     windows(40, 2, 12.8, 9);
     entry(70, 76.6);
@@ -127,8 +129,8 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
     crMark(pen, at(157.4), 13.2, '#eeeae0');
     pen.line([[0, 23.1], [at(50), 23.1]], 0.1, '#b9b6ab');
     outlet(148.6);
-    pen.text(`CR400BF-${code}`, at(55), 8.5, 1.15, '#33383c', undefined, 'hei');
-    pen.text(`ZE ${code}08`, at(144.5), 8.5, 0.85, '#5b6063', undefined, 'hei');
+    pen.text(`CR400BF-${long ? 'A-' : ''}${code}`, at(55), 8.5, 1.15, '#33383c', undefined, 'hei');
+    pen.text(long ? `ZYS ${code}00` : `ZE ${code}08`, at(144.5), 8.5, 0.85, '#5b6063', undefined, 'hei');
     panels([21.4, 31.7, 42.5, 50, 61.4, 67.6, 75.8, 85.8, 96, 102.8, 110.2, 119.6, 126]);
     grilles([53.8, 79.2, 97.6, 104.4, 128.3]);
     pen.fill(at(12.2), at(11.2), 4.6, 5.5, '#3a3d3e');
@@ -187,13 +189,13 @@ export function railwayBadge(kit: Car, hull: Hull, d: number, deep: number, colo
   for (const part of [BADGE.ring, BADGE.rail, BADGE.knob]) kit.add(gold, over(hull.onTop(part.map(([a, v]) => [d + v * deep, a * 1.15] as const)), 0.1));
 }
 
-function face(kit: Car, hull: Hull): void {
+function face(kit: Car, hull: Hull, open = 0): void {
   for (const s of [1, -1] as const) {
     kit.add(paint(GOLD), hull.onSide(LEAF, s));
     kit.add(paint(PANEL), hull.onSide(WINDOW, s).translate(0, 0, s * 0.05));
     kit.add(paint('#56646a'), hull.onSide(PANE, s).translate(0, 0, s * 0.1));
   }
-  kit.add(paint(GOLD), hull.onTop(twin(FRAME)));
+  kit.add(paint(GOLD), hull.onTop(twin(FRAME.map(([d, a]) => [Math.max(d, open), a] as const))));
   kit.add(paint(PANEL), over(hull.onTop(twin(BLACK))));
   kit.add(paint('#4f636c'), over(hull.onTop(twin(GLASS)), 0.1));
   kit.add(paint('#b9c5c6'), over(hull.onTop(twin(HIGH_LAMP)), 0.1));
@@ -211,7 +213,8 @@ function face(kit: Car, hull: Hull): void {
       const d = 26.7 + i;
       kit.lens('tail', over(hull.onTop(on([[d, 7.1], [d + 0.7, 7.16], [d + 0.7, 7.4], [d, 7.34]])), 0.16), true);
     }
-    kit.add(rubber, hull.seam(COUPLER.map(([a, y]) => [s * a, y] as const), 0.13), hull.seam(JOINT.map(([a, y]) => [s * a, y] as const), 0.1));
+    if (!open) kit.add(rubber, hull.seam(COUPLER.map(([a, y]) => [s * a, y] as const), 0.13));
+    kit.add(rubber, hull.seam(JOINT.map(([a, y]) => [s * a, y] as const), 0.1));
     // where the black panel below the windscreen parts from the cowl
     kit.add(seam, over(hull.onTop(on([[7.4, 0], [7.5, 0.6], [8.1, 2.1], [8.6, 2.6], [8.75, 2.55], [8.25, 2], [7.65, 0.55], [7.55, 0]])), 0.1));
   }
@@ -225,15 +228,18 @@ function face(kit: Car, hull: Hull): void {
   kit.add(paint('#dedacf'), slab(prow(CAB / 2 - 4.2, 6.5, 7.6, 18.6), 0.95, 1.95));
 }
 
-export function cr400bf(kind: string, livery: Livery): Car {
+export function cr400bf(model: string, livery: Livery): Car {
+  const kind = plainModel(model);
   const cab = kind === 'cab';
+  const open = openAt('cr400bf', model);
   const L = cab ? CAB : FUXING_MIDDLE;
   return buildStreamliner({
     length: L,
     stations: cab ? NOSE : BODY,
     wells: true,
     hood: '#ddd6c8',
-    side: (pen) => side(pen, livery, kind),
+    open,
+    side: (pen) => side(pen, livery, kind, isLong(model)),
     fit: (kit, hull) => {
       const [dark, plate, grey] = [paint('#4b5157'), paint('#dcd8cd'), paint('#b9b6ab')];
       const x = (d: number): number => L / 2 - d;
@@ -250,7 +256,7 @@ export function cr400bf(kind: string, livery: Livery): Car {
         for (const [d, z] of [[75.3, -0.75], [76.4, 0.75]] as const) kit.add(dark, rod(0.62, 0.1, 'y', x(d), 25.45, z, 18));
         kit.add(dark, hull.onTop([[65, -2.7], [65, 2.7], [68.7, 2.7], [68.7, -2.7]]));
         for (const d of [68, 81, 93.4, 105.6, 119.4, 132, 143.6]) kit.add(dark, slabUp([[x(d) - 0.9, 25.3], [x(d) + 0.9, 25.3], [x(d) - 0.5, 26.1]], 0.14));
-        face(kit, hull);
+        face(kit, hull, open);
         return;
       }
       slabOn(4, 22, 8.4);

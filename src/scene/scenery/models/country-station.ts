@@ -5,7 +5,7 @@ import { FOLK, figure } from '../kit/people';
 import { INKS, slidingDoors } from '../kit/shell';
 import { type Drawing, drawing } from '../kit/sheet';
 import { Site } from '../kit/site';
-import { NAME, clock } from './station';
+import { NAME, clock } from '../kit/station';
 
 /** The station of a village: built of boards when the line came, and hardly changed since. */
 

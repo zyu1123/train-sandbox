@@ -1,7 +1,7 @@
-import type { Livery } from '../../../data/trains';
+import { type Livery, isLong, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
-import { curve, cutaway, over, st } from '../bullet';
+import { curve, cutaway, openAt, over, st } from '../bullet';
 import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, loft, oval, singleArm, slabUp, tapered, twin } from '../kit';
 import { SILICONE, drawnOut, emblem, fin, folded, hood, post, railSign } from './crh';
 import { onNose } from './sifang';
@@ -10,10 +10,13 @@ import { onNose } from './sifang';
  * CRH2A of the first batches, the E2 series of Japan in the colours of China.
  * Its nose and everything on its sides and roof is where photographs of cars 1
  * and 8 from either side, from in front and from above agree that it is; the
- * middle cars are from one photograph of a whole train.
+ * middle cars are from one photograph of a whole train. The first class at the
+ * rear of the CRH2B, which is the same with sixteen cars, is from another.
  */
 
 const HALF = 10.56;
+/** The number of a CRH2B. */
+const LONG = 2115;
 const WHITE = '#f1eee5';
 const BLUE = '#2b5cab';
 const INKED = '#262a2f';
@@ -57,7 +60,11 @@ const LINE_LOW = [...curve([[60, 10.75], [44, 10.7], [38, 10.6], [34.2, 10.5], [
 /** The seam between the nose and the plough, up to where the skirts are bolted on. */
 const SEAM = [[4.6, 3.48], [7, 3.42], [10, 3.47], [15, 3.62], [20, 3.8], [25.3, 4.05]] as const;
 
-function side(pen: SidePen, livery: Livery, kind: string): void {
+/** Which car the drawings of a middle one are of, for the number on it. */
+const CARS_OF_8: Record<string, number> = { green: 7, pan: 6, feed: 5, down: 4, mid: 3, even: 2 };
+const CARS_OF_16: Record<string, number> = { 'green-even': 2, green: 3, both: 4, odd: 5, even: 6, buffet: 8 };
+
+function side(pen: SidePen, livery: Livery, kind: string, long: boolean): void {
   const L = pen.width;
   const cab = kind === 'cab' || kind === 'tail';
   const at = (d: number): number => L - d;
@@ -105,21 +112,22 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
     pen.fill(at(slot + 1.7), at(slot), 5, 5.38, DARK);
   };
   const grilles = (...spans: [number, number][]): void => spans.forEach(([d0, d1]) => pen.louvre(at(d1), at(d0), 1.75, 3.45, 7, '#8d897e', '#dcd9ce'));
-  const code = `${livery.number}`;
+  const code = `${long ? LONG : livery.number}`;
 
   if (cab) {
     // car 8 in front, car 1 behind: they do not have the same windows
     const first = kind === 'cab';
     emblem(pen, [at(42.9), at(36), at(35.7), at(31.5)], 12.55, 2.25, 0.55, [INKED, BLUE]);
-    pen.text(`CRH2A-${code}`, at(38.2), 8.15, 1.15, '#33383c', 5.6, 'hei');
+    pen.text(`CRH2${long ? 'B' : 'A'}-${code}`, at(38.2), 8.15, 1.15, '#33383c', 5.6, 'hei');
     // the crew's door between two rails
     entry(44.2, 3.4, 7.9, 18.7, [0.75, 2.75, 14.2, 17.2]);
     pen.fill(at(46.9), at(45.9), 12, 13.4, '#a3a29a');
     for (const d of [43.65, 48.05]) pen.line([[at(d), 8.5], [at(d), 15.6]], 0.2, '#4d5154');
     entry(52.6);
     if (first) for (let i = 0; i < 6; i++) window(61.7 + 12.26 * i, 9.9);
+    else if (long) for (let i = 0; i < 8; i++) window(63.2 + 7.25 * i, 5);
     else for (let i = 0; i < 5; i++) window(60.9 + 12.15 * i, 9.7);
-    window(first ? 135.6 : 121.5, 5);
+    if (first || !long) window(first ? 135.6 : 121.5, 5);
     if (first) {
       entry(143.3, 6.7, 7.7, 19.6, [2.5, 5, 14.7, 18.3]);
       display(61.3, 0.8);
@@ -134,8 +142,8 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
     [100.2, 95.3, 90.4].forEach((d, i) => drawnOut(pen, '和谐号'[pen.far ? 2 - i : i], at(d), 18.35, 3, 1.26, INKED, 'li'));
     railSign(pen, at(85.9), 17.1, 2.4, 1.9, BLUE);
     pen.disc(at(82.4), 18.2, 0.24, DARK);
-    pen.text(`ZE ${code}0${first ? 0 : 1}  二等座车`, at(first ? 135.2 : 123.6), 8.2, 0.85, '#45494c', undefined, 'hei');
-    pen.text('250km/h  201.4m', at(78.4), 5.95, 0.5, '#6b6e70', undefined, 'hei');
+    pen.text(long && !first ? `ZY ${code}01  一等座车` : `ZE ${code}0${first ? 0 : 1}  二等座车`, at(first ? 135.2 : 123.6), 8.2, 0.85, '#45494c', undefined, 'hei');
+    pen.text(`250km/h  ${long ? 401.4 : 201.4}m`, at(78.4), 5.95, 0.5, '#6b6e70', undefined, 'hei');
     socket(31, 27.3);
     pen.fill(at(47.2), at(46.2), 4.85, 5.35, DARK);
     pen.fill(at(46.7), at(45.5), 1.95, 2.5, DARK);
@@ -148,9 +156,13 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
     return;
   }
 
-  const car = { green: 7, pan: 6, feed: 5, down: 4, mid: 3, even: 2 }[kind];
-  pen.text(`${car === 7 ? 'ZY' : car === 5 ? 'ZEC' : 'ZE'} ${code}0${car}`, at(car === 7 ? 41.4 : 11.6), 8.4, 0.85, '#45494c', undefined, 'hei');
-  pen.text(car === 7 ? '一等座车' : car === 5 ? '二等座车/餐车' : '二等座车', at(car === 7 ? 36.9 : car === 5 ? 17.8 : 16.6), 8.4, 0.75, '#45494c', undefined, 'hei');
+  // whose number it is: in a train of sixteen the dining car has no seats, and cars 2 and 3 are first class
+  const green = kind === 'green' || kind === 'green-even';
+  const kitchen = kind === 'feed' || kind === 'buffet';
+  const car = (long ? CARS_OF_16 : CARS_OF_8)[kind];
+  const [far, words] = kind === 'green' ? [41.4, 36.9] : kind === 'green-even' ? [130.8, 125.6] : [11.6, kitchen ? 17.8 : 16.6];
+  pen.text(`${green ? 'ZY' : kitchen ? (long ? 'CA' : 'ZEC') : 'ZE'} ${code}0${car}`, at(far), 8.4, 0.85, '#45494c', undefined, 'hei');
+  pen.text(green ? '一等座车' : kitchen ? (long ? '餐车' : '二等座车/餐车') : '二等座车', at(words), 8.4, 0.75, '#45494c', undefined, 'hei');
   joints(30.6, 43, 56, 69, 82, 95, 108);
   // the net in front of the fan, and the slats beyond it
   pen.louvre(at(41.6), at(31.4), 1.75, 3.45, 5, '#6d6a62', '#b9b5a9');
@@ -170,15 +182,21 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
     hatch(24, 2);
     return;
   }
-  // the rear door of car 5, the one with the buffet, stands further from the end
-  const rear = kind === 'feed' ? 124.4 : 138.6;
-  entry(rear);
-  display(kind === 'feed' ? 120 : 131.8, 0.8, 18.2);
-  if (kind === 'feed' || kind === 'mid') {
+  // the rear door of the car with the buffet stands further from the end
+  entry(kitchen ? 124.4 : 138.6);
+  if (kind === 'green-even') {
+    entry(0.6);
+    for (let i = 0; i < 17; i++) window(12.65 + 7.25 * i, 5.1);
+    display(13.6, 5.5);
+    display(133.2, 0.9);
+    return;
+  }
+  display(kitchen ? 120 : 131.8, 0.8, 18.2);
+  if (kitchen || kind === 'mid' || kind === 'odd') {
     entry(20.4);
     window(31.2, 4.3);
-    for (let i = 0; i < (kind === 'mid' ? 8 : 5); i++) window(38.2 + 12.25 * i, 9.7);
-    if (kind === 'feed') {
+    for (let i = 0; i < (kitchen ? 5 : 8); i++) window(38.2 + 12.25 * i, 9.7);
+    if (kitchen) {
       window(103.6, 6.9);
       window(115.5, 7.5);
     }
@@ -207,6 +225,8 @@ const BROW = [[22.45, 0], [22.65, 0.9], [23.35, 2], [24.2, 2.95], [25.05, 3.65],
 const PANE = [[20.4, 4.7], [21.8, 5.1], [23.5, 5.42], [25.3, 5.74], [27.2, 6], [28.8, 6.13], [30.4, 6.2], [31, 6.14], [31.3, 5.92], [31.05, 5.62], [29.4, 5.35], [27.4, 5.02], [25, 4.2]] as const;
 const QUARTER = [[25.85, 4.05], [28.15, 3.65], [29.3, 4.25], [30.1, 4.72], [30.85, 5.27], [29.5, 5.08], [28.1, 4.8], [26.9, 4.45]] as const;
 const RED = [[24.1, 2.05], [24.85, 3], [26.35, 3], [25.55, 2.05]] as const;
+/** The lamps beside the nose that the first ten CRH2B were given, like eyes that slant. */
+const EYE = [...curve([[6.55, 3.1], [7.9, 3.4], [9.8, 3.78]], 3), ...curve([[10.5, 4.45], [11.2, 4.95], [12.25, 5.36]], 3), ...curve([[12.25, 5.36], [11, 5.23], [9.9, 4.97], [8.65, 4.64], [7.7, 4.2], [6.95, 3.6], [6.55, 3.1]], 3).slice(1, -1)] as const;
 /** Half the edge of the cover over the coupler, seen from in front, from the top down. */
 const COVER = curve([[0, 9.55], [1.4, 9.5], [2.6, 9.28], [3.6, 8.95], [4.75, 8.3], [5.5, 7.65], [5.85, 6.9], [5.95, 6.1], [5.9, 5.3], [5.7, 4.65], [5.1, 4.15], [4.1, 3.9], [2.2, 3.75], [0, 3.7]], 3);
 /** Half the plough from above at a row of heights: drawn in under the nose, and out again to an upright lip with a ridge in the middle. */
@@ -218,7 +238,7 @@ const PLOUGH = [
   [0.45, [[3.2, 0], [5.4, 1.85], [7.7, 3.6], [10.4, 5.35], [12, 6.55], [13.3, 7.2], [14.3, 7.52], [15.3, 7.71]]],
 ] as const;
 
-function face(kit: Car, hull: Hull): void {
+function face(kit: Car, hull: Hull, open: boolean, eyes: boolean): void {
   const glass = paint('#5b6d74');
   kit.add(paint(BLUE), hull.onTop(twin(PATCH)));
   kit.add(paint('#2a2f34'), over(hull.onTop(twin(GLAZING)), 0.05));
@@ -236,7 +256,12 @@ function face(kit: Car, hull: Hull): void {
     // two lamps to a side behind the upper pane, and a red one beside them
     for (const [d, a] of [[23.95, 0.5], [24.4, 1.45]]) kit.lens('head', over(hull.onTop(oval(d, s * a, 0.72, 0.4, 16)), 0.16));
     kit.lens('tail', over(hull.onTop(on(RED)), 0.16), true);
-    kit.add(rubber, hull.seam(COVER.map(([a, y]) => [s * a, y] as const), 0.16));
+    if (!open) kit.add(rubber, hull.seam(COVER.map(([a, y]) => [s * a, y] as const), 0.16));
+    if (eyes) {
+      kit.add(paint('#4b5054'), hull.onTop(on(EYE)));
+      kit.add(paint('#c9d2d2'), over(hull.onTop(on(EYE.map(([d, a]) => [9.2 + (d - 9.2) * 0.88, 4.25 + (a - 4.25) * 0.74 + (d - 9.2) * 0.04] as const))), 0.06));
+      kit.lens('head', over(hull.onTop(oval(8.7, s * 4.2, 0.62, 0.4, 16)), 0.12));
+    }
     // the wipers rest upright along the posts
     thin([[18.35, s * 3.9, 0.1], [19.4, s * 3.75, 0.32], [21.3, s * 3.65, 0.3]], 0.13);
     thin([[19.7, s * 3.9, 0.2], [21.4, s * 3.65, 0.22], [23, s * 3.4, 0.18]], 0.15);
@@ -245,7 +270,7 @@ function face(kit: Car, hull: Hull): void {
   }
   onNose(kit, hull, { text: '谐', d: 12.3, a: 0, size: 1.9, wide: 1.45 }, '#2b2e31', WHITE);
   // the cover opens down the middle
-  kit.add(fine, hull.seam([[0, 9.5], [0, 8.8], [0, 8], [0, 7.2], [0, 6.4], [0, 5.6], [0, 4.8], [0, 4]], 0.08));
+  if (!open) kit.add(fine, hull.seam([[0, 9.5], [0, 8.8], [0, 8], [0, 7.2], [0, 6.4], [0, 5.6], [0, 4.8], [0, 4]], 0.08));
   const x = (d: number): number => CAB / 2 - d;
   // more heights between those, on curves from the top to the bottom
   const down = PLOUGH[0][1].map((_, i) => ([0, 1] as const).map((k) => curve(PLOUGH.map(([y, half]) => [y, half[i][k]] as const), 3)));
@@ -308,8 +333,9 @@ function cap(kit: Car, x: number, roof: number): void {
   kit.add(paint(WHITE), tapered([[x - 1.4, 1.4], [x + 1.4, 1.4], [x + 1.4, -1.4], [x - 1.4, -1.4]], [[x - 0.8, 0.8], [x + 0.8, 0.8], [x + 0.8, -0.8], [x - 0.8, -0.8]], roof + 1.1, roof + 2.9));
 }
 
-/** The pantograph on its red insulators, which stand on pedestals, with the arrester and the ends of the cable beside it. */
-function current(kit: Car, x: (d: number) => number, roof: number, up: boolean): void {
+/** The pantograph at the rear end of a car, or at the front one if `way` is 1, on its red insulators, which stand on pedestals, with the arrester and the ends of the cable beside it. */
+function current(kit: Car, way: 1 | -1, roof: number, up: boolean): void {
+  const x = (d: number): number => way * (d - MIDDLE / 2);
   const [seat, foot] = [133.4, roof + 1.6];
   const grey = paint('#aaa79d');
   kit.add(paint('#c6c3b9'), box(18, 0.24, 9.4, x(seat), roof - 0.02, 0));
@@ -321,8 +347,8 @@ function current(kit: Car, x: (d: number) => number, roof: number, up: boolean):
     }
   }
   const top = foot + 1.7;
-  if (up) singleArm(kit, x(seat), top, 1, 5.6);
-  else folded(kit, x(seat), top, 1);
+  if (up) singleArm(kit, x(seat), top, -way as 1 | -1, 5.6);
+  else folded(kit, x(seat), top, -way as 1 | -1);
   // an arrester of its own in front, a white one with ribs beside the arm, and bows of white cable
   kit.add(grey, box(1.4, 1.2, 1.4, x(125), roof + 0.5, 2.6));
   post(kit, x(125), roof + 1.1, 2.6, 2);
@@ -336,14 +362,16 @@ function current(kit: Car, x: (d: number) => number, roof: number, up: boolean):
   }
   // where the cable leaves for the car behind
   for (const [z, d] of [[-2.6, 147.6], [0.7, 148.6]] as const) {
-    kit.add(white, rod(0.85, 4.6, 'x', x(d), roof + 1.1, z, 14, 0.62), rod(0.4, 4, 'x', x(d + 3.2), roof + 1, z, 10));
+    kit.add(white, rod(way > 0 ? 0.62 : 0.85, 4.6, 'x', x(d), roof + 1.1, z, 14, way > 0 ? 0.85 : 0.62), rod(0.4, 4, 'x', x(d + 3.2), roof + 1, z, 10));
     kit.add(grey, box(2, 0.9, 1.5, x(d), roof + 0.25, z));
   }
   kit.add(M.steel, bar([x(136.8), foot + 1.9, 2.6], [x(146), roof + 1.3, 0.7], 0.26), bar([x(139.6), roof + 3.5, -2.9], [x(145.2), roof + 1.3, -2.6], 0.24));
 }
 
-export function crh2a(kind: string, livery: Livery): Car {
+export function crh2a(model: string, livery: Livery): Car {
+  const [kind, long] = [plainModel(model), isLong(model)];
   const cab = kind === 'cab' || kind === 'tail';
+  const open = openAt('crh2a', model);
   const L = cab ? CAB : MIDDLE;
   return buildStreamliner({
     length: L,
@@ -351,7 +379,8 @@ export function crh2a(kind: string, livery: Livery): Car {
     wells: true,
     hood: '#b3a384',
     px: cab ? 16 : 12,
-    side: (pen) => side(pen, livery, kind),
+    open,
+    side: (pen) => side(pen, livery, kind, long),
     fit: (kit, hull) => {
       const x = (d: number): number => L / 2 - d;
       const roof = FULL.top;
@@ -363,7 +392,7 @@ export function crh2a(kind: string, livery: Livery): Car {
         kit.add(grip, over(hull.onTop(twin(front)), 0.05));
         strips(kit, hull, 45, 46, 47, 48, 49, 50, 51.5, 53, 55, 57.5, 60, 158.9);
         aerials(kit, hull, x);
-        face(kit, hull);
+        face(kit, hull, !!open, long);
         return;
       }
       strips(kit, hull, 0.2, L - 0.2);
@@ -373,7 +402,15 @@ export function crh2a(kind: string, livery: Livery): Car {
         kit.add(M.grille, rod(0.3, 0.9, 'y', x(149), roof + 0.4, 0, 10));
         return;
       }
-      if (kind === 'pan') return current(kit, x, roof, true);
+      if (kind === 'both') {
+        // one at either end, joined by the cable along the roof
+        for (const way of [1, -1] as const) {
+          current(kit, way, roof, way < 0);
+          cap(kit, way * 44.05, roof);
+        }
+        return cable(kit, x, roof, 32.6, L - 32.6);
+      }
+      if (kind === 'pan') return current(kit, -1, roof, true);
       if (kind === 'feed') {
         cap(kit, x(21.5), roof);
         cable(kit, x, roof, 23, 135);
@@ -384,8 +421,9 @@ export function crh2a(kind: string, livery: Livery): Car {
         cowl(kit, x(0), 1, roof, 19, 3.6);
         cable(kit, x, roof, 18, 120.5);
         cap(kit, x(120.6), roof);
-        return current(kit, x, roof, false);
+        return current(kit, -1, roof, false);
       }
+      if (long) return;
       // the cable goes on to the cars behind, and dips under low covers between two of them
       cable(kit, x, roof, 12, L - 12);
       cowl(kit, x(0), 1, roof, 13, 2);

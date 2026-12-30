@@ -60,6 +60,14 @@ describe('the knocks of the wheels', () => {
     expect(ride(crossing, put(crossing, '0', 200), 300, 3).filter(({ gap }) => gap === 'cross')).toHaveLength(8);
   });
 
+  it('come from no crossing on a turntable: only one of its tracks is there at a time', () => {
+    const table: PlacedPiece = { id: 't', def: 'TT160', pose: pose(-106, 0) };
+    const east: PlacedPiece = { id: 'e', def: 'S280', pose: snapPose(getDef('S280'), 0, portPose(table, 12)) };
+    const topo = buildTopology({ pieces: [table, east] });
+    const knocks = ride(topo, placeTrain(topo, {}, { piece: 't', path: 0, s: 160 }, 114)!.train, 200, 3);
+    expect(knocks.map(({ gap }) => gap)).toEqual(['joint', 'joint', 'joint', 'joint']);
+  });
+
   it('are not there while a train stands', () => {
     const topo = line('S280', 'S280');
     expect(knocksOf(topo, put(topo, '1', 10), 0, AXLES)).toEqual([]);

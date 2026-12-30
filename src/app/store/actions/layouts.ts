@@ -145,6 +145,8 @@ export const layouts: Slice<Doings> = (set, get) => {
     },
 
     bringIn: (files) => {
+      // there is something to be said about it
+      if (get().admiring) get().admire(false);
       const taken: string[] = [];
       let trouble: string | undefined;
       for (const { name: fileName, text } of files) {

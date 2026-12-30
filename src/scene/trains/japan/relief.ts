@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { type Station, halfSection } from '../kit';
+import { LAID, type Makeup, SKIN, SNUG, fused, grid, madeUp, makeupOf, ringFrom } from '../../drawing/makeup';
+import { type Station, halfSection, laidOn } from '../kit';
 
 /**
  * Tools for the fronts of expresses: sections in short, and faces that no row
@@ -65,7 +64,7 @@ export function onRelief(length: number, face: Relief, y0: number, y1: number, i
     const [p, n] = [g.attributes.position, g.attributes.normal];
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * lift, p.getY(i) + n.getY(i) * lift, p.getZ(i) + n.getZ(i) * lift);
   }
-  return g;
+  return madeUp(g, { nets: [0, 1].map((half) => grid(half * (rows + 1) * (columns + 1), rows, columns)), play: lift ? SNUG : SKIN });
 }
 
 /** The whole outline of a section as (z, y), from the lower edge on the +z side over the top to the other. */
@@ -82,7 +81,7 @@ export function ruled(front: [number, number][], back: [number, number][], x1: (
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setIndex(index);
   g.computeVertexNormals();
-  return g;
+  return madeUp(g, { nets: [grid(0, front.length - 1, 1)], play: SKIN });
 }
 
 /** A point of a flat facet: back from the tip, out from the centre line, and up. */
@@ -114,36 +113,45 @@ export function facet(length: number, corners: readonly Corner[], side: 1 | -1, 
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(points.flatMap(() => normal.toArray()), 3));
   g.setIndex(points.slice(2).flatMap((_, i) => [0, i + 1, i + 2]));
-  return g;
+  return madeUp(g, { rings: [ringFrom(0, points.length)] });
 }
 
 /** A surface, such as one through a net of measured points: where it is at two running numbers. */
 export type Surface = (p: number, q: number) => Corner;
 
-/** On a curve that passes through every point (Catmull and Rom): `f` of the way from b to c, with a before them and d behind. */
-const curve = (a: number, b: number, c: number, d: number, f: number): number =>
-  b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+/** How much each of four points in a row counts, `f` of the way from the second to the third, on a curve that passes through them all (Catmull and Rom). */
+const shares = (f: number): [number, number, number, number] => {
+  const [f2, f3] = [f * f, f * f * f];
+  return [f2 - (f + f3) / 2, 1 - 2.5 * f2 + 1.5 * f3, f / 2 + 2 * f2 - 1.5 * f3, (f3 - f2) / 2];
+};
 
 /** The smooth surface through a net of points, straight on beyond its edges. The numbers count its rows and the points along them. */
 export function net(rows: readonly (readonly Corner[])[]): Surface {
-  const last = rows.length - 1;
-  const along = (row: readonly Corner[], q: number, k: number): number => {
-    const i = Math.max(0, Math.min(row.length - 2, Math.floor(q)));
-    const [b, c] = [row[i][k], row[i + 1][k]];
-    return curve(i ? row[i - 1][k] : 2 * b - c, b, c, i + 2 < row.length ? row[i + 2][k] : 2 * c - b, q - i);
-  };
+  // with one more point at either end of a row, and one more row on either side
+  const past = (a: Corner, b: Corner): Corner => [2 * a[0] - b[0], 2 * a[1] - b[1], 2 * a[2] - b[2]];
+  const longer = rows.map((row) => [past(row[0], row[1]), ...row, past(row[row.length - 1], row[row.length - 2])]);
+  const next = (a: Corner[], b: Corner[]): Corner[] => a.map((corner, i) => past(corner, b[i]));
+  const points = Float64Array.from([next(longer[0], longer[1]), ...longer, next(longer[rows.length - 1], longer[rows.length - 2])].flat(2));
+  const wide = longer[0].length;
   return (p, q) => {
-    const i = Math.max(0, Math.min(last - 1, Math.floor(p)));
-    const one = (k: number): number => {
-      const [b, c] = [along(rows[i], q, k), along(rows[i + 1], q, k)];
-      return curve(i ? along(rows[i - 1], q, k) : 2 * b - c, b, c, i + 2 <= last ? along(rows[i + 2], q, k) : 2 * c - b, p - i);
-    };
-    return [one(0), one(1), one(2)];
+    const i = Math.max(0, Math.min(rows.length - 2, Math.floor(p)));
+    const j = Math.max(0, Math.min(wide - 4, Math.floor(q)));
+    const [down, across] = [shares(p - i), shares(q - j)];
+    let [d, a, y] = [0, 0, 0];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const [share, at] = [down[r] * across[c], ((i + r) * wide + j + c) * 3];
+        d += share * points[at];
+        a += share * points[at + 1];
+        y += share * points[at + 2];
+      }
+    }
+    return [d, a, y];
   };
 }
 
 /** Put points of a surface on one side of the vehicle, faces outwards, and stand them `lift` off it. */
-function outwards(length: number, corners: Corner[], index: number[], side: 1 | -1, lift: number): THREE.BufferGeometry {
+function outwards(length: number, corners: Corner[], index: number[], side: 1 | -1, lift: number, { sparse, ...makeup }: Partial<Makeup>): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([d, a, y]) => [length / 2 - d, y, side * a]), 3));
   g.setIndex(index);
@@ -151,12 +159,13 @@ function outwards(length: number, corners: Corner[], index: number[], side: 1 | 
   const [p, n] = [g.attributes.position, g.attributes.normal];
   let out = 0;
   for (let i = 0; i < p.count; i++) out += n.getX(i) * (p.getX(i) - length / 2 + 30) + n.getY(i) * (p.getY(i) - 12) + n.getZ(i) * p.getZ(i);
+  const round = (faces: readonly number[]): number[] => faces.map((_, i) => faces[i - (i % 3) + 2 - (i % 3)]);
   if (out < 0) {
-    g.setIndex(index.map((_, i) => index[i - (i % 3) + 2 - (i % 3)]));
+    g.setIndex(round(index));
     for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
   }
   for (let i = 0; lift && i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * lift, p.getY(i) + n.getY(i) * lift, p.getZ(i) + n.getZ(i) * lift);
-  return g;
+  return madeUp(g, { ...makeup, sparse: sparse && (out < 0 ? round(sparse) : sparse) });
 }
 
 /** A stretch of a surface as a skin, from one pair of running numbers to another, on both sides. */
@@ -172,20 +181,15 @@ export function loft(length: number, on: Surface, [p0, p1]: [number, number], [q
       index.push(at - columns - 2, at - columns - 1, at, at - columns - 2, at, at - 1);
     }
   }
-  return ([1, -1] as const).map((side) => outwards(length, corners, index, side, lift));
+  return ([1, -1] as const).map((side) => outwards(length, corners, index, side, lift, { nets: [grid(0, rows, columns)], play: lift ? SNUG : SKIN }));
 }
 
 /** An outline drawn on a surface in its running numbers, laid on it `lift` off, on both sides. */
 export function draped(length: number, on: Surface, outline: readonly (readonly [number, number])[], lift = 0.06, largest = 0.5): THREE.BufferGeometry[] {
-  const shape = new THREE.Shape(outline.map(([p, q]) => new THREE.Vector2(p, q)));
-  const cut = new TessellateModifier(largest, 12).modify(new THREE.ShapeGeometry(shape, 1));
-  cut.deleteAttribute('normal');
-  cut.deleteAttribute('uv');
-  const flat = mergeVertices(cut, 1e-3);
-  const p = flat.attributes.position;
-  const corners = Array.from({ length: p.count }, (_, i) => on(p.getX(i), p.getY(i)));
-  const index = [...(flat.index as THREE.BufferAttribute).array];
-  return ([1, -1] as const).map((side) => outwards(length, corners, index, side, lift));
+  const laid = laidOn(on, outline, largest);
+  const { index, attributes: { position: p } } = laid;
+  const corners = Array.from({ length: p.count }, (_, i): Corner => [p.getX(i), p.getY(i), p.getZ(i)]);
+  return ([1, -1] as const).map((side) => outwards(length, corners, [...index!.array], side, lift, makeupOf(laid)!));
 }
 
 /** The middle of a front, `half` to either side of the centre line, as one piece to paste a drawing on that was made as seen from in front. */
@@ -195,7 +199,7 @@ export function panel(length: number, face: Relief, half: number, y0: number, y1
   // to the viewer's right is -z
   for (let i = 0; i < p.count; i++) p.setXYZ(i, length / 2 - face(Math.abs(p.getX(i)), p.getY(i) + (y0 + y1) / 2) + lift, p.getY(i) + (y0 + y1) / 2, -p.getX(i));
   g.computeVertexNormals();
-  return g;
+  return madeUp(g, { nets: [grid(0, steps, steps)], play: LAID });
 }
 
 /**
@@ -296,8 +300,7 @@ export function pill(from: Spot, to: Spot, r: number): THREE.BufferGeometry {
 export function bowl(x: number, y: number, z: number, rx: number, ry: number, rz: number): THREE.BufferGeometry {
   const half = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2);
   const back = new THREE.CircleGeometry(1, 20).rotateY(-Math.PI / 2);
-  const g = mergeGeometries([half, back]);
-  return g.scale(rx, ry, rz).translate(x, y, z);
+  return fused(half, back).scale(rx, ry, rz).translate(x, y, z);
 }
 
 /** More points along a line, on a curve that passes through all of those given. */

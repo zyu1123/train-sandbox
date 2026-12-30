@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leastRadius } from '../../app/fleet';
+import { turningOf } from '../../app/fleet';
 import { TRAINS, type Unit, streamlined } from '../../data/trains';
 import { type PlacedPiece, type SceneryItem, type Topology, buildTopology, nearestTrackPoint } from '../layout';
 import { compose, pose } from '../math';
@@ -12,12 +12,12 @@ import { Track } from './kit';
 
 /**
  * Every shape of vehicle there is, and the tightest curve that a train with it
- * gets round. The noses of the fast trains taper, so only the part of a
+ * goes round at its own pace. The noses of the fast trains taper, so only the part of a
  * driving car behind its front bogie is as wide as the car says.
  */
 const SHAPES: (Unit & { reach: [back: number, front: number]; least: number })[] = [];
 for (const type of TRAINS) {
-  const least = leastRadius({ type: type.id, livery: '', cars: type.cars.usual });
+  const least = turningOf({ type: type.id, livery: '', cars: type.cars.usual }).easy;
   const wagons = type.goods?.wagons.map(({ models, shape }) => ({ model: models[0], ...shape })) ?? [];
   for (const unit of [...type.units(type.cars.usual), ...wagons]) {
     const half = unit.length / 2;
@@ -116,7 +116,7 @@ describe('room beside the track', () => {
     const topo = buildTopology({ pieces: track.pieces });
     let most = { reach: 0, car: '' };
     for (const car of shapes) {
-      const own = trackFor(topo, car.least);
+      const own = trackFor(topo, { least: car.least, easy: car.least });
       let { train } = placeTrain(own, {}, { piece: 's1', path: 0, s: 270 }, car.length)!;
       for (let blocked = false; !blocked; ) {
         ({ train, blocked } = advance(own, {}, train, 9));

@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { midOf, nearestOnPiece } from '../core/layout';
+import { buildTopology, midOf, nearestOnPiece } from '../core/layout';
 import { compose, pose } from '../core/math';
-import { getDef } from '../core/pieces';
+import { ADAPTER, getDef } from '../core/pieces';
 import { SAMPLES } from '../core/samples';
+import { Track } from '../core/samples/kit';
 import { inTheWay } from '../core/traffic';
 import { poseOnRoute, trainFits } from '../core/train';
 import { trainType } from '../data/trains';
 import { MOST_TRAINS, othersThan, sim } from './fleet';
-import { chosenTrain, specAtHand, useStore } from './store';
+import { chosenTrain, isBuilding, specAtHand, useStore } from './store';
 
 const s = () => useStore.getState();
 const own = () => chosenTrain(s())!;
@@ -455,24 +456,86 @@ describe('laying the last piece of a ring', () => {
   }
 
   it('pushes the others a little if it does not quite fit, all in one step', () => {
-    almost('S140', 'S72.5', 'S72.5');
-    expect(s().ghost).toMatchObject({ snapped: true, blocked: null, closing: { gap: expect.closeTo(5, 6), pieces: expect.any(Array) } });
+    almost('S140', 'S72.5', 'S70');
+    expect(s().ghost).toMatchObject({ snapped: true, blocked: null, closing: { gap: expect.closeTo(2.5, 6), pieces: expect.any(Array) } });
     const before = s().layout;
     click();
     expect(s().topo.freePorts).toEqual([]);
     expect(s().topo.joints.size).toBe(2 * s().layout.pieces.length);
     expect(new Set(s().layout.pieces.map(({ id }) => id)).size).toBe(before.pieces.length + 1);
     expect(s().layout.pieces.some(({ id }) => id === 'ghost')).toBe(false);
-    expect(s().toast).toMatchObject({ text: '差的 5 mm 匀进了各个接头，接上了', fine: true });
+    expect(s().toast).toMatchObject({ text: '差的 2.5 mm 匀进了各个接头，接上了', fine: true });
     s().undo();
     expect(s().layout).toEqual(before);
   });
 
-  it('takes one that is too long and would lie on the first', () => {
-    almost('S140', 'S70', 'S33', 'S33');
-    expect(s().ghost).toMatchObject({ blocked: null, closing: { gap: expect.closeTo(4, 6) } });
+  it('pulls them together as well if it is a little too short', () => {
+    almost('S140', 'S72.5', 'S33', 'S33');
+    expect(s().ghost).toMatchObject({ blocked: null, closing: { gap: expect.closeTo(1.5, 6), pieces: expect.any(Array) } });
     click();
     expect(s().topo.freePorts).toEqual([]);
+  });
+
+  it('bends nothing for more than that, and cuts a piece to measure if it is asked to', () => {
+    almost('S140', 'S72.5', 'S72.5');
+    expect(s().ghost).toMatchObject({ snapped: true, closing: { gap: expect.closeTo(5, 6), pieces: null, cut: expect.any(Array) } });
+    const before = s().layout;
+    s().makeFit();
+    expect(s().topo.freePorts).toEqual([]);
+    const { pieces } = s().layout;
+    expect(pieces.slice(0, before.pieces.length)).toEqual(before.pieces);
+    expect(pieces.slice(before.pieces.length).every(({ def }) => getDef(def).made)).toBe(true);
+    expect(s().ghost).toBeNull();
+    expect(s().toast).toMatchObject({ text: expect.stringMatching(/^裁了.块正好的/), fine: true });
+    s().undo();
+    expect(s().layout).toEqual(before);
+    // a gap is said to be there if it is left
+    hold('C280-45');
+    if (!s().ghost!.blocked) click();
+    else s().clickTable(0, 0);
+    expect(s().toast?.text).toMatch(/按 T|已经有轨道/);
+  });
+
+  it('cuts it for the track that the piece in hand is held by, if that has two', () => {
+    s().setMode('build');
+    // it may be either of the two that misses by more
+    for (const across of [[286, 287], [287, 286]]) {
+      s().clearTable();
+      const track = new Track();
+      track.line(pose(-400, 0), 'DS280');
+      const ends = buildTopology({ pieces: track.pieces }).freePorts.map(({ pose: at }) => at).filter(({ x }) => x > -200);
+      expect(ends).toHaveLength(2);
+      ends.forEach((end, i) => track.line(compose(end, pose(across[i], 0)), 'S280-PC'));
+      useStore.setState({ layout: { ...s().layout, pieces: track.pieces }, topo: buildTopology({ pieces: track.pieces }) });
+      ends.forEach(({ x, y }, i) => {
+        s().cancel();
+        s().pickPart('DS280');
+        s().pointerAt(x, y);
+        expect(s().ghost?.closing).toMatchObject({ pieces: null, cut: [{ def: `OS${across[i]}-PC`, pose: { x: expect.closeTo(x), y: expect.closeTo(y) } }] });
+        s().makeFit();
+      });
+      // those at the far ends are left
+      expect(s().topo.freePorts).toHaveLength(4);
+    }
+  });
+
+  it('takes an adapter in hand where the two systems meet', () => {
+    s().setMode('build');
+    s().clearTable();
+    s().pickPart('S280');
+    s().pointerAt(-200, 0);
+    s().clickTable(-200, 0);
+    s().pickPart('KS248');
+    const { x, y } = s().topo.freePorts.find(({ ref }) => ref.port === 1)!.pose;
+    s().pointerAt(x, y);
+    expect(s().ghost).toMatchObject({ snapped: true, blocked: 'joint' });
+    s().makeFit();
+    expect(s().ghost).toMatchObject({ snapped: true, blocked: null, piece: { def: ADAPTER.id } });
+    s().clickTable(x, y);
+    // what goes on from there is of the other system
+    s().pickPart('KS248');
+    s().pointerAt(x + 62, y);
+    expect(s().ghost).toMatchObject({ snapped: true, blocked: null });
   });
 
   it('says nothing if it fits, and nothing either if it is far from fitting', () => {
@@ -486,16 +549,16 @@ describe('laying the last piece of a ring', () => {
   });
 
   it('tells by how much it misses where the others cannot give way', () => {
-    almost('S140', 'S72.5', 'S72.5');
+    almost('S140', 'S72.5', 'S70');
     // something stands right beside every piece of it
     const { layout } = s();
     const posts = layout.pieces.flatMap((piece) => [-1, 1].map((side) => ({ id: `${piece.id}${side}`, kind: 'pole', pose: compose(midOf(piece), pose(0, side * 18.5)), variant: 0.5 })));
     useStore.setState({ layout: { ...layout, scenery: posts } });
     hold('C280-45');
-    expect(s().ghost).toMatchObject({ blocked: null, closing: { gap: expect.closeTo(5, 6), pieces: null } });
+    expect(s().ghost).toMatchObject({ blocked: null, closing: { gap: expect.closeTo(2.5, 6), pieces: null } });
     click();
     expect(s().topo.freePorts).toHaveLength(2);
-    expect(said()).toBe('另一头还差 5 mm，没有接上：换一块长短不同的试试');
+    expect(said()).toMatch(/^另一头还差 2.5 mm，没有接上：/);
   });
 });
 
@@ -548,6 +611,52 @@ describe('laying track on a slope', () => {
     s().clickTable(280, 255, { x: 0, y: -1 });
     expect(said()).toContain('要铺在地面上');
     expect(s().layout.pieces).toHaveLength(1);
+  });
+});
+
+describe('only looking at the table', () => {
+  it('puts everything away that is over it, and leaves the rest as it is', () => {
+    s().setMode('build');
+    s().pickPart('S280');
+    s().pointerAt(0, 0);
+    s().hover(s().layout.pieces[0].id);
+    const { layout, view } = s();
+    s().admire(true);
+    expect(s()).toMatchObject({ admiring: true, mode: 'build', tool: { type: 'select' }, ghost: null, selected: null, hovered: null, drawer: null });
+    expect(isBuilding(s())).toBe(false);
+    s().admire(false);
+    expect(s()).toMatchObject({ admiring: false, mode: 'build', tool: { type: 'select' } });
+    expect(isBuilding(s())).toBe(true);
+    expect(s().layout).toBe(layout);
+    expect(s().view).toBe(view);
+  });
+
+  it('goes on from any seat, and Esc leaves that before anything else', () => {
+    s().setSeat('beside');
+    s().toggleDrawer('shed');
+    s().admire(true);
+    expect(s()).toMatchObject({ seat: 'beside', drawer: null });
+    s().setSeat('cab');
+    s().setThrottle(0.4);
+    s().cancel();
+    expect(s()).toMatchObject({ admiring: false, seat: 'cab' });
+    expect(s().trains.find(({ id }) => id === s().chosen)?.throttle).toBe(0.4);
+    s().cancel();
+    expect(s().seat).toBe('table');
+  });
+
+  it('has nothing left to say afterwards that nobody could read', () => {
+    s().admire(true);
+    s().notify('到头了');
+    s().admire(false);
+    expect(s().toast).toBeNull();
+  });
+
+  it('is over when somebody drops a layout on the window', () => {
+    s().admire(true);
+    s().bringIn([{ name: 'a.json', text: 'nothing' }]);
+    expect(s().admiring).toBe(false);
+    expect(said()).toContain('a.json');
   });
 });
 

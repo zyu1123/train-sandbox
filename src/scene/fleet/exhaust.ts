@@ -49,8 +49,8 @@ export class Exhaust {
     if (!stacks.length || !pace || effort < -0.02) return;
     this.wait -= dt;
     const due = this.wait <= 0;
-    // the more exhausts there are, the less often each of them can have its turn
-    if (due) this.wait = stacks[0].kind === 'diesel' ? Math.max(FUMES_EVERY, (stacks.length * FUMES_LAST) / MOST_FUMES) : COCKS_EVERY;
+    // the more exhausts there are, the less often each of them can have its turn, but on the whole just as often as that, however many pictures there are
+    if (due) this.wait = Math.max(this.wait, -dt) + (stacks[0].kind === 'diesel' ? Math.max(FUMES_EVERY, (stacks.length * FUMES_LAST) / MOST_FUMES) : COCKS_EVERY);
 
     for (const { vehicle, kind, at, beat = 7.3, thick } of stacks) {
       const body = this.train.bodyOf(vehicle);

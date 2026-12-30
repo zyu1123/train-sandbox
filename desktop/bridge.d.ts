@@ -1,7 +1,9 @@
 /**
- * What the application does for the page that a page cannot do by itself: it keeps the layouts in a
- * folder, each of them as a file. `bridge.cjs` hands this over. In a browser there is no such thing.
+ * What the application does for the page that a page cannot do by itself. `bridge.cjs` hands it over.
+ * In a browser there is no such thing.
  */
+
+/** It keeps the layouts in a folder, each of them as a file. */
 export interface LayoutFolder {
   read(): Promise<Folder>;
   /**
@@ -34,6 +36,20 @@ export interface LayoutOnDisk {
 /** Where the layouts are now and how many have been taken there, or why they are still where they were. */
 export type Moved = { path: string; count: number } | { trouble: string };
 
+/** It says how much memory it takes up, for the monitor (see src/ui/monitor). */
+export interface MemoryUse {
+  /** Bytes that the scripts of the page have in use. */
+  scripts(): number;
+  processes(): Promise<ProcessUse[]>;
+}
+
+export interface ProcessUse {
+  /** What it is there for, as Electron has it: `Browser` is the application itself, `Tab` the page. */
+  type: string;
+  bytes: number;
+}
+
 declare global {
   var layoutFolder: LayoutFolder | undefined;
+  var memoryUse: MemoryUse | undefined;
 }

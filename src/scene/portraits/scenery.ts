@@ -5,9 +5,9 @@ import { solidMesh } from '../drawing/build';
 import { Crowd } from '../drawing/crowd';
 import { INK } from '../drawing/ink';
 import { placeAt } from '../drawing/look';
-import { variantsOf, wholeLook } from '../scenery/looks';
+import { sitterLook, variantsOf } from '../scenery/looks';
 import { trackModel } from '../track/trackModel';
-import { type Sitting, usePicture } from './album';
+import { type Pause, type Sitting, usePicture } from './album';
 
 /** Pictures of the scenery for the parts box: every look there is, on a sheet of paper, with the track that it belongs to. */
 
@@ -21,11 +21,12 @@ export function useSceneryPortrait(kind: string, look: string): string | null {
   return usePicture(`${kind}:${look}`, () => ({ size: SIZE, sit: () => sit(kind, look) }));
 }
 
-/** The track that runs through it, or along its front as it does along a platform: each a length of 280 mm. */
-function rails({ through, trackside, footprint }: SceneryDef): Pose[] {
+/** The track that runs through it, or along its front as it does along a platform, or on both sides: each a length of 280 mm. */
+function rails({ through, trackside, footprint, island }: SceneryDef): Pose[] {
   if (through) return through.at.map((x) => pose(x, -140, Math.PI / 2));
-  if (trackside && footprint.shape === 'rect') return [pose(-140, footprint.d / 2 + PLATFORM_GAP)];
-  return [];
+  if (!trackside || footprint.shape !== 'rect') return [];
+  const y = footprint.d / 2 + PLATFORM_GAP;
+  return (island ? [y, -y] : [y]).map((at) => pose(-140, at));
 }
 
 /** From the left, and from higher up the flatter it is. */
@@ -35,9 +36,9 @@ function viewOf({ sort, height, footprint }: SceneryDef): THREE.Vector3 {
   return new THREE.Vector3(-0.55, height > 1.5 * wide ? 0.42 : 0.62, 1);
 }
 
-function* sit(kind: string, look: string): Generator<void, Sitting> {
+function* sit(kind: string, look: string): Generator<Pause, Sitting> {
   const def = getSceneryDef(kind);
-  const { model, fit } = wholeLook({ kind, variant: variantsOf(kind).get(look) ?? 0, pose: STANDS });
+  const { model, fit, clear } = sitterLook({ kind, variant: variantsOf(kind).get(look) ?? 0, pose: STANDS });
   const { geometry } = model; // this is where it is made
   yield;
   const crowd = new Crowd();
@@ -53,5 +54,13 @@ function* sit(kind: string, look: string): Generator<void, Sitting> {
   if (fit) box.applyMatrix4(fit);
   const { min, max } = box.applyMatrix4(new THREE.Matrix4().makeRotationY(Math.PI));
   const corners = [min.x, max.x].flatMap((x) => [Math.max(min.y, 0), max.y].flatMap((y) => [min.z, max.z].map((z) => new THREE.Vector3(x, y, z))));
-  return { model: group, corners, from: viewOf(def), clear: () => crowd.dispose() };
+  return {
+    model: group,
+    corners,
+    from: viewOf(def),
+    clear: () => {
+      crowd.dispose();
+      clear();
+    },
+  };
 }

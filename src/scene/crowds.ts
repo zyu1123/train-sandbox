@@ -31,7 +31,8 @@ function isBehindHill({ ray, point }: ThreeEvent<MouseEvent>): boolean {
   const { layout, mode } = useStore.getState();
   const ground = groundOf(layout);
   const sight = ground.isLevel ? null : sightOf(ray);
-  if (!sight || ground.seenAt(sight.x, sight.y, sight.lean).z <= point.y + ON) return false;
+  // it may look down into the pit of a turntable, which the ground knows nothing about
+  if (!sight || ground.seenAt(sight.x, sight.y, sight.lean).z <= Math.max(point.y, 0) + ON) return false;
   return mode !== 'build' || !ground.hides(point.x, -point.z, point.y);
 }
 

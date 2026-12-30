@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bar, box, rod, shade } from '../../../drawing/build';
 import { type Paint, paint } from '../../../drawing/ink';
+import { madeUp } from '../../../drawing/makeup';
 import { type BogieStyle, Car, FacePen, M, type SidePen, bothSides, loft, slab } from '../../kit';
 import { type Place, atEnd, hose, knuckle, onSide, papered, pipe, stretched, wallOf } from '../modern';
 
@@ -217,7 +218,7 @@ function frustum(foot: [number, number, number][], top: [number, number, number]
   g.setAttribute('position', new THREE.Float32BufferAttribute(faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]).flat(), 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(faces.length * 12).fill(0), 2));
   g.computeVertexNormals();
-  return g;
+  return madeUp(g, { rings: faces.map((_, i) => [0, 1, 2, 5].map((at) => 6 * i + at)) });
 }
 
 /** The brakeman's place at the front end: a wheel high up, and a grating to stand on that one steps over to from the ladders. */

@@ -22,11 +22,11 @@ export const middleOf = ({ west, east, south, north }: Board): [x: number, y: nu
 export const holds = ({ west, east, south, north }: Board, x: number, y: number, margin = 0): boolean =>
   x >= west + margin && x <= east - margin && y >= south + margin && y <= north - margin;
 
-/** Half the width of a roadbed. */
-const ROADBED = 10;
+/** Half the width of a roadbed, with a little to spare. */
+const ROADBED = { t: 10, k: 13 };
 
 /** How much of the table a piece takes up to either side of the middle of its track. A hill needs more than a roadbed. */
-export const besideTrack = ({ half = 0, cover = 0 }: PieceDef): number => Math.max(ROADBED, half, cover);
+export const besideTrack = ({ system, half = 0, cover = 0 }: PieceDef): number => Math.max(ROADBED[system], half, cover);
 
 /** No side of the table is shorter or longer than this. */
 export const LEAST = 300;

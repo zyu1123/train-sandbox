@@ -1,5 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
+import { usePace } from '../drawing/pacing';
 import { Studio } from './studio';
 
 /**
@@ -19,7 +20,9 @@ export function PortraitStudio() {
     };
   }, [invalidate]);
   useFrame(({ gl }) => {
-    if (studio.current?.work(gl)) invalidate();
+    if (!studio.current?.work(gl)) return;
+    usePace.getState().pace.excuse();
+    invalidate();
   }, -1);
   return null;
 }

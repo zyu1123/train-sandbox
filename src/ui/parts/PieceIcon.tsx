@@ -1,46 +1,72 @@
-import { SPACING, type Bridge, type PieceDef } from '../../core/pieces';
+import type { ReactNode } from 'react';
+import { type Bridge, type PieceDef, spacingOf } from '../../core/pieces';
 import { pathPoseAt } from '../../core/path';
-import { tracePath } from '../trace';
+import { shedOutline, tracePath } from '../trace';
 
 /** The little pictures of the track in the parts box: bridges from the side, which is how one tells them apart, and everything else from above. */
 
 /** Pixels per millimetre. All that is seen from above is drawn to the same scale, so that sizes compare, unless it would be too large for its place. */
 const SCALE = 0.23;
 const ROOM = { width: 72, height: 42 };
-/** Half the width of a roadbed, with a little paper round it. */
-const MARGIN = 13;
+/** Half the width of a roadbed, with a little paper round it. That of K is broader. */
+const MARGIN = { t: 13, k: 15 };
 
-/** From above: whatever it lies on or in, its bed, and its rails as one line. */
+/** A plan of a piece, which is as large as there is room for. What there is on it, and how far that reaches, is in millimetres, with y down. */
+function Drawn({ def: { frame, bed, system, pit }, reach: [minX, minY, maxX, maxY], children }: { def: PieceDef; reach: readonly [number, number, number, number]; children: ReactNode }) {
+  const scale = Math.min(SCALE, ROOM.width / (maxX - minX), ROOM.height / (maxY - minY));
+  // The units of the viewBox are whole pixels, so that the ink outline is as thick as it is elsewhere. A straight
+  // piece has no height of its own to be outlined in: the frame that nobody sees has.
+  const width = Math.ceil((maxX - minX) * scale);
+  const height = Math.ceil((maxY - minY) * scale);
+  const left = ((minX + maxX) / 2) * scale - width / 2;
+  const top = ((minY + maxY) / 2) * scale - height / 2;
+  return (
+    <svg className="piece-icon" data-system={system} data-frame={frame} data-bed={bed} data-pit={pit} width={width} height={height} viewBox={`${left} ${top} ${width} ${height}`} aria-hidden>
+      <rect x={left} y={top} width={width} height={height} fill="none" />
+      <g transform={`scale(${scale})`}>{children}</g>
+    </svg>
+  );
+}
+
+/** A turntable: the ring with its places, and the bridge over the pit. */
+function TablePlan({ def }: { def: PieceDef }) {
+  const { paths: [{ len }], places = 0, bridge = 0 } = def;
+  const [rim, pit] = [len / 2, bridge / 2];
+  const spokes = Array.from({ length: places }, (_, i) => (i * 2 * Math.PI) / places).map((a) => `M${Math.cos(a) * (pit + 7)} ${Math.sin(a) * (pit + 7)}L${Math.cos(a) * rim} ${Math.sin(a) * rim}`);
+  return (
+    <Drawn def={def} reach={[-rim - 5, -rim - 5, rim + 5, rim + 5]}>
+      <circle className="ring" r={(rim + pit) / 2} strokeWidth={rim - pit} />
+      <path className="places" d={spokes.join('')} />
+      <circle className="floor" r={pit} />
+      <path className="across" d={`M${3 - pit} 0H${pit - 3}`} />
+      <path className="rails" d={`M${-pit} 0H${pit}`} />
+    </Drawn>
+  );
+}
+
+/** From above: whatever it lies on or in, its bed, and its rails as one line. A shed hides the ends of its tracks. */
 function Plan({ def }: { def: PieceDef }) {
-  const { paths, ports, half = 0, cover = 0, frame, bed, kind } = def;
+  const { paths, ports, half = 0, cover = 0, frame, kind, system, shed } = def;
+  const margin = MARGIN[system];
   const spots = paths.flatMap((path) => Array.from({ length: 13 }, (_, i) => pathPoseAt(path, (path.len * i) / 12)));
   const [xs, ys] = [spots.map(({ x }) => x), spots.map(({ y }) => -y)];
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const beside = Math.max(MARGIN, half, cover) + 3;
-  const scale = Math.min(SCALE, ROOM.width / (maxX - minX + 2 * MARGIN), ROOM.height / (maxY - minY + 2 * beside));
-  // The units of the viewBox are whole pixels, so that the ink outline is as thick as it is elsewhere. A straight
-  // piece has no height of its own to be outlined in: the frame that nobody sees has.
-  const width = Math.ceil((maxX - minX + 2 * MARGIN) * scale);
-  const height = Math.ceil((maxY - minY + 2 * beside) * scale);
-  const left = ((minX + maxX) / 2) * scale - width / 2;
-  const top = ((minY + maxY) / 2) * scale - height / 2;
+  const beside = Math.max(margin, half, cover, shed ? 34 : 0) + 3;
   const lines = paths.map((path) => tracePath(path));
   // a deck or a street is as wide as its two halves, and so is a hill
   const under = frame === 'tunnel' ? 'hill' : half ? 'deck' : null;
+  const wide = 2 * Math.max(half, cover, kind === 'double' ? spacingOf(def) / 2 : 0);
   const mouths = frame === 'tunnel' && ports.map(({ pose: { x, y, h } }) => {
     const [dx, dy] = [Math.sin(h) * cover * 0.6, Math.cos(h) * cover * 0.6];
     return `M${x - dx} ${-y - dy}L${x + dx} ${-y + dy}`;
   }).join('');
   return (
-    <svg className="piece-icon" data-frame={frame} data-bed={bed} width={width} height={height} viewBox={`${left} ${top} ${width} ${height}`} aria-hidden>
-      <rect x={left} y={top} width={width} height={height} fill="none" />
-      <g transform={`scale(${scale})`}>
-        {under && lines.map((d, i) => <path key={i} className={under} d={d} strokeWidth={2 * Math.max(half, cover, kind === 'double' ? SPACING / 2 : 0)} />)}
-        {['bed', 'rails'].map((layer) => lines.map((d, i) => <path key={`${layer}${i}`} className={layer} d={d} />))}
-        {kind === 'stop' && <path className="buffers" d={`M${maxX} -13V13`} />}
-        {mouths && <path className="portal" d={mouths} />}
-      </g>
-    </svg>
+    <Drawn def={def} reach={[minX - margin, minY - beside, maxX + margin, maxY + beside]}>
+      {under && lines.map((d, i) => <path key={i} className={under} d={d} strokeWidth={wide} />)}
+      {['bed', 'rails'].map((layer) => lines.map((d, i) => <path key={`${layer}${i}`} className={layer} d={d} />))}
+      {shed ? <path className="roof" d={shedOutline(shed)} /> : kind === 'stop' && <path className="buffers" d={`M${maxX} -13V13`} />}
+      {mouths && <path className="portal" d={mouths} />}
+    </Drawn>
   );
 }
 
@@ -90,7 +116,9 @@ const SIDES: Record<Bridge, (length: number, def: PieceDef) => Side> = {
 const RAIL = 6;
 
 function FromTheSide({ def, frame }: { def: PieceDef; frame: Bridge }) {
-  const { length = 0, tint } = def;
+  const { ports: [from, to], tint } = def;
+  // one under a curve lies along its chord
+  const length = Math.hypot(to.pose.x - from.pose.x, to.pose.y - from.pose.y);
   const { lines, plates, ribs: struts, above, below } = SIDES[frame](length, def);
   const [up, down] = [Math.max(above, RAIL) + 3, below + 3];
   const scale = Math.min(0.44, (ROOM.width - 4) / length, ROOM.height / (up + down));
@@ -110,4 +138,4 @@ function FromTheSide({ def, frame }: { def: PieceDef; frame: Bridge }) {
 
 const isBridge = (frame: PieceDef['frame']): frame is Bridge => !!frame && frame in SIDES;
 
-export const PieceIcon = ({ def }: { def: PieceDef }) => (isBridge(def.frame) ? <FromTheSide def={def} frame={def.frame} /> : <Plan def={def} />);
+export const PieceIcon = ({ def }: { def: PieceDef }) => (isBridge(def.frame) ? <FromTheSide def={def} frame={def.frame} /> : def.places ? <TablePlan def={def} /> : <Plan def={def} />);

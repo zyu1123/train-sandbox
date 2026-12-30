@@ -1,6 +1,6 @@
 import { type PlacedPiece, type Trace, portPose } from './layout';
 import type { Pose } from './math';
-import { type PieceDef, getDef, isSteel } from './pieces';
+import { type PieceDef, type System, getDef, isSteel } from './pieces';
 
 /** What stands under a line that lies above the table. */
 
@@ -16,6 +16,8 @@ export type PierForm = 'post' | 'oval' | 'brick' | 'wide' | 'own';
 /** A pier, at the end of the piece it stands under and facing out of that. */
 export interface Pier extends Pose {
   form: PierForm;
+  /** Which system of track it carries. */
+  system: System;
   /** How far below the bed of the track it ends, because what lies on it is so deep. */
   seat: number;
   /** A truss that hangs below its track stands on a ledge so far down, on the side that the pier faces away from. */
@@ -48,9 +50,11 @@ const formOf = ({ kind, frame, tint }: PieceDef): PierForm => {
 
 /** How far each sort of bridge reaches down below its track where it rests on a pier. */
 const SEATS: Partial<Record<NonNullable<PieceDef['frame']>, number>> = { viaduct: 7, girder: 5, through: 4, trough: 3, pony: 1.9, truss: 2.4, bowed: 2.4 };
+/** The deck under two tracks on one bed. That of K is no more than the bed, unless it is a viaduct. */
+const DECK = 7;
 /** What the legs of an arch stand on in a hollow comes so far up round their feet, above the ground where that is as level as the table. */
 const ROUND_LEGS = 0.4;
-const seatOf = ({ kind, frame, level = 0 }: PieceDef): number => (frame === 'arch' ? level - ROUND_LEGS : frame ? (SEATS[frame] ?? 0) : kind === 'double' ? 7 : 0);
+const seatOf = ({ kind, system, frame, level = 0 }: PieceDef): number => (frame === 'arch' ? level - ROUND_LEGS : frame ? (SEATS[frame] ?? 0) : kind === 'double' && system === 't' ? DECK : 0);
 
 /** Feet are let into the ground until they are at a multiple of this, so that there are not too many sorts of piers. */
 const FOOT_STEP = 3;
@@ -73,7 +77,7 @@ export function piersOf(piece: PlacedPiece, groundAt = LEVEL): Pier[] {
   const form = formOf(def);
   const all = def.ports.map((_, port) => portPose(piece, port)).map((end) => ({ ...end, foot: footOf(end, form, groundAt) }));
   const ends = all.filter(({ z, foot }) => z >= LOWEST_PIER || (def.frame && z - foot >= LOWEST_PIER));
-  const under = (end: Pose & { foot: number }): Pier => ({ ...end, form, seat: seatOf(def), ledge: def.depth, clear: form === 'wide' ? CLEAR_OF_WIDE : (def.legs ?? CLEAR) });
+  const under = (end: Pose & { foot: number }): Pier => ({ ...end, form, system: def.system, seat: seatOf(def), ledge: def.depth, clear: form === 'wide' ? CLEAR_OF_WIDE : (def.legs ?? CLEAR) });
   if (def.kind !== 'double') return ends.map(under);
   // the first two are the ends of one track, and the others those of the track beside it
   const pairs = ends.length === 4 ? [[ends[0], ends[2]], [ends[1], ends[3]]] : ends.length === 2 ? [ends] : [];

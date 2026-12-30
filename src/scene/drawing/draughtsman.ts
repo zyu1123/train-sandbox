@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { PRINT } from '../scenery/kit/sheet';
-import { uRatio } from './ink';
+import { uPage, uRatio } from './ink';
 import { Pass } from './pass';
 import { oneOfEach } from './oneOfEach';
+import { SETTLED, isNear } from './quality';
+import { Shades } from './shades';
+import { SHRINK } from './sheets';
 import { BLOCK, SPREAD, SURVEY } from './survey';
+import { View, Watched } from './view';
 
 /**
  * The second step of a drawing: out of what every material wrote down about
@@ -15,9 +19,9 @@ import { BLOCK, SPREAD, SURVEY } from './survey';
  */
 
 const DRAW = /* glsl */ `
-uniform sampler2D tColour;
-uniform sampler2D tSurface;
-uniform sampler2D tMarks;
+uniform sampler2D tColour;  // and the strokes that belong to the surface
+uniform sampler2D tSurface; // direction, light
+uniform sampler2D tChanges; // how strongly a change of colour is drawn as a line
 uniform sampler2D tDepth;
 uniform sampler2D tBusy;
 uniform vec2 uFine;   // pixels of step one per pixel of the canvas
@@ -59,16 +63,17 @@ float reach(float here, float far) {
 }
 
 /** The colour of the wash at a place, with the strokes that belong to the surface. */
-vec3 washed(vec2 uv, float here, float far, float strokes) {
+vec3 washed(vec2 uv, float here, float far) {
   // past the edge of everything there is only the paper, with a breath of sky on it
   if (here * uClip.y < 1.001) return mix(PAPER, SKY, 0.62 * smoothstep(uSky, uSky + 0.45, uv.y));
-  vec3 wash = textureLod(tColour, uv, 0.0).rgb;
+  vec4 seen = textureLod(tColour, uv, 0.0);
+  vec3 wash = seen.rgb;
   float light = textureLod(tSurface, uv, 0.0).a;
   wash = mix(vec3(luma(wash)), wash, 0.70);          // quiet pigments
   wash = mix(wash, vec3(1.0), 0.10);                 // thin enough for the paper to show
   wash *= mix(vec3(1.0), PAPER / 0.90, 0.75);
   wash *= mix(vec3(0.83, 0.80, 0.77), vec3(1.0), smoothstep(0.05, 0.36, light));
-  return mix(mix(wash, PAPER, 0.62 * far), INK, 0.56 * strokes * (1.0 - 0.8 * far));
+  return mix(mix(wash, PAPER, 0.62 * far), INK, 0.56 * seen.a * (1.0 - 0.8 * far));
 }
 
 /** What is drawn at one spot, which is the middle of a pixel of step one. */
@@ -77,14 +82,16 @@ vec3 drawn(vec2 at, int spot, bool edges, bool changes) {
   float here = nearness(uv);
   float far = farness(here);
   float pen = reach(here, far) * uRatio;
-  vec3 marks = textureLod(tMarks, uv, 0.0).rgb;
+  // Depths are compared as far one way as the other, also where the page ends and
+  // nothing is known of what lies beyond. Else the ground would get a line there.
+  vec2 room = min(at, vec2(textureSize(tDepth, 0)) - at) - 0.5;
   float ink = 0.0;
   if (edges) {
     float behind = 0.0; // something nearer starts within reach of the pen
     for (int i = 0; i < uWides; i++) {
       // Depths are looked up in whole pixels. In between, a flat surface seen at a
       // slant would seem to have steps in it, and get lines it should not have.
-      vec2 way = floor(uWide[spot * uWides + i] * pen + 0.5) * uPixel;
+      vec2 way = clamp(floor(uWide[spot * uWides + i] * pen + 0.5), -room, room) * uPixel;
       behind += smoothstep(0.003, 0.009, (nearness(uv + way) + nearness(uv - way)) / here - 2.0);
     }
     ink = smoothstep(0.08, 0.42, behind / float(uWides));
@@ -96,7 +103,7 @@ vec3 drawn(vec2 at, int spot, bool edges, bool changes) {
     for (int i = 0; i < uFines; i++) {
       vec2 way = uFineWay[spot * uFines + i] * pen;
       if (edges) {
-        vec2 whole = floor(way + 0.5) * uPixel;
+        vec2 whole = clamp(floor(way + 0.5), -room, room) * uPixel;
         before += smoothstep(0.003, 0.009, 2.0 - (nearness(uv + whole) + nearness(uv - whole)) / here);
       }
       way *= uPixel;
@@ -113,11 +120,11 @@ vec3 drawn(vec2 at, int spot, bool edges, bool changes) {
     float ways = float(uFines);
     float inside = 1.0 - smoothstep(0.0, 0.25, before / ways);
     ink = max(ink, 0.88 * inside * smoothstep(0.12, 0.60, crease / ways));
-    ink = max(ink, 0.80 * inside * marks.b * smoothstep(0.12, 0.62, change / ways));
+    ink = max(ink, 0.80 * inside * textureLod(tChanges, uv, 0.0).r * smoothstep(0.12, 0.62, change / ways));
   }
-  ink *= marks.g * (1.0 - 0.70 * far);
+  ink *= 1.0 - 0.70 * far;
   ink *= smoothstep(0.6, 0.8, max(14000.0, 1.2 * uFocus) * here); // the sheet ends somewhere out there, and not with a line
-  return mix(washed(uv, here, far, marks.r), INK, 0.93 * ink);
+  return mix(washed(uv, here, far), INK, 0.93 * ink);
 }
 
 void main() {
@@ -136,7 +143,7 @@ void main() {
     }
     col /= float(uSpots);
   } else {
-    col = washed(uv, here, far, textureLod(tMarks, uv, 0.0).r);
+    col = washed(uv, here, far);
   }
   result = vec4(col, 1.0);
 }
@@ -168,18 +175,30 @@ interface Page {
   height: number;
 }
 
+/** How closely to look at a scene. */
+export interface Care {
+  /** Pixels of step one to each CSS pixel, along a side. */
+  fineness: number;
+  /** What is no larger than so many pixels of step one makes no difference. */
+  speck: number;
+}
+
+/** What step one is written down in. It takes more room than anything else there is, so there is nothing in it that nobody reads. */
+function notebook(): THREE.WebGLRenderTarget {
+  const target = new THREE.WebGLRenderTarget(1, 1, { count: 3, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
+  target.textures[2].format = THREE.RedFormat;
+  return target;
+}
+
 /** Draws a scene in pen and wash. */
 export class InkRenderer {
-  private readonly written = new THREE.WebGLRenderTarget(1, 1, {
-    count: 3,
-    depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType),
-  });
-  private readonly found = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  private readonly written = notebook();
+  private readonly found = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, format: THREE.RGFormat });
   private readonly busy = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   private readonly known = {
     tColour: { value: this.written.textures[0] },
     tSurface: { value: this.written.textures[1] },
-    tMarks: { value: this.written.textures[2] },
+    tChanges: { value: this.written.textures[2] },
     tDepth: { value: this.written.depthTexture },
     uClip: { value: new THREE.Vector2(1, 2) },
   };
@@ -203,8 +222,19 @@ export class InkRenderer {
   private readonly survey = new Pass(SURVEY, this.known);
   private readonly spread = new Pass(SPREAD, { tFound: { value: this.found.texture } });
   private readonly draw = new Pass(DRAW, this.drawing);
+  private readonly view = new View();
+  private readonly shades = new Shades();
+  /** How large the notebook should be, and since when. */
+  private readonly wanted = { across: 1, up: 1, since: 0 };
+  /** Is it of another size for the time being, because somebody pulls at the window? What is in it is stretched a little then, and there has to be one more picture when the page has settled. */
+  isMakeshift = false;
   /** One of everything that there can be in a scene, until it has been drawn once. */
   private first: THREE.Group | null = null;
+  /** How many things had to be drawn for the last picture, with its shadows, and how many triangles in them. */
+  calls = 0;
+  triangles = 0;
+  /** So many of them will be there in the next picture as well, if all goes on like this. */
+  lasting = 0;
 
   /**
    * Have all the shaders made that a picture of this scene can ever need, at
@@ -216,22 +246,19 @@ export class InkRenderer {
     const { scenery, shades } = oneOfEach();
     // they depend on what sort of picture they are for
     gl.setRenderTarget(this.written);
-    const made = [scenery, shades, ...[this.survey, this.spread, this.draw, PRINT].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
+    const made = [scenery, shades, ...[this.survey, this.spread, this.draw, PRINT, ...Object.values(SHRINK)].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
     gl.setRenderTarget(null);
     await Promise.all(made);
     // Direct3D goes over them again when they are really used, and better now than later
     this.first = scenery;
   }
 
-  /**
-   * Draw a page of so many CSS pixels, with `fineness` pixels of step one to
-   * each of them along a side: on the canvas or, if there is something else to
-   * draw on, all over that.
-   */
-  render(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, page: Page, fineness: number, onto: THREE.WebGLRenderTarget | null = null): void {
-    this.fit(page, fineness, onto ?? gl.getDrawingBufferSize(new THREE.Vector2()));
+  /** Draw a page of so many CSS pixels: on the canvas or, if there is something else to draw on, all over that. */
+  render(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, page: Page, { fineness, speck }: Care, onto: THREE.WebGLRenderTarget | null = null): void {
+    this.fit(page, fineness, onto ?? gl.getDrawingBufferSize(new THREE.Vector2()), !onto);
 
     this.known.uClip.value.set(camera.near, camera.far);
+    uPage.value.set(page.width, page.height);
     const spread = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     this.drawing.uFocus.value = focus;
     this.drawing.uView.value = spread * focus;
@@ -241,8 +268,22 @@ export class InkRenderer {
     this.drawing.uSky.value = Math.max(0.5 + Math.tan(Math.asin(down)) / spread, 0.55);
 
     if (this.first) scene.add(this.first);
+    scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    // everything is where it belongs, for all that is drawn from here on
+    scene.matrixWorldAutoUpdate = false;
+    this.view.through(camera, this.written.height, speck);
+    const shaded: THREE.Mesh[] = [];
+    const light = this.lookAt(scene, shaded);
+    // three.js has a way of its own to draw shadows, which is to draw all of them every time
+    gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = false;
+    if (light) this.shades.draw(gl, scene, light, shaded);
     gl.setRenderTarget(this.written);
     gl.render(scene, camera);
+    this.calls = gl.info.render.calls + this.shades.calls;
+    this.triangles = gl.info.render.triangles + this.shades.triangles;
+    this.lasting = this.triangles - this.shades.passing;
+    scene.matrixWorldAutoUpdate = true;
     if (this.first) scene.remove(this.first);
     this.first = null;
     this.survey.draw(gl, this.found);
@@ -251,19 +292,42 @@ export class InkRenderer {
     gl.setRenderTarget(null);
   }
 
-  /** Make everything as large as it has to be for this page. */
-  private fit(page: Page, fineness: number, { width, height }: Page): void {
-    const { written, drawing } = this;
+  /** The pixels that are worked out for a picture. */
+  get size(): Page {
+    const { width, height } = this.written;
+    return { width, height };
+  }
+
+  /** Tell everything that is to be seen from where it is, and gather what throws a shadow. Returns the light. */
+  private lookAt(thing: THREE.Object3D, shaded: THREE.Mesh[]): THREE.DirectionalLight | null {
+    if (!thing.visible) return null;
+    if (thing instanceof Watched) thing.look(this.view);
+    let light = thing instanceof THREE.DirectionalLight ? thing : null;
+    if (thing.castShadow && thing instanceof THREE.Mesh) shaded.push(thing);
+    for (const part of thing.children) light = this.lookAt(part, shaded) ?? light;
+    return light;
+  }
+
+  /** Make everything as large as it has to be for this page, at once or, if it `mayWait`, when the page has settled. */
+  private fit(page: Page, fineness: number, { width, height }: Page, mayWait: boolean): void {
+    const { written, drawing, wanted } = this;
     const screen = width / page.width;
     const ratio = Math.max(fineness, screen);
-    uRatio.value = ratio;
     const [across, up] = [Math.round(page.width * ratio), Math.round(page.height * ratio)];
-    if (written.width === across && written.height === up && drawing.uFine.value.x === across / width) return;
-    written.setSize(across, up);
-    this.found.setSize(Math.ceil(across / BLOCK), Math.ceil(up / BLOCK));
-    this.busy.setSize(Math.ceil(across / BLOCK), Math.ceil(up / BLOCK));
-    drawing.uFine.value.set(across / width, up / height);
-    drawing.uPixel.value.set(1 / across, 1 / up);
+    const now = performance.now();
+    if (wanted.across !== across || wanted.up !== up) Object.assign(wanted, { across, up, since: now });
+    const fits = written.width === across && written.height === up;
+    this.isMakeshift = mayWait && !fits && now - wanted.since < SETTLED && isNear(written.width, across) && isNear(written.height, up);
+    uRatio.value = this.isMakeshift ? written.width / page.width : ratio;
+    const [fineX, fineY] = this.isMakeshift ? [written.width / width, written.height / height] : [across / width, up / height];
+    if ((fits || this.isMakeshift) && drawing.uFine.value.x === fineX && drawing.uFine.value.y === fineY) return;
+    if (!fits && !this.isMakeshift) {
+      written.setSize(across, up);
+      this.found.setSize(Math.ceil(across / BLOCK), Math.ceil(up / BLOCK));
+      this.busy.setSize(Math.ceil(across / BLOCK), Math.ceil(up / BLOCK));
+    }
+    drawing.uFine.value.set(fineX, fineY);
+    drawing.uPixel.value.set(1 / written.width, 1 / written.height);
 
     const places = SPOTS.find(({ from }) => ratio / screen >= from)?.at ?? [[0, 0]];
     places.forEach(([x, y], i) => drawing.uSpot.value[i].set(x / 4, y / 4));
@@ -272,11 +336,13 @@ export class InkRenderer {
     drawing.uFines.value = shareOut(drawing.uFineWay.value, places.length, 0.4);
   }
 
+  /** Give back all that it takes to draw. Should there be anything more to draw after that, it is there again. */
   dispose(): void {
     this.written.dispose();
     this.written.depthTexture?.dispose();
     this.found.dispose();
     this.busy.dispose();
     for (const pass of [this.survey, this.spread, this.draw]) pass.dispose();
+    this.shades.dispose();
   }
 }

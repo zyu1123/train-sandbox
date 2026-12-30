@@ -71,6 +71,21 @@
   }
 }
 
+/* ---- while somebody only looks at the table ---- */
+
+.admiring .toast {
+  top: auto;
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+}
+
+.app:has(.admiring[data-still]) .scene {
+  cursor: none;
+}
+
 .no-picture {
   display: grid;
   height: 100%;

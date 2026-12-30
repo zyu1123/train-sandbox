@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Assembly, bar, box, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
+import { SKIN, cells, madeUp } from '../../drawing/makeup';
 import { type Car, type FacePen, M, SidePen, loft, slabUp } from '../kit';
 import type { Gear, Reach } from '../rods';
 
@@ -64,8 +65,12 @@ export const strip = (points: Point[], high: number, z0: number, z1: number): TH
 export function turned(points: [r: number, x: number][], y: number, z = 0, sides = 48): THREE.BufferGeometry {
   // a lathe wants its points upwards to face outwards
   const line = [...points].reverse().map(([r, x]) => new THREE.Vector2(r, x));
-  return toCreasedNormals(new THREE.LatheGeometry(line, sides), 0.6).rotateZ(-Math.PI / 2).translate(0, y, z);
+  return spun(line, sides).rotateZ(-Math.PI / 2).translate(0, y, z);
 }
+
+/** The same upright. */
+const spun = (line: THREE.Vector2[], sides: number): THREE.BufferGeometry =>
+  madeUp(toCreasedNormals(new THREE.LatheGeometry(line, sides), 0.6), { nets: [cells(0, sides, line.length - 1, [0, 1, 3, 2])], play: SKIN });
 
 /** An outline of (z, y) points, perhaps with openings in it, stretched along x and rounded where it bends only a little. */
 export function drawn(outline: Point[], x0: number, x1: number, holes: Point[][] = []): THREE.BufferGeometry {
@@ -130,7 +135,7 @@ export function button(at: Spot, out: Spot, r: number, thick: number, sides = 14
 
 /** A solid turned about an upright line through (x, z): points are (radius, y), from the foot upwards on the outside. */
 export const lathed = (points: [r: number, y: number][], x: number, z = 0, sides = 24): THREE.BufferGeometry =>
-  toCreasedNormals(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), sides), 0.6).translate(x, 0, z);
+  spun(points.map(([r, y]) => new THREE.Vector2(r, y)), sides).translate(x, 0, z);
 
 /** How to lay things against the cladding of a boiler of radius `r` round a line at height `axis`. */
 export function cladding(axis: number, r: number) {
@@ -428,7 +433,7 @@ export function drape(corners: Spot[]): THREE.BufferGeometry {
   const fan = corners.slice(2).flatMap((corner, i) => [corners[0], corner, corners[i + 1]]);
   g.setAttribute('position', new THREE.Float32BufferAttribute(fan.flat(), 3));
   g.computeVertexNormals();
-  return g;
+  return madeUp(g, { rings: [[0, 2, ...corners.slice(2).map((_, i) => 3 * i + 1)]] });
 }
 
 /** The boiler front of a cab with its two tall windows, at x. */

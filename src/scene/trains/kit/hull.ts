@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, facePolygon } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
+import { LAID, SKIN, cells, fused, grid, madeUp } from '../../drawing/makeup';
 import { Car } from './car';
 import { M } from './materials';
 import { SidePen, bothSides } from './pen';
-import { type Outline, prism } from './solids';
+import { type Outline, laidOn, prism } from './solids';
 
 /** The section of a streamlined body at one distance back from its tip. */
 export interface Station {
@@ -31,32 +31,50 @@ export interface Station {
 
 const FIELDS = ['top', 'bottom', 'half', 'belt', 'e', 'tuck', 'hem', 'hollow', 'swell'] as const;
 
+/** What lies between two stations: of each of the measures how much it is at the first of them and how steep there, and the same at the second. */
+interface Stretch {
+  from: number;
+  to: number;
+  measures: Float64Array;
+}
+
+/** Worked out once for a body, as its surface is asked for many thousands of times. */
+const STRETCHES = new WeakMap<readonly Station[], Stretch[]>();
+
+function stretchesOf(stations: readonly Station[]): Stretch[] {
+  const known = STRETCHES.get(stations);
+  if (known) return known;
+  const all = stations.slice(1).map((b, i) => {
+    const a = stations[i];
+    const [before, after] = [stations[i - 1] ?? a, stations[i + 2]];
+    const measures = FIELDS.flatMap((f) => {
+      // monotone cubic: no bulges between stations
+      const slope = (p: Station, q: Station): number => (q.d === p.d ? 0 : ((q[f] ?? 0) - (p[f] ?? 0)) / (q.d - p.d));
+      const s = slope(a, b);
+      const limit = (m: number): number => (s === 0 || m * s <= 0 ? 0 : Math.sign(s) * Math.min(Math.abs(m), 3 * Math.abs(s)));
+      return [a[f] ?? 0, i ? limit((slope(before, a) + s) / 2) : s, b[f] ?? 0, after ? limit((s + slope(b, after)) / 2) : 0];
+    });
+    return { from: a.d, to: b.d, measures: Float64Array.from(measures) };
+  });
+  STRETCHES.set(stations, all);
+  return all;
+}
+
 /** The section at a distance from the tip, passing smoothly through the stations given. */
-export function stationAt(stations: Station[], d: number): Station {
-  const last = stations.length - 1;
-  if (!last) return { ...stations[0], d };
-  let i = stations.findIndex((s) => s.d >= d);
-  if (i < 0) return { ...stations[last], d };
-  if (i === 0) i = 1;
-  const [a, b] = [stations[i - 1], stations[i]];
-  const before = stations[i - 2] ?? a;
-  const after = stations[i + 1] ?? b;
-  const h = b.d - a.d;
-  const t = (d - a.d) / h;
-  const out = { d } as Station;
-  for (const f of FIELDS) {
-    const [from, to] = [a[f] ?? 0, b[f] ?? 0];
-    // monotone cubic: no bulges between stations
-    const slope = (p: Station, q: Station): number => (q.d === p.d ? 0 : ((q[f] ?? 0) - (p[f] ?? 0)) / (q.d - p.d));
-    const s = slope(a, b);
-    const limit = (m: number): number => (s === 0 || m * s <= 0 ? 0 : Math.sign(s) * Math.min(Math.abs(m), 3 * Math.abs(s)));
-    const ma = i === 1 ? s : limit((slope(before, a) + s) / 2);
-    const mb = i === last ? 0 : limit((s + slope(b, after)) / 2);
-    const t2 = t * t;
-    const t3 = t2 * t;
-    out[f] = (2 * t3 - 3 * t2 + 1) * from + (t3 - 2 * t2 + t) * h * ma + (3 * t2 - 2 * t3) * to + (t3 - t2) * h * mb;
-  }
-  return out;
+export function stationAt(stations: readonly Station[], d: number): Station {
+  const last = stations[stations.length - 1];
+  if (stations.length < 2 || d > last.d) return { ...last, d };
+  const stretches = stretchesOf(stations);
+  let i = 0;
+  while (stretches[i].to < d) i++;
+  const { from, to, measures: m } = stretches[i];
+  const long = to - from;
+  const t = (d - from) / long;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const [a, b, c, e] = [2 * t3 - 3 * t2 + 1, (t3 - 2 * t2 + t) * long, 3 * t2 - 2 * t3, (t3 - t2) * long];
+  const at = (k: number): number => a * m[k] + b * m[k + 1] + c * m[k + 2] + e * m[k + 3];
+  return { d, top: at(0), bottom: at(4), half: at(8), belt: at(12), e: at(16), tuck: at(20), hem: at(24), hollow: at(28), swell: at(32) };
 }
 
 const LOWER = 5;
@@ -98,42 +116,43 @@ export function halfSection(s: Station): [number, number][] {
   return line;
 }
 
+/** Half the width of a section at height y, or -1 where it does not reach. */
+function reachOf(s: Station, y: number): number {
+  if (y < footOf(s) || y > s.top) return -1;
+  if (y < s.bottom) return s.half - s.tuck;
+  if (y <= s.belt) return wallAt(s, (y - s.bottom) / (s.belt - s.bottom));
+  return widthAt(s, (y - s.belt) / (s.top - s.belt));
+}
+
 /** The surface of a streamlined body, for laying things on that have to follow its curves. */
 export class Hull {
+  /** Its sections from the tip back to the last station, close together at the tip. */
+  private sections?: Station[];
+
   constructor(
-    private readonly stations: Station[],
+    private readonly stations: readonly Station[],
     private readonly length: number,
   ) {}
 
   /** Half the width `d` back from the tip at height y, or -1 where the body does not reach. */
   private halfAt(d: number, y: number): number {
-    const s = stationAt(this.stations, d);
-    if (y < footOf(s) || y > s.top) return -1;
-    if (y < s.bottom) return s.half - s.tuck;
-    if (y <= s.belt) return wallAt(s, (y - s.bottom) / (s.belt - s.bottom));
-    return widthAt(s, (y - s.belt) / (s.top - s.belt));
+    return reachOf(stationAt(this.stations, d), y);
   }
 
   /** How far back from the tip the surface is met at height y, z off the centre line. */
   private depthAt(y: number, z: number): number {
-    const reaches = (d: number): boolean => this.halfAt(d, y) >= Math.abs(z);
-    if (reaches(0)) return 0;
-    // from the tip back to the first place that is wide enough: further on the skirts may be cut away
+    const out = Math.abs(z);
     const last = this.stations[this.stations.length - 1].d;
-    let near = 0;
-    let far = last;
-    for (let i = 1; i <= 60; i++) {
-      const d = last * (i / 60) ** 1.7;
-      if (reaches(d)) {
-        far = d;
-        break;
-      }
-      near = d;
-    }
-    if (near === last) return last;
+    this.sections ??= Array.from({ length: 61 }, (_, i) => stationAt(this.stations, last * (i / 60) ** 1.7));
+    // from the tip back to the first place that is wide enough: further on the skirts may be cut away
+    const first = this.sections.findIndex((s) => reachOf(s, y) >= out);
+    if (first < 0) return last;
+    if (!first) return 0;
+    let near = this.sections[first - 1].d;
+    let far = this.sections[first].d;
     for (let i = 0; i < 20; i++) {
       const mid = (near + far) / 2;
-      if (reaches(mid)) far = mid;
+      if (this.halfAt(mid, y) >= out) far = mid;
       else near = mid;
     }
     return far;
@@ -227,24 +246,18 @@ export class Hull {
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
     g.setIndex(index);
-    return g;
+    return madeUp(g, { nets: [grid(0, on.length - 1, 1)], play: LAID });
   }
 
-  /** Cut an outline up fine, move every point onto the body and lift it a hair off the paint. */
+  /** Lay an outline on the body, a hair off the paint. */
   private lay(
     outline: Outline,
     hole: Outline | undefined,
     place: (right: number, up: number) => [number, number, number],
   ): THREE.BufferGeometry {
-    const shape = new THREE.Shape(outline.map(([a, y]) => new THREE.Vector2(a, y)));
-    if (hole) shape.holes.push(new THREE.Path(hole.map(([a, y]) => new THREE.Vector2(a, y))));
-    const cut = new TessellateModifier(0.7, 14).modify(new THREE.ShapeGeometry(shape, 1));
-    cut.deleteAttribute('normal');
-    const g = mergeVertices(cut, 1e-3);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, ...place(p.getX(i), p.getY(i)));
+    const g = laidOn(place, outline, 0.7, hole);
     g.computeVertexNormals();
-    const n = g.attributes.normal;
+    const { position: p, normal: n } = g.attributes;
     for (let i = 0; i < p.count; i++) {
       p.setXYZ(i, p.getX(i) + n.getX(i) * LIFT, p.getY(i) + n.getY(i) * LIFT, p.getZ(i) + n.getZ(i) * LIFT);
     }
@@ -270,18 +283,76 @@ export interface StreamPlan {
   hood?: string;
   /** The body reaches down to the rails and is cut away over its bogies, so that a car without a nose has several stations too. */
   wells?: boolean;
+  /** The cover is off the coupler: the car ends so far back from the tip of its nose, in a dark mouth. All that is laid on it is still measured from the tip. */
+  open?: number;
+  /** Where the upper lip of that mouth juts out over it: the edge of the lip seen from the side, from the mouth to its foremost point. */
+  lip?: Lip;
+  /** The mouth has no lower edge: it goes on in what hangs under the nose. */
+  deep?: boolean;
   px?: number;
 }
 
+type Lip = ReadonlyArray<readonly [d: number, y: number]>;
+
 /** Faces meeting at more than this angle meet in an edge; at less, in a curve. */
 const CREASE = 1.3;
+
+/** How thick the wall of an open nose is, and what is seen inside of it. */
+const LIP = 0.75;
+const MOUTH = paint('#2e2c29', 'bare');
+
+/** A point of half a section: how far out it is, how high, and how far back from the tip. */
+type Spot = [z: number, y: number, d: number];
+
+/** Half a section `d` back from the tip, from its lowest point to its highest. */
+const halfAt = (stations: readonly Station[], d: number): Spot[] => {
+  const half = halfSection(stationAt(stations, d));
+  return [[0, half[0][1], d], ...half.map(([z, y]): Spot => [z, y, d])];
+};
+
+/** The same, drawn in by the thickness of its wall all round, or everywhere but at its foot. */
+function within(half: readonly Spot[], deep?: boolean): Spot[] {
+  const [low, high] = [half[0][1], half[half.length - 1][1]];
+  const [still, wide] = [deep ? low : (low + high) / 2, Math.max(...half.map(([z]) => z))];
+  return half.map(([z, y, d]) => [z * (1 - LIP / wide), still + (y - still) * (1 - LIP / (high - still)), d]);
+}
+
+/** How far behind the mouth the lines along the body have come back to where they are without a lip. */
+const SETTLED = 3;
+
+/**
+ * The sections of a nose whose upper lip juts out over its mouth. Every line
+ * along the body begins where it comes out from under the edge of the lip, or
+ * at the mouth. The first row is the underside of the lip.
+ */
+function lipped(stations: Station[], cuts: readonly number[], open: number, lip: Lip, deep?: boolean): Spot[][] {
+  const [first, last] = [lip[lip.length - 1][0], open + SETTLED];
+  const edge = (d: number): number => {
+    const i = Math.max(lip.findIndex(([x]) => x <= d), 1);
+    const [[x0, y0], [x1, y1]] = [lip[i - 1], lip[i]];
+    return y0 + ((y1 - y0) * (d - x0)) / (x1 - x0);
+  };
+  const begins = halfAt(stations, first).map((_, i) => {
+    for (let d = first; d < open; d += 0.02) if (halfAt(stations, d)[i][1] >= edge(d)) return d;
+    return open;
+  });
+  const at = (d: number, i: number): number => (d >= last ? d : begins[i] + ((last - begins[i]) * (d - first)) / (last - first));
+  const rows = cuts.map((d) => begins.map((_, i) => halfAt(stations, at(d, i))[i]));
+  const rim = within(halfAt(stations, open), deep);
+  // from the wall at its sides the mouth passes into the underside of the lip
+  const inside = rows[0].map(([z, y, d], i): Spot => {
+    const share = Math.min((open - d) / 0.4, 1);
+    return [z * 0.96, y - 0.06, open + 0.3].map((v, k) => rim[i][k] + (v - rim[i][k]) * share) as Spot;
+  });
+  return [inside, ...rows];
+}
 
 /**
  * A car shaped by its cross-sections. The paint is laid on from the side, so
  * anything drawn above the outline, such as a windscreen, wraps over the top.
  */
 export function buildStreamliner(plan: StreamPlan): Car {
-  const { length, stations, wells, px = 12 } = plan;
+  const { length, stations, wells, open, lip, deep, px = 12 } = plan;
   const kit = new Car();
   const full = stations[stations.length - 1];
   const nosed = stations.length > 1 && stations[0].half < full.half;
@@ -289,9 +360,10 @@ export function buildStreamliner(plan: StreamPlan): Car {
   const high = Math.max(...stations.map((s) => s.top));
 
   // at every station, and in between: close together at the tip, where the shape changes fastest
-  const cuts = stations.map((s) => s.d);
+  const first = lip && open ? lip[lip.length - 1][0] : (open ?? stations[0].d);
+  const cuts = stations.map((s) => s.d).filter((d) => d >= first);
+  if (open && cuts[0] > first) cuts.unshift(first);
   const nose = wells ? stations.find((s) => s.half === full.half && s.top === full.top)!.d : full.d;
-  const first = stations[0].d;
   for (let i = 1; nosed && i < 56; i++) {
     const d = first + (nose - first) * (i / 56) ** 1.7;
     if (!stations.some((s) => Math.abs(s.d - d) < 0.4)) cuts.push(d);
@@ -300,38 +372,38 @@ export function buildStreamliner(plan: StreamPlan): Car {
   if (full.d < length) cuts.push(length);
 
   // Each section is closed underneath. The first is drawn once more with no
-  // width at all, which closes the front if the nose is a blunt one.
-  const rows = cuts.map((d): [number, number][] => {
-    const half = halfSection(stationAt(stations, d));
-    return [[0, half[0][1]], ...half];
-  });
-  rows.unshift(rows[0].map(([, y]) => [0, y]));
-  cuts.unshift(first);
+  // width at all, which closes the front if the nose is a blunt one, or as the
+  // edge of the mouth if it is open.
+  const rows = lip && open ? lipped(stations, cuts, open, lip, deep) : cuts.map((d) => halfAt(stations, d));
+  if (!lip || !open) rows.unshift(open ? within(rows[0], deep) : rows[0].map(([, y, d]) => [0, y, d]));
   const per = rows[0].length;
   const drawings = bothSides(length, low, high, px, (pen) => plan.side(pen));
   ([1, -1] as const).forEach((side, k) => {
     const position: number[] = [];
     const uv: number[] = [];
-    const index: number[] = [];
+    // the wall of an open nose meets the outside of it in an edge all round, and is made for itself
+    const [edge, skin]: [number[], number[]] = [[], []];
     rows.forEach((row, r) => {
-      const x = length / 2 - cuts[r];
-      const u = 1 - cuts[r] / length;
-      for (const [z, y] of row) {
-        position.push(x, y, side * z);
-        uv.push(side > 0 ? u : 1 - u, (y - low) / (high - low));
+      for (const [z, y, d] of row) {
+        position.push(length / 2 - d, y, side * z);
+        uv.push(side > 0 ? 1 - d / length : d / length, (y - low) / (high - low));
       }
       if (!r) return;
+      const index = open && r === 1 ? edge : skin;
       for (let i = 0; i < per - 1; i++) {
         const [a, b, c, d] = [(r - 1) * per + i, (r - 1) * per + i + 1, r * per + i + 1, r * per + i];
         if (side > 0) index.push(a, b, c, a, c, d);
         else index.push(a, c, b, a, d, c);
       }
     });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(index);
-    const smooth = toCreasedNormals(g, CREASE);
+    const parts = [edge, skin].filter((index) => index.length).map((index) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(index);
+      return madeUp(toCreasedNormals(g, CREASE), { nets: [cells(0, index.length / 6 / (per - 1), per - 1, side > 0 ? [0, 5, 2, 1] : [0, 4, 1, 2])], play: SKIN });
+    });
+    const smooth = parts.length > 1 ? fused(...parts) : parts[0];
     // the two halves meet along the centre line without a crease
     const [p, n] = [smooth.attributes.position, smooth.attributes.normal];
     for (let i = 0; i < p.count; i++) {
@@ -354,6 +426,10 @@ export function buildStreamliner(plan: StreamPlan): Car {
     const from = (end * length) / 2;
     if (plan.endWall) kit.add(M.bellows, box(1.6, 12.6, 7.2, from + end * 0.8, full.bottom + 8.3, 0));
     else kit.add(hood, prism(inner, Math.min(from, from + end * 1.55), Math.max(from, from + end * 1.55)));
+  }
+  if (open) {
+    kit.add(MOUTH, facePolygon(cap(stationAt(stations, open)), length / 2 - open - 0.25));
+    kit.ahead = first / 2;
   }
   if (!wells) kit.add(M.dark, box(length - (nosed ? full.d * 0.7 : 0) - 4, 1, full.half * 1.5, nosed ? -full.d * 0.3 : 0, full.bottom + 0.9, 0));
   plan.fit(kit, new Hull(stations, length));

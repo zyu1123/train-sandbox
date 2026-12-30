@@ -9,9 +9,9 @@ import type { SignPen } from '../kit/pen';
 import { drawing } from '../kit/sheet';
 import { INKS } from '../kit/shell';
 import { type Kinds, Site, type Spot, each } from '../kit/site';
+import { NAME, busSign } from '../kit/station';
 import { TOWN } from '../kit/town';
 import { motorCar } from '../kit/vehicles';
-import { NAME, busSign } from './station';
 
 /** Roads, and what stands beside them and over them. */
 
@@ -346,9 +346,11 @@ function footbridge(): Site {
 function streetLamp(): Site {
   const b = new Site();
   const steel = paint('#8a948e');
-  b.facing(Math.PI).rod(P.concrete, [0, 0, 0], [0, 1.2, 0], 1, { sides: 8 }).rod(steel, [0, 1.2, 0], [0, 41, 0], 0.55, { to: 0.4, sides: 7 });
   const curve: Spot[] = [[0, 41, 0], [0, 43.4, 1.2], [0, 44.6, 3.6], [0, 44.8, 7]];
-  for (let i = 0; i < 3; i++) b.rod(steel, curve[i], curve[i + 1], 0.38, { sides: 6, open: true });
+  b.facing(Math.PI).afar(2, () => {
+    b.rod(P.concrete, [0, 0, 0], [0, 1.2, 0], 1, { sides: 8 }).rod(steel, [0, 1.2, 0], [0, 41, 0], 0.55, { to: 0.4, sides: 7 });
+    for (let i = 0; i < 3; i++) b.rod(steel, curve[i], curve[i + 1], 0.38, { sides: 6, open: true });
+  }, () => b.block(steel, -0.9, 0.9, 0, 43, -0.9, 0.9, false).dear(2, () => b.rod(steel, [0, 42.6, 0], [0, 44.8, 7], 0.8, { sides: 4, open: true })));
   b.block(steel, -1.1, 1.1, 44.4, 45.6, 6.6, 11.4, false).block(paint('#f4e6b0', 'bare'), -0.8, 0.8, 43.9, 44.4, 7.2, 11, false);
   return b;
 }
@@ -359,7 +361,9 @@ const lens = (colour: string): Paint => paint(colour, 'bare');
 function trafficLight(): Site {
   const b = new Site();
   const [steel, box] = [paint('#8a948e'), paint('#6f7a72')];
-  b.facing(Math.PI).rod(P.concrete, [0, 0, 0], [0, 1, 0], 1, { sides: 8 }).rod(steel, [0, 1, 0], [0, 38, 0], 0.65, { sides: 7 }).rod(steel, [0, 36, 0], [0, 38.4, 13.6], 0.4, { sides: 6 });
+  b.facing(Math.PI).afar(2, () => {
+    b.rod(P.concrete, [0, 0, 0], [0, 1, 0], 1, { sides: 8 }).rod(steel, [0, 1, 0], [0, 38, 0], 0.65, { sides: 7 }).rod(steel, [0, 36, 0], [0, 38.4, 13.6], 0.4, { sides: 6 });
+  }, () => b.block(steel, -0.9, 0.9, 0, 38, -0.9, 0.9, false).dear(2, () => b.rod(steel, [0, 36, 0], [0, 38.4, 13.6], 0.8, { sides: 4, open: true })));
   // it hangs across the road, and looks at those who come along it from the right
   for (const turn of [Math.PI / 2, -Math.PI / 2]) {
     b.at(0, 34.4, 9.6, () => {

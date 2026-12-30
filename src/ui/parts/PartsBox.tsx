@@ -1,15 +1,16 @@
 import { type ReactNode, useState } from 'react';
 import { useStore } from '../../app/store';
-import { type PieceDef, canSlope, getDef } from '../../core/pieces';
-import { type SignalLabel, TINTS, describePiece } from '../labels';
+import { type PieceDef, type System, canSlope, getDef } from '../../core/pieces';
+import { SYSTEMS, type SignalLabel, TINTS, describePiece } from '../labels';
 import { GroundTools } from './GroundTools';
+import { OwnTrack } from './OwnTrack';
 import { PieceIcon } from './PieceIcon';
 import { pulling } from './pulling';
 import { Rules } from './Rules';
 import { SceneryParts } from './SceneryParts';
 import { ShelfNames } from './ShelfNames';
 import { SignalIcon } from './SignalIcon';
-import { LYING, type Lying, SHELVES, bedOn, coloursOf, contents, slopes } from './shelves';
+import { LYING, type Lying, OWN_SHELF, SHELVES, bedOn, coloursOf, contents, slopes } from './shelves';
 
 type Tab = 'track' | 'scenery' | 'ground';
 const TABS: readonly { tab: Tab; name: string; about: string }[] = [
@@ -19,9 +20,9 @@ const TABS: readonly { tab: Tab; name: string; about: string }[] = [
 ];
 
 /** What the box was opened at when it was last put away: that is where it opens again. `colours` has the colour last taken of every bridge that comes in more than one. */
-const kept: { tab: Tab; shelf: string; bed: Lying; colours: Record<string, string> } = { tab: 'track', shelf: 'usual', bed: 'wood', colours: {} };
+const kept: { tab: Tab; system: System; shelf: string; bed: Lying; colours: Record<string, string> } = { tab: 'track', system: 't', shelf: 'usual', bed: 'wood', colours: {} };
 
-function useKept<K extends 'tab' | 'shelf' | 'bed'>(key: K): [(typeof kept)[K], (value: (typeof kept)[K]) => void] {
+function useKept<K extends 'tab' | 'system' | 'shelf' | 'bed'>(key: K): [(typeof kept)[K], (value: (typeof kept)[K]) => void] {
   const [value, set] = useState(kept[key]);
   return [value, (next) => {
     kept[key] = next;
@@ -37,7 +38,7 @@ function Card(props: { held: boolean; onPick(): void; icon: ReactNode; name: str
         <span className="part-name">{props.name}</span>
         <span className="part-detail">
           {props.model && <span className="part-model">{props.model}</span>}
-          {props.detail}
+          <span className="part-about">{props.detail}</span>
         </span>
       </span>
     </button>
@@ -128,21 +129,32 @@ function Group({ title, note, children }: { title: string; note?: string; childr
   );
 }
 
-/** All the track there is, a shelf at a time. */
+/** All the track there is, that of each system by itself and a shelf at a time. */
 function Track() {
+  const [system, setSystem] = useKept('system');
   const [open, setOpen] = useKept('shelf');
   const [bed, setBed] = useKept('bed');
-  const shelf = SHELVES.find(({ id }) => id === open) ?? SHELVES[0];
+  const shelves = SHELVES[system];
+  const shelf = shelves.find(({ id }) => id === open) ?? shelves[0];
   const lying = bedOn(shelf, bed);
   const groups = contents(shelf, bed);
+  const own = shelf.id === OWN_SHELF;
   return (
     <>
+      <div className="segmented wide systems" role="group" aria-label="哪一家的轨道">
+        {(['t', 'k'] as const).map((of) => (
+          <button key={of} aria-pressed={of === system} title={`尺寸和接头照着 ${SYSTEMS[of].range}`} onClick={() => setSystem(of)}>
+            {SYSTEMS[of].name}
+            <span className="maker">{SYSTEMS[of].maker}</span>
+          </button>
+        ))}
+      </div>
       <ShelfNames
         about="哪一类轨道"
-        names={SHELVES.map(({ name }) => name)}
+        names={shelves.map(({ name }) => name)}
         open={shelf.name}
-        onOpen={(name) => setOpen(SHELVES.find((s) => s.name === name)!.id)}
-        across={5}
+        onOpen={(name) => setOpen(shelves.find((s) => s.name === name)!.id)}
+        across={6}
       />
       {shelf.beds && (
         <div className="segmented wide" role="group" aria-label="铺在什么上面">
@@ -153,9 +165,10 @@ function Track() {
           ))}
         </div>
       )}
-      {slopes(groups) && <Slope />}
+      {(own || slopes(groups)) && <Slope />}
       {/* another shelf is seen from its top */}
-      <div key={`${shelf.id}${lying}`} className="parts-list">
+      <div key={`${system}${shelf.id}${lying}`} className="parts-list">
+        {own && <OwnTrack system={system} card={(id) => <TrackPart key={id} def={getDef(id)} />} />}
         {groups.map(({ title, note, parts, signals }) => (
           <Group key={title} title={title} note={note}>
             {parts.map((def) => (

@@ -9,13 +9,17 @@ const open = (drawer: Drawer | null, { drawer: before, view }: State): Partial<S
 });
 
 /** What changes only what is seen: building or running, from where, which drawer is open, what is pointed out, and what is said. */
-export const looking: Slice<'setMode' | 'cancel' | 'notify' | 'dismissToast' | 'setView' | 'setSeat' | 'toggleDrawer' | 'point'> = (set, get) => ({
+export const looking: Slice<'setMode' | 'cancel' | 'notify' | 'dismissToast' | 'setView' | 'setSeat' | 'admire' | 'toggleDrawer' | 'point'> = (set, get) => ({
   setMode: (mode) => {
     dropCursor();
     set((s) => ({ mode, seat: 'table', hovered: null, ...EMPTY_HANDS, ...open(null, s) }));
   },
 
   cancel: () => {
+    if (get().admiring) {
+      get().admire(false);
+      return;
+    }
     if (get().drawer) {
       set((s) => open(null, s));
       return;
@@ -45,6 +49,12 @@ export const looking: Slice<'setMode' | 'cancel' | 'notify' | 'dismissToast' | '
     // nobody builds from a seat in the train
     if (seat !== 'table' && get().mode === 'build') get().setMode('run');
     set({ seat });
+  },
+
+  admire: (on) => {
+    dropCursor();
+    // what has been said meanwhile was not to be seen, and is old news
+    set((s) => ({ admiring: on, hovered: null, toast: null, ...(on && { ...EMPTY_HANDS, ...open(null, s) }) }));
   },
 
   toggleDrawer: (drawer, adding) => {

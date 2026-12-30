@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { REACH } from '../../core/bend';
+import { EASY } from '../../core/bend';
 import { pathPoseAt } from '../../core/path';
-import { type PieceDef, SPACING, isSteel } from '../../core/pieces';
+import { type PieceDef, isSteel, spacingOf } from '../../core/pieces';
 import type { Assembly } from '../drawing/build';
 import { bridge } from './bridges';
 import { CONCRETE, DRESSED_STONE, HILLSIDE, MASONRY, SOOT } from './coats';
@@ -14,10 +14,12 @@ import { type Profile, bank, between, box, loft, moveTo, placesOn, sweep } from 
  */
 
 /** A concrete deck under the ballast, with a wall and a way for cables along either edge, and the beam that all of it rests on. */
-function deck(kit: Assembly, { paths: [path], kind, half = 0 }: PieceDef): THREE.BufferGeometry[] {
+function deck(kit: Assembly, def: PieceDef): THREE.BufferGeometry[] {
+  const { paths: [path], kind, half = 0 } = def;
   const double = kind === 'double';
   // u runs to the left of the first track, and the second one lies to its right
-  const [middle, reach] = double ? [-SPACING / 2, SPACING / 2 + half] : [0, half];
+  const beside = double ? spacingOf(def) / 2 : 0;
+  const [middle, reach] = [-beside, beside + half];
   const floor = sweep(path, box(reach, -2.4, 0, middle));
   kit.add(CONCRETE, floor, sweep(path, double ? bank(20, 29, -7, -2.4, middle) : box(8.5, -7, -2.4)));
   const walls = [1, -1].map((side) => {
@@ -59,13 +61,14 @@ const ridge = (middle: number, half: number, crest: number, rough = (_i: number)
  * dressed stone round each mouth. A double line shares one wide bore. Returns
  * the outside of the hill, for showing where the whole of it would lie.
  */
-function tunnel(kit: Assembly, { paths: [path], cover = 0, kind }: PieceDef): THREE.BufferGeometry {
+function tunnel(kit: Assembly, def: PieceDef): THREE.BufferGeometry {
+  const { paths: [path], cover = 0, kind } = def;
   const double = kind === 'double';
-  const middle = double ? -SPACING / 2 : 0;
-  const half = cover + (double ? SPACING / 2 : 0);
+  const beside = double ? spacingOf(def) / 2 : 0;
+  const [middle, half] = [-beside, cover + beside];
   const [low, high] = double ? [57, 70] : [53, 66];
   // Wide enough for the corners of a long car, which swing out on a curve, and high enough for its pantograph.
-  const [wide, spring, top] = double ? [36.6, 23, 50] : [REACH + 0.4, 26, 46];
+  const [wide, spring, top] = double ? [36.6, 23, 50] : [EASY.reach + 0.4, 26, 46];
   const arch = (grow: number): Outline => [
     [middle + wide + grow, 0],
     ...Array.from({ length: 13 }, (_, i): [number, number] => {
@@ -103,8 +106,8 @@ function tunnel(kit: Assembly, { paths: [path], cover = 0, kind }: PieceDef): TH
  */
 export function carry(kit: Assembly, def: PieceDef): THREE.BufferGeometry[] {
   if (def.frame === 'tunnel') return [tunnel(kit, def)];
-  // the deck of a double line is the same on the table, which hides the beams under it
-  if (def.frame === 'viaduct' || (def.kind === 'double' && !isSteel(def))) return deck(kit, def);
+  // the deck of a double line of T is the same on the table, which hides the beams under it
+  if (def.frame === 'viaduct' || (def.kind === 'double' && def.system === 't' && !isSteel(def))) return deck(kit, def);
   bridge(kit, def);
   return [];
 }

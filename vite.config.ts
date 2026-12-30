@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['{src,desktop}/**/*.test.ts'],
+    // some of them lay whole tables or make every model there is, which takes its time where there is much else to do
+    testTimeout: 60_000,
   },
 });

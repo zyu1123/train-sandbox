@@ -1,6 +1,7 @@
 import type { Heard } from '../hearing';
-import { Knob, type Mixer, type Play, type Section } from '../mixer';
+import { type Endless, Knob, type Mixer, type Play, type Section } from '../mixer';
 import type { LoopName, SoundName } from '../recipes';
+import { Valve } from '../valve';
 import type { Doing } from './doing';
 
 /** What the voices of the trains are put together from. */
@@ -23,13 +24,25 @@ export interface Part {
   stop(): void;
 }
 
+/**
+ * Have a value looked at only every 128 samples, which is still some hundreds
+ * of times a second. For each single one of them, all that follows from it
+ * would have to be worked out anew, and that takes three to six times as long.
+ */
+const coarsely = (param: AudioParam): AudioParam => Object.assign(param, { automationRate: 'k-rate' as const });
+
 /** The way that a sound takes from its place on the table to the listener. */
 export class Way {
   /** What goes in here is heard from there. */
   readonly in: GainNode;
   private readonly last: StereoPannerNode;
   private readonly echo: GainNode;
+  private readonly out: Valve;
+  private readonly back: Valve;
   private readonly knobs: Record<'gain' | 'dull' | 'pan' | 'echo', Knob>;
+  /** Until when there is something in there to be heard. */
+  private until = Infinity;
+  private isIdle = true;
 
   constructor(
     readonly mixer: Mixer,
@@ -44,16 +57,29 @@ export class Way {
     this.last = ctx.createStereoPanner();
     this.echo = ctx.createGain();
     this.echo.gain.value = 0;
-    this.in.connect(dull).connect(this.last).connect(mixer.bus(section));
-    this.last.connect(this.echo).connect(mixer.tunnel);
-    this.knobs = { gain: new Knob(this.in.gain, 0.05), dull: new Knob(dull.frequency, 0.05), pan: new Knob(this.last.pan, 0.05), echo: new Knob(this.echo.gain, 0.1) };
+    this.in.connect(dull).connect(this.last);
+    this.last.connect(this.echo);
+    this.out = new Valve(this.last, mixer.bus(section));
+    this.back = new Valve(this.echo, mixer.tunnel);
+    this.knobs = { gain: new Knob(this.in.gain, 0.05), dull: new Knob(coarsely(dull.frequency), 0.05), pan: new Knob(coarsely(this.last.pan), 0.05), echo: new Knob(this.echo.gain, 0.1) };
+  }
+
+  /** There is something in there only now and then: from now on, and not after this. */
+  lasts(until: number): void {
+    this.until = until;
+    this.out.let(this.mixer.now < until, this.mixer.now);
   }
 
   turn({ gain, dull, pan }: Heard, echo: number, now: number): void {
-    this.knobs.gain.turn(gain, now);
-    this.knobs.dull.turn(dull, now);
-    this.knobs.pan.turn(pan, now);
-    this.knobs.echo.turn(echo, now);
+    const { knobs, isIdle } = this;
+    this.isIdle = !this.out.let(now < this.until, now);
+    if (this.isIdle) return;
+    if (isIdle) for (const knob of Object.values(knobs)) knob.forget();
+    knobs.gain.turn(gain, now);
+    knobs.dull.turn(dull, now);
+    knobs.pan.turn(pan, now);
+    knobs.echo.turn(echo, now);
+    if (this.back.let(echo > 0, now)) this.mixer.echoes(now);
   }
 
   /** Play something there that is over by itself. */
@@ -62,8 +88,8 @@ export class Way {
   }
 
   close(): void {
-    this.last.disconnect();
-    this.echo.disconnect();
+    this.out.shut();
+    this.back.shut();
   }
 }
 
@@ -72,27 +98,35 @@ const GLIDE = 0.06;
 
 /** So many pure tones, all of which can be turned to another pitch and loudness at any time. */
 export class Bank implements Pick<Part, 'stop'> {
-  private readonly voices: { osc: OscillatorNode; hz: number; loud: Knob }[];
+  private readonly voices: { osc: OscillatorNode; hz: number; loud: Knob; out: Valve }[];
 
   /** `shake` may be something that never lets their pitch come to rest, in hundredths of a semitone. */
   constructor(ctx: BaseAudioContext, count: number, out: AudioNode, shake?: AudioNode) {
     this.voices = Array.from({ length: count }, () => {
       const osc = ctx.createOscillator();
-      shake?.connect(osc.detune);
+      coarsely(osc.frequency);
+      shake?.connect(coarsely(osc.detune));
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      osc.connect(gain).connect(out);
+      osc.connect(gain);
       osc.start();
-      return { osc, hz: 0, loud: new Knob(gain.gain, 0.025) };
+      return { osc, hz: 0, loud: new Knob(gain.gain, 0.025), out: new Valve(gain, out) };
     });
   }
 
-  play(tones: readonly Tone[], now: number): void {
+  /** Returns whether any of them is to be heard. */
+  play(tones: readonly Tone[], now: number): boolean {
+    let sounds = false;
     this.voices.forEach((voice, i) => {
       const { hz, loud } = tones[i];
       // below this there is nothing to be heard, and above it nothing that is pleasant
       const audible = hz > 18 && hz < 9000;
       voice.loud.turn(audible ? loud : 0, now);
+      if (!voice.out.let(audible && loud > 0, now)) {
+        voice.hz = 0;
+        return;
+      }
+      sounds = true;
       if (!audible || Math.abs(hz - voice.hz) < 0.0004 * hz) return;
       const { frequency } = voice.osc;
       if (Math.abs(hz - voice.hz) > GLIDE * voice.hz) {
@@ -101,6 +135,7 @@ export class Bank implements Pick<Part, 'stop'> {
       } else frequency.setTargetAtTime(hz, now, 0.012);
       voice.hz = hz;
     });
+    return sounds;
   }
 
   stop(): void {
@@ -111,33 +146,41 @@ export class Bank implements Pick<Part, 'stop'> {
   }
 }
 
-/** A noise that goes on all the time, as loud and as bright as it is wanted. */
+/** A noise that goes on all the time, as loud and as bright as it is wanted. It is not begun before it is to be heard for the first time. */
 export class Hiss implements Pick<Part, 'stop'> {
-  private readonly source: AudioBufferSourceNode;
+  private source: Endless | null = null;
+  private readonly filter: BiquadFilterNode;
   private readonly bright: Knob;
   private readonly loud: Knob;
+  private readonly out: Valve;
 
-  constructor({ mixer, in: out }: Pick<Way, 'mixer' | 'in'>, loop: LoopName = 'noise', kind: BiquadFilterType = 'lowpass', q = 0.6) {
-    const { ctx } = mixer;
-    this.source = mixer.loop(loop);
-    const filter = ctx.createBiquadFilter();
+  constructor(
+    private readonly way: Pick<Way, 'mixer' | 'in'>,
+    private readonly loop: LoopName = 'noise',
+    kind: BiquadFilterType = 'lowpass',
+    q = 0.6,
+  ) {
+    const { ctx } = way.mixer;
+    const filter = (this.filter = ctx.createBiquadFilter());
     filter.type = kind;
     filter.Q.value = q;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    this.source.connect(filter).connect(gain).connect(out);
-    this.bright = new Knob(filter.frequency, 0.05);
+    filter.connect(gain);
+    this.bright = new Knob(coarsely(filter.frequency), 0.05);
     this.loud = new Knob(gain.gain, 0.05);
+    this.out = new Valve(gain, way.in);
   }
 
   play({ loud, bright }: Noise, now: number): void {
+    if (loud) this.source ??= this.way.mixer.loop(this.loop, this.filter);
     this.loud.turn(loud, now);
+    this.out.let(loud > 0, now);
     if (loud) this.bright.turn(bright, now);
   }
 
   stop(): void {
-    this.source.stop();
-    this.source.disconnect();
+    this.source?.stop();
   }
 }
 

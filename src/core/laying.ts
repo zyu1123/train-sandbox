@@ -1,15 +1,12 @@
 import { type TrackConflict, insideBoard, trackConflict } from './conflict';
 import type { Layout, PlacedPiece } from './layout';
-import { type PieceDef, getDef } from './pieces';
+import { type PieceDef, getDef, isStreet } from './pieces';
 import { sceneryHitsTrack, trackHitsScenery } from './scenery';
 import { wouldDisplace } from './terrain/changes';
 import { groundOf } from './terrain/ground';
 
-/** Beds that are the surface of a street, which lies on the ground. */
-const STREET: readonly PieceDef['bed'][] = ['paved', 'setts', 'lawn'];
-
-/** Is it for the ground only? A hill or a street would hang in the air if it were joined to a line above the table. */
-const staysDown = ({ frame, bed }: PieceDef): boolean => frame === 'tunnel' || STREET.includes(bed);
+/** Is it for the ground only? A hill, a street, a shed or a pit would hang in the air if it were joined to a line above the table. */
+const staysDown = ({ frame, bed, pit, places, shed }: PieceDef): boolean => frame === 'tunnel' || isStreet(bed) || !!(pit || places || shed);
 
 /** The same as trackHitsScenery where there are hills: it depends on how high everything stands, and on what is cut away for the track. */
 function hitsOnHills(piece: PlacedPiece, layout: Layout): boolean {

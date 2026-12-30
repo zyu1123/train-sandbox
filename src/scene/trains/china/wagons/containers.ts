@@ -77,7 +77,7 @@ export const container = (kind: string): Assembly =>
       kit.include(half, new THREE.Matrix4().makeRotationY(angle));
     }
     lid(kit, 0, 0, LOOKS[kind]);
-    return kit;
+    return kit.keep();
   });
 
 const LOADS: Record<string, [string, string]> = { 'flat-0': ['blue', 'blue'], 'flat-1': ['red', 'white'], 'flat-2': ['white', 'blue'] };

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Livery } from '../../../data/trains';
 import { type Assembly, box, rod, shade } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
+import { madeUp } from '../../drawing/makeup';
 import {
   type Car,
   type FacePen,
@@ -172,7 +173,10 @@ function plate(outline: readonly Point[], into: Point): THREE.BufferGeometry {
   const seen = facing > 0 ? outline.map(at).reverse() : outline.map(at);
   const back = seen.map((p) => p.clone().add(at(into)));
   const corners: THREE.Vector3[] = [];
+  const rings: number[][] = [];
   const face = (points: THREE.Vector3[]): void => {
+    const first = corners.length;
+    rings.push([first, ...points.slice(1, -1).map((_, i) => first + 3 * i + 1), first + 3 * points.length - 7]);
     for (let i = 2; i < points.length; i++) corners.push(points[0], points[i - 1], points[i]);
   };
   face(seen);
@@ -184,7 +188,7 @@ function plate(outline: readonly Point[], into: Point): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry().setFromPoints(corners);
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(corners.length * 2), 2));
   g.computeVertexNormals();
-  return g;
+  return madeUp(g, { rings });
 }
 
 /** Below the front of an E233: two white wings swept back round the corners, a dark plough between them, and the coupler in its cut-out. */

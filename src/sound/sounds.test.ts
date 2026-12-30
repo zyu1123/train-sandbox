@@ -7,7 +7,7 @@ import { type Samples, loudness, peakOf } from './tape';
 const steepest = (x: Samples): number => x.reduce((most, v, i) => (i ? Math.max(most, Math.abs(v - x[i - 1])) : 0), 0);
 
 describe('the sounds', () => {
-  it('are all as loud as can be, and end in silence', () => {
+  it('are all as loud as can be, and end in silence', { timeout: 30_000 }, () => {
     const single = KEYS.filter((key) => key !== HALL && !(key in LOOPS));
     expect(single.length).toBeGreaterThan(100);
     for (const key of single) {

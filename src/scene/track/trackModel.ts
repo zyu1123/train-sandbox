@@ -1,64 +1,47 @@
 import * as THREE from 'three';
 import { type PieceDef, getDef } from '../../core/pieces';
-import { Assembly, Later, type Model, joined, orderOf } from '../drawing/build';
-import { TRACK } from '../drawing/look';
+import { Assembly, type Model } from '../drawing/build';
+import { joined, orderOf } from '../drawing/joined';
+import { Later } from '../drawing/later';
 import { bed } from './beds';
 import { rails } from './rails';
+import { shed } from './shed';
 import { carry } from './structures';
-import { box, sweep } from './sweep';
+import { ringAndPit } from './turntable';
 
-/** A solid with nothing on it but where it is and which way it faces, so that it can be joined with others like it. */
-function solidOnly(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', g.attributes.position);
-  out.setAttribute('normal', g.attributes.normal);
-  out.setIndex(orderOf(g));
-  return out;
-}
-
-/** A line of paint along the middle of every way through a set of points. */
-function stripes({ states, form, paths }: PieceDef): THREE.BufferGeometry[] {
-  if (!states) return [];
-  const paint = box(1.3, TRACK.sleeperTop + 0.05, TRACK.sleeperTop + 0.35);
-  // where two ways part, it ends before it comes to the next piece
-  const crossed = form === 'slip' || form === 'scissors';
-  return paths.map((path) => sweep(path, paint, 8, crossed ? path.len - 8 : path.len * 0.84));
-}
+/** All of these as one that has nothing on it but where it is: that is enough for a wash over it. */
+const outlineOf = (solids: readonly THREE.BufferGeometry[]): THREE.BufferGeometry =>
+  joined(solids.map((solid) => new THREE.BufferGeometry().setAttribute('position', solid.attributes.position).setIndex(orderOf(solid))));
 
 /** The model of a kind of piece, in the piece's own frame. Each part of it is made when it is first wanted. */
 class TrackModel {
   /** Everything there is of the piece. */
-  readonly model: Model = new Later(() => this.built.model);
-  private own?: { model: Model; shape: THREE.BufferGeometry };
+  readonly model: Model = new Later(() => {
+    const kit = new Assembly();
+    this.build(kit);
+    return kit.model();
+  });
+  private outline?: THREE.BufferGeometry;
   private bare?: THREE.BufferGeometry;
-  private lines?: THREE.BufferGeometry[];
 
   constructor(private readonly def: PieceDef) {}
 
-  private get built() {
-    if (!this.own) {
-      const kit = new Assembly();
-      const outline = [...bed(kit, this.def), ...rails(kit, this.def), ...carry(kit, this.def)];
-      this.own = { model: kit.model(), shape: joined(outline.map(solidOnly)) };
-    }
-    return this.own;
+  /** Put it together, and return its bed, its rails and the outside of what carries it. */
+  private build(kit: Assembly): THREE.BufferGeometry[] {
+    const { def } = this;
+    return def.places ? ringAndPit(kit, def) : [...bed(kit, def), ...rails(kit, def), ...(def.shed ? shed(kit, def, def.shed) : carry(kit, def))];
   }
 
-  /** Its bed, its rails and the outside of what carries it, without their paint, for a piece that is held or picked out. */
+  /** Only that, without any paint, for a piece that is held or picked out. */
   get shape(): THREE.BufferGeometry {
-    return this.built.shape;
+    return (this.outline ??= outlineOf(this.build(new Assembly())));
   }
 
   /** The same without the hill that is over some pieces: all that there is to be seen of them inside a mountain. */
   get line(): THREE.BufferGeometry {
     if (this.def.frame !== 'tunnel') return this.shape;
     const kit = new Assembly();
-    return (this.bare ??= joined([...bed(kit, this.def), ...rails(kit, this.def)].map(solidOnly)));
-  }
-
-  /** A piece with points in it: a stripe between the rails along each of its paths, to show which way the points lie. */
-  get ways(): THREE.BufferGeometry[] {
-    return (this.lines ??= stripes(this.def));
+    return (this.bare ??= outlineOf([...bed(kit, this.def), ...rails(kit, this.def)]));
   }
 }
 

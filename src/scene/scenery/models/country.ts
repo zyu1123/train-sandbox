@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getSceneryDef } from '../../../core/scenery';
 import { Assembly, box, sheet } from '../../drawing/build';
-import { paint } from '../../drawing/ink';
+import { type Paint, paint } from '../../drawing/ink';
 import { here } from '../kit/country';
 import { fruitTree, stoneLantern } from '../kit/garden';
 import { P, bars, bush, gable, pent, sash } from '../kit/parts';
@@ -111,6 +111,11 @@ function furrows(b: Site, x0: number, x1: number, z0: number, z1: number, count:
   });
 }
 
+/** A row of plants as those see it who are too far off to tell one from the other: so wide at its foot and at its top. */
+function drill(b: Site, coat: Paint, [x0, x1]: readonly [number, number], z: number, [foot, top]: readonly [number, number], v0: number, v1: number): void {
+  b.at(0, 0, 0, () => b.prism(coat, [[z - foot, v0], [z + foot, v0], [z + top, v1], [z - top, v1]], -x1, -x0, false), -Math.PI / 2);
+}
+
 /** Cabbages, leeks, carrots, and beans on poles. */
 function vegetables(): Site {
   const b = new Site();
@@ -118,28 +123,36 @@ function vegetables(): Site {
   b.facing(0).block(EARTH, -X, X, 0, 0.4, -Z, Z, false);
   const [cabbage, heart, leek, white] = [paint('#8a9a5c', 'leaves'), paint('#b9c17c', 'leaves'), paint('#6f8752', 'needles'), paint('#e3dfc4')];
   for (const z of furrows(b, 2, 33, -23, -5, 4)) {
-    for (let i = 0; i < 7; i++) {
-      const x = 4.4 + i * 4.4;
-      b.ball(cabbage, x, 1.7, z, 1.95, 0.95, 1.95, { round: 7, rows: 3, rough: 0.16 }).ball(heart, x, 2.3, z, 1.15, 1, 1.15, { round: 7, rows: 3 });
-    }
+    b.afar(2, () => {
+      for (let i = 0; i < 7; i++) {
+        const x = 4.4 + i * 4.4;
+        b.ball(cabbage, x, 1.7, z, 1.95, 0.95, 1.95, { round: 7, rows: 3, rough: 0.16 }).ball(heart, x, 2.3, z, 1.15, 1, 1.15, { round: 7, rows: 3 });
+      }
+    }, () => drill(b, cabbage, [2.6, 32.6], z, [1.9, 1.2], 1.4, 2.7));
   }
   for (const z of furrows(b, -33, -2, -23, -5, 5, 2)) {
-    for (let i = 0; i < 16; i++) {
-      const x = -31.6 + i * 1.9;
-      b.rod(white, [x, 1.6, z], [x, 2.6, z], 0.32, { sides: 4 });
-      for (const lean of [-0.8, 0.2, 0.9]) b.rod(leek, [x, 2.5, z], [x + lean, 6.4, z + lean * 0.4], 0.3, { to: 0.08, sides: 3, open: true });
-    }
+    b.afar(1, () => {
+      for (let i = 0; i < 16; i++) {
+        const x = -31.6 + i * 1.9;
+        b.rod(white, [x, 1.6, z], [x, 2.6, z], 0.32, { sides: 4 });
+        for (const lean of [-0.8, 0.2, 0.9]) b.rod(leek, [x, 2.5, z], [x + lean, 6.4, z + lean * 0.4], 0.3, { to: 0.08, sides: 3, open: true });
+      }
+    }, () => drill(b, leek, [-32.4, -2.4], z, [0.7, 0.3], 1.6, 5.4));
   }
   for (const z of furrows(b, -33, -2, 0, 22, 5)) {
-    for (let i = 0; i < 13; i++) b.ball(leek, -31.4 + i * 2.4, 2, z, 1.25, 1.2, 1.3, { round: 6, rows: 3, rough: 0.2 });
+    b.afar(2, () => {
+      for (let i = 0; i < 13; i++) b.ball(leek, -31.4 + i * 2.4, 2, z, 1.25, 1.2, 1.3, { round: 6, rows: 3, rough: 0.2 });
+    }, () => drill(b, leek, [-32.6, -2.4], z, [1.3, 0.8], 1.4, 3.1));
   }
   // beans climb on poles that lean against each other
   for (const z of [5, 16]) {
-    b.at(0, 0, 0, () => b.prism(EARTH, [[z - 4, 0.4], [z + 4, 0.4], [z + 2.8, 1.4], [z - 2.8, 1.4]], -33, -2, false), -Math.PI / 2);
-    for (let i = 0; i < 8; i++) {
-      const x = 3.6 + i * 4;
-      for (const s of [-1, 1]) b.rod(paint('#a58d5b'), [x, 1, z + s * 2.6], [x, 12.4, z - s * 0.5], 0.2, { sides: 4 }).ball(P.leaves, x, 4.6 + ((i * 3) % 4), z + s * 1.6, 1.5, 3.2, 0.9, { round: 7, rows: 4, rough: 0.2 });
-    }
+    drill(b, EARTH, [2, 33], z, [4, 2.8], 0.4, 1.4);
+    b.afar(2.8, () => {
+      for (let i = 0; i < 8; i++) {
+        const x = 3.6 + i * 4;
+        for (const s of [-1, 1]) b.rod(paint('#a58d5b'), [x, 1, z + s * 2.6], [x, 12.4, z - s * 0.5], 0.2, { sides: 4 }).ball(P.leaves, x, 4.6 + ((i * 3) % 4), z + s * 1.6, 1.5, 3.2, 0.9, { round: 7, rows: 4, rough: 0.2 });
+      }
+    }, () => drill(b, P.leaves, [2.4, 32.8], z, [2.5, 0.7], 1.2, 9.6));
     b.rod(paint('#a58d5b'), [2.6, 11.4, z], [32.6, 11.4, z], 0.2, { sides: 4 });
   }
   for (const [x, v] of [[-10, 3.1], [8, 3], [20, 3.4]]) b.ball(paint('#c4483a'), x, v, 7.6, 0.4, 0.5, 0.4, { round: 5, rows: 3 });
@@ -182,10 +195,12 @@ function sunflowers(): Site {
       const v = 9.4 + ((k * 5 + i * 3) % 4) * 0.6;
       b.rod(green, [u, 6, z], [u, v, z + 1.2], 0.35, { sides: 4, open: true });
       b.at(u, v, z + 1.4, () => {
-        b.shape(petals, Array.from({ length: 16 }, (_, n): [number, number] => {
-          const [a, r] = [(n / 16) * Math.PI * 2, n % 2 ? 2.4 : 3.2];
-          return [r * Math.cos(a), r * Math.sin(a)];
-        }), 0).disc(heart, 0, 0, 1.05, 0.12, 9);
+        b.afar(1.4, () => {
+          b.shape(petals, Array.from({ length: 16 }, (_, n): [number, number] => {
+            const [a, r] = [(n / 16) * Math.PI * 2, n % 2 ? 2.4 : 3.2];
+            return [r * Math.cos(a), r * Math.sin(a)];
+          }), 0).disc(heart, 0, 0, 1.05, 0.12, 9);
+        }, () => b.disc(petals, 0, 0, 2.9, 0, 6).dear(2, () => b.disc(heart, 0, 0, 1.1, 0.12, 4)));
         b.at(0, 0, 0, () => b.disc(green, 0, 0, 2.6, 0.05, 8), Math.PI);
       }, 0.12 * (((k * 3 + i) % 5) - 2), 0.35);
     }
@@ -212,13 +227,15 @@ function tea(): Site {
   b.facing(Math.PI / 2);
   for (let i = 0; i < rows; i++) {
     const u = Z - 1.5 - (i + 0.5) * wide;
-    const over = (k: number, from: number): [number, number][] => Array.from({ length: 11 }, (_, n) => {
-      const a = from + (n / 10) * (Math.PI - 2 * from);
+    const over = (k: number, from: number, sides = 10): [number, number][] => Array.from({ length: sides + 1 }, (_, n) => {
+      const a = from + (n / sides) * (Math.PI - 2 * from);
       return [u + Math.cos(a) * half * k, 0.6 + Math.sin(a) * high * k];
     });
     // a gap in the middle to walk through
     for (const [w0, w1] of [[-X + 2, -2.4], [2.4, X - 2]]) {
-      b.prism(leaves, over(1, 0), w0 + half, w1 - half, false).prism(young, over(1.02, 0.75), w0 + half * 0.8, w1 - half * 0.8, false);
+      const row = (sides: number, size: number): void => void b.prism(leaves, over(1, 0, sides), w0 + half, w1 - half, false).prism(young, over(size, 0.75, sides - 2), w0 + half * 0.8, w1 - half * 0.8, false);
+      // with fewer corners the young leaves have to lie further out, or the old ones would come through
+      b.afar(1, () => row(10, 1.02), () => row(6, 1.05));
       for (const w of [w0 + half, w1 - half]) b.ball(leaves, u, 0.6, w, half, high, half, { round: 12, rows: 8 });
     }
   }
@@ -283,7 +300,9 @@ function greenhouse(): Site {
     for (let i = 0; i <= 8; i++) {
       const w = -LONG + 0.4 + i * 7.9;
       const line = arch(1.005);
-      for (let k = 0; k + 1 < line.length; k++) b.rod(hoop, [line[k][0], line[k][1], w], [line[k + 1][0], line[k + 1][1], w], 0.2, { sides: 3, open: true });
+      b.dear(2.5, () => {
+        for (let k = 0; k + 1 < line.length; k++) b.rod(hoop, [line[k][0], line[k][1], w], [line[k + 1][0], line[k + 1][1], w], 0.2, { sides: 3, open: true });
+      });
     }
     for (const [turn, w] of [[0, LONG], [Math.PI, LONG]]) {
       b.at(0, 0, 0, () => {

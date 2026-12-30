@@ -1,10 +1,9 @@
 import { type Aspect, type Presence, aspectsOf, barredBy, comesTowards, presenceOf, wayRound } from '../core/interlocking';
 import type { Topology } from '../core/layout';
-import { STAND_OFF, keyOf, signalsOn, wayOver } from '../core/signals';
+import { STAND_OFF, signalsOn, wayOver } from '../core/signals';
 import { trackBeyond, trackUnder } from '../core/traffic';
 import { advance } from '../core/train';
 import { type Minding, type WayAhead, wayAhead } from '../core/way';
-import { trainType } from '../data/trains';
 import { type Moving, type Permit, type Train, holdFor, powerOf, sim, trackOf } from './fleet';
 import type { State } from './store/state';
 
@@ -19,15 +18,25 @@ type Rails = Pick<State, 'topo' | 'switches' | 'held'>;
 /** The way that a train is set to go, or goes. */
 const facingOf = ({ direction }: Train, { v }: Moving): 1 | -1 => (v ? (v > 0 ? 1 : -1) : direction);
 
-/** A train as the signals and the other trains know of it. */
+/** What was found out last about each train, and what it follows from. */
+const known = new WeakMap<Moving, { from: readonly unknown[]; presence: Presence }>();
+
+/** A train as the signals and the other trains know of it. The same as before if it has not moved on, and nothing else has changed. */
 export function presenceFor(train: Train, moving: Moving, { topo, switches }: Rails): Presence {
-  const hold = holdFor(topo, switches, train.id, moving);
-  return presenceOf(trackOf(topo, train.spec), switches, hold, moving.at, facingOf(train, moving), !!moving.v || train.throttle > 0);
+  const { at, claim, v } = moving;
+  const track = trackOf(topo, train.spec);
+  const [facing, going] = [facingOf(train, moving), !!v || train.throttle > 0];
+  const from = [train.id, track, switches, at, claim, facing, going];
+  const last = known.get(moving);
+  if (last && from.every((one, i) => one === last.from[i])) return last.presence;
+  const presence = presenceOf(track, switches, holdFor(topo, switches, train.id, moving), at, facing, going);
+  known.set(moving, { from, presence });
+  return presence;
 }
 
 /** So far a train goes before it stands if it brakes with all its might now. One that stands can stop before anything. */
 function farthest({ spec }: Train, { v }: Moving): number {
-  return v ? v ** 2 / (2 * powerOf(trainType(spec.type)).brake) : -STAND_OFF;
+  return v ? v ** 2 / (2 * powerOf(spec).brake) : -STAND_OFF;
 }
 
 const nobody = (): null => null;
@@ -73,7 +82,7 @@ export function whoGoesFirst(train: Train, moving: Moving, going: 1 | -1, others
     const there = advance(own, switches, moving.at, going * (at - 2 * STAND_OFF)).train;
     const stopped = presenceOf(own, switches, { id: train.id, track: trackUnder(topo, there) }, there, going, true);
     const taken = { id: train.id, track: block.track };
-    const gone = { id: train.id, hold: taken, taken, runs: new Map(block.track.map((here) => [keyOf(here), wayOver(here)])) };
+    const gone = { id: train.id, hold: taken, taken, runs: new Map(block.track.map((here) => [here.key, wayOver(here)])) };
     for (const other of waiting) {
       const [present, standing] = [others.filter(({ id }) => id !== other.id), sim.get(other.id)!];
       const barred = presenceFor(train, moving, s);

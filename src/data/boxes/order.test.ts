@@ -5,7 +5,7 @@ import { pose } from '../../core/math';
 import { PIECES, getDef } from '../../core/pieces';
 import { SAMPLES, sampleById } from '../../core/samples';
 import { Stage, Track } from '../../core/samples/kit';
-import { PIERS, SIGNAL_BOXES, WITH_PIERS, WITH_TRACK, inBox } from './boxes';
+import { PIERS, SIGNAL_BOXES, WITH_PIERS, WITH_TRACK, inBox } from './index';
 import { type Line, boxesOf, orderFor } from './order';
 
 const orderOf = (pieces: PlacedPiece[]) => orderFor({ pieces, scenery: [] });
@@ -21,18 +21,26 @@ const short = (lines: Line[]) => lines.map(({ no, wanted, given, boxes }) => [no
 
 describe('what is in the boxes', () => {
   it('is known for every part of the track, for the piers and for the signals', () => {
-    const numbers = [...PIECES.flatMap((def) => partsOf(def).map((part) => getDef(part).model!.no)), ...Object.values(PIERS.one), ...Object.values(PIERS.two), ...Object.values(SIGNAL_BOXES)];
+    const parts = PIECES.flatMap((def) => partsOf(def)).filter((part) => !getDef(part).made).map((part) => ({ part, no: getDef(part).model!.no }));
+    const numbers = [...parts.map(({ no }) => no), ...Object.values(SIGNAL_BOXES)];
     expect([...new Set(numbers)].filter((no) => !(inBox(no, no) > 0))).toEqual([]);
     for (const no of [...Object.keys(WITH_TRACK), ...WITH_PIERS]) expect(numbers).toContain(no);
-    for (const { part, no } of PIECES.flatMap((def) => partsOf(def).map((part) => ({ part, no: getDef(part).model!.no })))) expect(inBox(no, part)).toBeGreaterThan(0);
+    for (const { part, no } of parts) expect(inBox(no, part), part).toBeGreaterThan(0);
+  });
+
+  it('has a pier for every height, for either maker and for one track or two', () => {
+    for (const { slopes, top } of Object.values(PIERS).flatMap(({ one, two }) => [one, two])) {
+      const steps = [...slopes.flatMap((box) => box.steps), top.step].sort((a, b) => a - b);
+      expect(steps).toEqual(Array.from({ length: top.step }, (_, i) => i + 1));
+    }
   });
 });
 
 describe('an order', () => {
   it('is for whole boxes', () => {
     expect(short(orderOf(layOut('S280*4 S140 L280*5')).track)).toEqual([['1802', 4, 0, 1], ['1801', 1, 0, 1], ['1851', 5, 0, 2]]);
-    expect(orderOf([])).toEqual({ track: [], piers: [], signals: [] });
-    expect(boxesOf(orderOf(layOut('S280*4 S140 L280*5')).track)).toBe(4);
+    expect(orderOf([])).toEqual({ track: [], own: [], piers: [], signals: [] });
+    expect(boxesOf(orderOf(layOut('S280*4 S140 L280*5')))).toBe(4);
   });
 
   it('has one line for lengths that come in one box, and as many boxes as the one takes that is wanted most', () => {
@@ -74,6 +82,23 @@ describe('an order', () => {
     expect(short(orderOf(lots('HDS280', 3)).piers)).toEqual([['3048', 6, 0, 2]]);
     expect(short(orderOf(lots('DTB280', 1)).piers)).toEqual([['3048', 2, 2, 0]]);
     expect(short(orderOf(layOut('DS280+*2')).piers)).toEqual([['3044', 2, 0, 1]]);
+  });
+
+  it('has the track of either maker by its own numbers, with its own piers under it', () => {
+    expect(short(orderOf([...lots('KS248', 5), ...lots('KS45.5', 3), ...lots('KX90', 1)]).track)).toEqual([['20-000', 5, 0, 2], ['20-091', 3, 3, 0], ['20-320', 1, 0, 1]]);
+    const both = [...lots('KS248V', 3), ...lots('KWS248V', 1).map((piece) => ({ ...piece, pose: { ...piece.pose, x: 500 } })), ...lots('HS280', 1).map((piece) => ({ ...piece, pose: { ...piece.pose, x: -500 } }))];
+    expect(short(orderOf(both).piers)).toEqual([['3235', 2, 0, 1], ['23-017-1', 6, 0, 2], ['23-019', 2, 0, 1]]);
+  });
+
+  it('goes up a slope of K on two sorts of boxes, whose highest piers it does not buy again', () => {
+    const slope = Array.from({ length: 11 }, (_, i): PlacedPiece => ({ id: `k${i}`, def: 'KS248^5', pose: pose(248 * i, 0, 0, 5 * i) }));
+    expect(short(orderOf(slope).piers)).toEqual([['23-015-1', 4, 0, 1], ['23-016-1', 5, 0, 1], ['23-017-1', 2, 2, 0]]);
+  });
+
+  it('lists what nobody sells by itself, and in no box', () => {
+    const { track, own } = orderOf([...lots('OS55', 2), ...lots('KOC300-10', 1), ...lots('S280', 1)]);
+    expect(short(track)).toEqual([['1802', 1, 0, 1]]);
+    expect(own).toMatchObject([{ no: '', wanted: [{ part: 'KOC300-10', count: 1 }], boxes: 0 }, { no: '', wanted: [{ part: 'OS55', count: 2 }], boxes: 0, pieces: ['OS55-0', 'OS55-1'] }]);
   });
 
   it('has the signals, each by its kind and where it stands', () => {

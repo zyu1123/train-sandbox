@@ -33,11 +33,13 @@ interface Group {
 
 const groups = new Map<string, readonly Group[]>();
 
-function groupsOf({ id, paths }: PieceDef): readonly Group[] {
+function groupsOf({ id, paths, places, ports: ends }: PieceDef): readonly Group[] {
   let found = groups.get(id);
   if (!found) {
     let sorted: Group[] = [];
-    paths.forEach(({ a, b }, path) => {
+    // the current comes to all that lies round a turntable by way of its bridge
+    if (places) sorted = [{ paths: [...paths.keys()], ports: [...ends.keys()] }];
+    else paths.forEach(({ a, b }, path) => {
       const ports = b === NO_PORT ? [a] : [a, b];
       const met = sorted.filter((group) => group.ports.some((port) => ports.includes(port)));
       const joined = { paths: [...met.flatMap((group) => group.paths), path], ports: [...new Set([...met.flatMap((group) => group.ports), ...ports])] };
@@ -105,11 +107,13 @@ interface Run {
 }
 
 const hasPoints = ({ paths }: Strand): boolean => paths.length > 1;
+/** One that leads by way of a turntable is only joined to the rest of it one end at a time. */
+const isTable = ({ piece }: Strand): boolean => !!getDef(piece.def).places;
 
-/** The lines between the points of a circuit. Those that end somewhere else do not matter here, nor does a ring without any points. */
+/** The lines between the points of a circuit. Those that end somewhere else, or at a turntable, do not matter here, nor does a ring without any points. */
 function runsOf(circuit: readonly Strand[]): Run[] {
   const gone = new Set<string>();
-  return circuit.filter(hasPoints).flatMap((from) =>
+  return circuit.filter((strand) => hasPoints(strand) && !isTable(strand)).flatMap((from) =>
     from.joints.flatMap((first): Run[] => {
       if (gone.has(first.id)) return [];
       const line: Strand[] = [];
@@ -123,6 +127,7 @@ function runsOf(circuit: readonly Strand[]): Run[] {
         gone.add(joint.id);
         turned = turned !== joint.turned;
       }
+      if (isTable(joint.to)) return [];
       return [{ ends: [from, joint.to], line, turned }];
     }),
   );

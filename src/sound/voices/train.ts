@@ -1,15 +1,16 @@
 import { type Train, type TrainSpec, powerOf, sim } from '../../app/fleet';
 import { useStore } from '../../app/store';
+import type { SceneryItem } from '../../core/layout';
 import { clamp } from '../../core/math';
 import { type PieceDef, isSteel } from '../../core/pieces';
-import { PLATFORM_GAP, footprintDistance } from '../../core/scenery';
+import { PLATFORM_GAP, footprintDistance, getSceneryDef, sortOf } from '../../core/scenery';
 import { groundOf } from '../../core/terrain/ground';
 import { type CarPose, poseOnRoute } from '../../core/train';
-import { type Drive, type TrainType, type Unit, driveOf, modelSpeedToKmh, trainType } from '../../data/trains';
+import { type TrainType, type Unit, driveOf, modelSpeedToKmh, plainModel, trainType } from '../../data/trains';
 import type { Clock } from '../clock';
 import { type Ears, type Heard, type Spot, hear, hearAll } from '../hearing';
 import type { Mixer } from '../mixer';
-import type { SoundName } from '../recipes';
+import type { LoopName, SoundName } from '../recipes';
 import { type Knock, groundUnder, knocksOf } from '../wheels';
 import { Engines } from './diesel';
 import { type Doing, Watch } from './doing';
@@ -82,9 +83,34 @@ const FANS: Partial<Record<TrainType['family'], number>> = { 新干线: 0.07, �
 
 const doorsOf = ({ family, since }: TrainType): Doors => (PULLED.includes(family) ? null : since < OLD ? 'air' : 'chime');
 
-/** Whether it is this vehicle that makes the train go. */
-const works = ({ motors, diesel, steam }: Drive, { model }: Unit): boolean =>
-  steam ? model === 'engine' : [motors, diesel].some((by) => by && (!by.on || by.on.includes(model)));
+/** All that a train of this type may be heard of, what goes on all the time first. */
+export function soundsOf(type: TrainType): (LoopName | SoundName)[] {
+  const { motors, mains, steam } = driveOf(type);
+  const old = type.since < OLD;
+  const doors = doorsOf(type);
+  return [
+    'noise',
+    ...(motors || mains ? (['drift'] as const) : []),
+    ...(steam ? (['steam', 'slowBeat', 'cock', 'beat', 'rods', 'fastBeat', 'pump'] as const) : []),
+    'release',
+    'breath',
+    'joint',
+    'frog',
+    ...(motors?.control.by === 'steps' ? (['contactor'] as const) : []),
+    ...(steam ? [] : [old ? ('compressor' as const) : ('screw' as const)]),
+    ...(doors === 'chime' ? (['chimeOpen', 'chimeClose'] as const) : []),
+    // whoever is late has to get out of the way in a hurry, whatever the doors are
+    ...(doors === 'air' ? (['airOpen'] as const) : []),
+    ...(doors ? (['airClose'] as const) : []),
+  ];
+}
+
+/** Whether it is this vehicle that makes a train go, which is of this type unless the vehicle says that it is another one's. */
+function works(type: TrainType, { model, of }: Unit): boolean {
+  const { motors, diesel, steam } = driveOf(of ? trainType(of.type) : type);
+  const kind = plainModel(model);
+  return steam ? kind === 'engine' : [motors, diesel].some((by) => by && (!by.on || by.on.includes(kind)));
+}
 
 /** How hard the wheels knock at a joint. The fast trains hardly do at speed: their rails are welded together. */
 const knocking = ({ kmh }: Doing): number => (0.22 + 0.78 * Math.min(1, kmh / 75)) * (1 - 0.72 * clamp((kmh - 130) / 110, 0, 1));
@@ -98,7 +124,7 @@ function struck({ gap, frame }: Knock, aboard: boolean): SoundName {
 /** Everything that is heard of one train. */
 export class TrainVoice {
   private readonly type: TrainType;
-  private readonly watch = new Watch();
+  private readonly watch: Watch;
   /** One way for what makes it go, which comes from the vehicles that have it, one for the wheels, which are everywhere, and one for the horn. */
   private readonly engine: Way;
   private readonly wheels: Way;
@@ -115,17 +141,21 @@ export class TrainVoice {
   constructor(
     mixer: Mixer,
     readonly spec: TrainSpec,
-    { units, beat }: Seen,
+    { units, beat, travelled }: Seen,
     private readonly clock: Clock,
+    /** It is on its way already when somebody begins to listen. */
+    moves = false,
   ) {
+    this.watch = new Watch(travelled, moves);
     const type = (this.type = trainType(spec.type));
     const drive = driveOf(type);
     const old = type.since < OLD;
     this.engine = new Way(mixer, 'trains');
     this.wheels = new Way(mixer, 'trains');
     this.horn = new Way(mixer, 'trains');
+    this.horn.lasts(0);
     this.whistles = !!drive.steam;
-    const makers = units.flatMap((unit, i) => (works(drive, unit) ? [i] : []));
+    const makers = units.flatMap((unit, i) => (works(type, unit) ? [i] : []));
     // a train too short to have any of them goes all the same
     this.makers = makers.length ? makers : units.map((_, i) => i);
     let head = 0;
@@ -148,13 +178,14 @@ export class TrainVoice {
     if (!moving || poses.length !== this.middles.length) return [];
     const { type } = this;
     const { topo } = useStore.getState();
-    const { top, pull, brake } = powerOf(type);
+    const { top, pull, brake } = powerOf(this.spec);
     const speed = Math.abs(moving.v);
     const gaining = moving.a * Math.sign(moving.v);
     const stood = this.watch.doing.standing;
     const doing = this.watch.note({
       dt,
       travelled,
+      speed,
       kmh: modelSpeedToKmh(speed, type.scale),
       pace: speed / top,
       change: gaining / (gaining > 0 ? pull : brake),
@@ -214,20 +245,23 @@ export class TrainVoice {
 
   /** Is there a platform beside any of the cars? */
   private atPlatform(cars: readonly { spot: Spot }[]): boolean {
-    const platforms = useStore.getState().layout.scenery.filter(({ kind }) => kind.startsWith('platform'));
-    return cars.some(({ spot }) => spot.z < 2 * MIDDLE && platforms.some((item) => footprintDistance(item, spot.x, spot.y) < PLATFORM_GAP + 2));
+    const platforms = useStore.getState().layout.scenery.filter(({ kind }) => sortOf(kind) === 'platform');
+    const isBeside = (item: SceneryItem, { x, y, z }: Spot): boolean => Math.abs(z - MIDDLE - (getSceneryDef(item.kind).level ?? 0)) < MIDDLE && footprintDistance(item, x, y) < PLATFORM_GAP + 2;
+    return cars.some(({ spot }) => platforms.some((item) => isBeside(item, spot)));
   }
 
   /** Blow the horn for as long as `on`, or only for so many seconds. */
   blow(on: boolean, seconds?: number): void {
     if (on === !!this.blast) return;
+    const { horn } = this;
     if (!on) {
-      this.blast?.end();
+      if (this.blast) horn.lasts(this.blast.end());
       this.blast = null;
       return;
     }
-    const blast = new Blast(driveOf(this.type).horn, this.horn, seconds ? SOFTLY * HORN : HORN);
-    if (seconds) blast.end(this.horn.mixer.now + seconds);
+    horn.lasts(Infinity);
+    const blast = new Blast(driveOf(this.type).horn, horn, seconds ? SOFTLY * HORN : HORN);
+    if (seconds) horn.lasts(blast.end(horn.mixer.now + seconds));
     else this.blast = blast;
   }
 

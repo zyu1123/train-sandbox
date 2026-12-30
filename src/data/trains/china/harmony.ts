@@ -1,4 +1,4 @@
-import { type TrainType, type Unit, formed, turnRound } from '../kinds';
+import { type TrainType, type Unit, formed, lengthened, turnRound } from '../kinds';
 
 /** 24.825 m from one middle car to the next, 17.375 m between pivots; the driving car is 25.85 m long. */
 const CRH380B = (() => {
@@ -7,7 +7,7 @@ const CRH380B = (() => {
   const [panto, plain, trailer, buffet] = ['panto', 'plain', 'trailer', 'buffet'].map(car);
   // the rear half stands the other way round, and only one of the two pantographs is up
   const [back, down] = [turnRound(plain), turnRound(car('panto-down'))];
-  return formed(cab, {
+  const eight = formed(cab, {
     3: [panto],
     4: [panto, buffet],
     5: [panto, plain, buffet],
@@ -15,6 +15,11 @@ const CRH380B = (() => {
     7: [panto, plain, trailer, buffet, down],
     8: [panto, plain, trailer, buffet, back, down],
   });
+  // twice the same, but that the only car with a kitchen is the ninth
+  return lengthened(eight, [
+    [panto, 9], [plain, 9], [trailer, 9], [trailer, 13], [back, 15], [down, 16], [back, 14],
+    [buffet, 9], [panto, 11], [plain, 10], [trailer, 9], [trailer, 12], [back, 9], [down, 9],
+  ]);
 })();
 
 /** 25.9 m from one middle car to the next and 19 m between pivots, the wide body of a Pendolino; the driving car is 27.6 m long. */
@@ -55,9 +60,11 @@ export const HARMONY: TrainType[] = [
     scale: 160,
     about: '由 CRH3C 发展而来，原型是德国西门子的 ICE3。八节一列，四动四拖；同一家族的长编组 CRH380BL 改成 12 节试验时，跑到过时速 487.3 公里。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 5 },
+    cars: { min: 2, max: 16, usual: 5, runs: [{ cars: 8 }, { cars: 16, note: 'CRH380BL' }] },
     liveries: [{ id: 'harmony', name: '和谐号', body: '#2f4d9d', number: 3741 }],
     units: CRH380B,
+    // the long ones always ran by themselves
+    couples: { with: [{ type: 'crh380b', cars: 8 }], most: 8, gap: 3.2, nose: [0.7, 2.6, 1.8] },
   },
   {
     id: 'crh5a',
@@ -68,12 +75,13 @@ export const HARMONY: TrainType[] = [
     scale: 160,
     about: '车体以意大利的 ETR600 摆式列车为原型，取消了摆式功能；八节一列，五动三拖。2007 年 4 月 18 日随第六次大提速在京哈线上线，几乎都在北方的路局；后来抗高寒的型号叫 CRH5G。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 5 },
+    cars: { min: 2, max: 8, usual: 5, runs: [{ cars: 8 }] },
     liveries: [
       { id: 'harmony', name: '和谐号', body: '#3b66ab', number: 5043 },
       { id: 'first', name: '001A 进口原色', body: '#3f80b8' },
     ],
     units: CRH5A,
+    couples: { with: [{ type: 'crh5a', cars: 8 }], gap: 5, nose: [3, 4.8] },
   },
   {
     id: 'cr200j',
@@ -84,8 +92,9 @@ export const HARMONY: TrainType[] = [
     scale: 160,
     about: '短编组一动八拖：动力车后面挂 25T 型拖车，末端的控制车也有司机室，动力车可以在前面拉，也可以在后面推。2019 年 1 月 5 日投入运营，最高时速 160 公里，官方昵称“绿巨人”。',
     gap: 3.1,
-    cars: { min: 3, max: 8, usual: 5 },
+    cars: { min: 3, max: 9, usual: 5, runs: [{ cars: 9 }] },
     liveries: [{ id: 'green', name: '初代 绿底黄线', body: '#37a05c', number: 19 }],
     units: CR200J,
+    couples: { with: [{ type: 'cr200j', cars: 9 }], end: 'rear', gap: 2, nose: [2.16, 3, 0.84] },
   },
 ];

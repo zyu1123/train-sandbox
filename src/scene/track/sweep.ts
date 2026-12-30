@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DEG, type Pose } from '../../core/math';
 import { type PathDef, pathPoseAt } from '../../core/path';
+import { type Net, type Ring, grid, madeUp, ringFrom } from '../drawing/makeup';
 
 /**
  * A cross-section, as (u, v) points: u millimetres to the left of the centre
@@ -35,6 +36,7 @@ export function sweep(path: PathDef, profile: Profile, from = 0, to = path.len):
   const normal: number[] = [];
   const index: number[] = [];
   const count = profile.length;
+  const [nets, rings]: [Net[], Ring[]] = [[], []];
 
   // One strip per edge of the cross-section, each with its own normals, so the
   // edges stay crisp while the sweep itself shades smoothly round a curve.
@@ -45,6 +47,7 @@ export function sweep(path: PathDef, profile: Profile, from = 0, to = path.len):
     const nu = (v1 - v0) / edge;
     const nv = -(u1 - u0) / edge;
     const base = position.length / 3;
+    nets.push(grid(base, steps, 1));
     for (const f of frames) {
       position.push(...across(f, u0, v0), ...across(f, u1, v1));
       for (let i = 0; i < 2; i++) normal.push(-Math.sin(f.h) * nu, nv, -Math.cos(f.h) * nu);
@@ -57,6 +60,7 @@ export function sweep(path: PathDef, profile: Profile, from = 0, to = path.len):
 
   const cap = (f: Pose, facing: 1 | -1): void => {
     const base = position.length / 3;
+    rings.push(ringFrom(base, count));
     for (const [u, v] of profile) {
       position.push(...across(f, u, v));
       normal.push(Math.cos(f.h) * facing, 0, -Math.sin(f.h) * facing);
@@ -73,7 +77,34 @@ export function sweep(path: PathDef, profile: Profile, from = 0, to = path.len):
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   geometry.setIndex(index);
-  return geometry;
+  return madeUp(geometry, { nets, rings });
+}
+
+/** A skin turned round an upright line at the origin, after an outline of (how far out, how high) points. It faces to the right of whoever goes along that. */
+export function turned(outline: Profile, sides = 72): THREE.BufferGeometry {
+  const position: number[] = [];
+  const normal: number[] = [];
+  const index: number[] = [];
+  const nets: Net[] = [];
+  outline.slice(1).forEach(([r1, v1], e) => {
+    const [r0, v0] = outline[e];
+    const edge = Math.hypot(r1 - r0, v1 - v0);
+    const [out, up] = [(v1 - v0) / edge, (r0 - r1) / edge];
+    const base = position.length / 3;
+    nets.push(grid(base, sides, 1));
+    for (let i = 0; i <= sides; i++) {
+      const [c, s] = [Math.cos((i * 2 * Math.PI) / sides), -Math.sin((i * 2 * Math.PI) / sides)];
+      position.push(r0 * c, v0, r0 * s, r1 * c, v1, r1 * s);
+      normal.push(out * c, up, out * s, out * c, up, out * s);
+      const a = base + i * 2;
+      if (i < sides) index.push(a, a + 2, a + 3, a, a + 3, a + 1);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  g.setIndex(index);
+  return madeUp(g, { nets });
 }
 
 /** A skin over ribs of the same number of points, one at each place along a line. It faces outwards if every rib runs from the left over the top to the right. */
@@ -92,7 +123,7 @@ export function loft(places: readonly Pose[], ribs: readonly Profile[]): THREE.B
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setIndex(index);
   g.computeVertexNormals();
-  return g;
+  return madeUp(g, { nets: [grid(0, places.length - 1, count - 1)] });
 }
 
 /** A rectangle as a cross-section: so wide to either side of `centre`, from `bottom` up to `top`. */

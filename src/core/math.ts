@@ -63,6 +63,9 @@ export function meet(local: Pose, target: Pose): Pose {
   };
 }
 
+/** Are these the same things in the same order, one by one? */
+export const isAlike = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((one, i) => one === b[i]);
+
 export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }

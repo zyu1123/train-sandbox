@@ -33,6 +33,29 @@ export interface Figure {
 
 /** Somebody at (u, w), standing `v` above the ground. */
 export function figure(b: Site, u: number, w: number, look: Figure, turn = 0, v = 0): void {
+  b.afar(1.4, () => dressed(b, u, w, look, turn, v), () => roughly(b, u, w, look, turn, v));
+}
+
+/** From further off there are only a few spots of colour to be seen of anybody. */
+function roughly(b: Site, u: number, w: number, { top, bottom, hair = 'black', skirt, tall: k = 1, hat, holds, held = '#7a5a3f', sits }: Figure, turn: number, v: number): void {
+  const [above, below, thing] = [paint(top, 'plain', 0.7), paint(bottom, 'plain', 0.7), paint(held, 'plain', 0.6)];
+  const legs = skirt ? SKIN : below;
+  b.at(u, sits ? v - 4.6 * k : v, w, () => b.dear(1.6, () => {
+    if (sits) b.block(below, -1.3 * k, 1.3 * k, 4.4 * k, 5.7 * k, 0, 3.3 * k, false).block(legs, -1.2 * k, 1.2 * k, 1.7 * k, 4.4 * k, 2.3 * k, 3.3 * k, false);
+    else {
+      b.block(legs, -1.05 * k, 1.05 * k, 0, 4.8 * k, -0.6 * k, 0.6 * k, false);
+      if (skirt) b.block(below, -1.4 * k, 1.4 * k, 2.7 * k, 4.9 * k, -1.2 * k, 1.2 * k, false);
+    }
+    b.block(above, -1.6 * k, 1.6 * k, 4.8 * k, 9.1 * k, -0.85 * k, 0.85 * k, k === 1);
+    const h = 0.6 * k + 0.4;
+    const wide = (hat?.kind === 'brim' ? 1.7 : 1.2) * h;
+    b.ball(hat ? paint(hat.colour, 'plain', 0.6) : paint(HAIRS[hair], 'bare'), 0, 9.1 * k + 1.3 * h, 0, wide, 1.3 * h, wide, { round: 5, rows: 3 });
+    if (holds === 'balloon') b.ball(thing, 2.7, 13, 0.4, 1.4, 1.7, 1.4, { round: 5, rows: 3 });
+    if (holds === 'parasol') b.rod(thing, [0.85, 12.2, 0.3], [0.62, 14, 0.15], 3.9, { to: 0.15, sides: 6 });
+  }), turn);
+}
+
+function dressed(b: Site, u: number, w: number, look: Figure, turn: number, v: number): void {
   const { top, bottom, hair = 'black', long, skirt, tall = 1, hat, scarf, holds, held = '#7a5a3f', walks, sits } = look;
   const k = tall;
   const [above, below, locks, thing] = [paint(top, 'plain', 0.7), paint(bottom, 'plain', 0.7), paint(HAIRS[hair], 'bare'), paint(held, 'plain', 0.6)];

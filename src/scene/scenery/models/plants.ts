@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Assembly, bar, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
+import { withStandIns } from '../../drawing/makeup';
 import { P, bush, pine as trained, posy } from '../kit/parts';
 import { type Kinds, Site, each, pick } from '../kit/site';
 
@@ -14,20 +15,64 @@ const BARK = '#6a4e36';
 /** One ball of a crown: where its middle is, how large, and how much higher or lower than it is wide. */
 type Lump = readonly [x: number, y: number, z: number, r: number, tall?: number];
 
-/** A lumpy crown: a few rough balls run together. `seed` makes the tufts of one lie elsewhere than those of another. */
-function crown(lumps: readonly Lump[], seed: number, fine = 3): THREE.BufferGeometry[] {
-  return lumps.map(([x, y, z, r, tall = 0.92]) => {
-    const ball = new THREE.IcosahedronGeometry(r, fine);
-    // knock the points about: a broad lean, and small tufts all over
-    const p = ball.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const [px, py, pz] = [p.getX(i), p.getY(i), p.getZ(i)];
-      const broad = Math.sin(px * 0.45 + py * 0.3 + seed) * Math.sin(pz * 0.4 - py * 0.35 + 1);
-      const tufts = Math.sin(px * 1.25 + seed) * Math.sin(py * 1.35 + 2) * Math.sin(pz * 1.3 + 4);
-      const k = 1 + 0.07 * broad + 0.10 * tufts;
-      p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * tall, p.getZ(i) * k);
-    }
-    return ball.translate(x, y, z);
+/** So much of its size a lump has at least, where it is dented most. */
+const SURE = 0.81;
+
+/** Whether a point is inside a lump for certain. */
+const within = ([x, y, z, r, tall = 0.92]: Lump, px: number, py: number, pz: number): boolean => Math.hypot(px - x, (py - y) / tall, pz - z) < r * SURE;
+
+/** A ball whose points have been knocked about: a broad lean, and small tufts all over. The finer it is, the more of them there are. */
+function rough(r: number, seed: number, fine: number): THREE.BufferGeometry {
+  const ball = new THREE.IcosahedronGeometry(r, fine);
+  const { position: p, normal } = ball.attributes;
+  for (let i = 0; i < p.count; i++) {
+    const [px, py, pz] = [p.getX(i), p.getY(i), p.getZ(i)];
+    normal.setXYZ(i, px / r, py / r, pz / r);
+    const broad = Math.sin(px * 0.45 + py * 0.3 + seed) * Math.sin(pz * 0.4 - py * 0.35 + 1);
+    const tufts = Math.sin(px * 1.25 + seed) * Math.sin(py * 1.35 + 2) * Math.sin(pz * 1.3 + 4);
+    const k = 1 + 0.07 * broad + 0.10 * tufts;
+    p.setXYZ(i, px * k, py * k, pz * k);
+  }
+  return ball;
+}
+
+/** How much there is in such a ball. */
+function volumeOf({ attributes: { position: p } }: THREE.BufferGeometry): number {
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let sum = 0;
+  for (let i = 0; i < p.count; i += 3) sum += a.fromBufferAttribute(p, i).dot(b.fromBufferAttribute(p, i + 1).cross(c.fromBufferAttribute(p, i + 2))) / 6;
+  return sum;
+}
+
+/** From further off a ball may be coarser, where a speck is such a part of its size. */
+const COARSER = [
+  { fine: 1, from: 0.08 },
+  { fine: 0, from: 0.21 },
+];
+
+/**
+ * A lumpy crown: a few rough balls run together, without what is hidden inside
+ * of them. `seed` makes the tufts of one lie elsewhere than those of another.
+ */
+function crown(lumps: readonly Lump[], seed: number): THREE.BufferGeometry[] {
+  return lumps.map((lump) => {
+    const [x, y, z, r, tall = 0.92] = lump;
+    const others = lumps.filter((other) => other !== lump);
+    const placed = (ball: THREE.BufferGeometry, size = 1): THREE.BufferGeometry => {
+      const { position: p, normal } = ball.attributes;
+      const ways = normal.clone();
+      ball.scale(size, size * tall, size).translate(x, y, z).setAttribute('normal', ways);
+      const inside = (first: number): boolean => others.some((other) => [0, 1, 2].every((k) => within(other, p.getX(first + k), p.getY(first + k), p.getZ(first + k))));
+      const order = Array.from({ length: p.count }, (_, i) => i);
+      return ball.setIndex(order.filter((i) => !inside(i - (i % 3))));
+    };
+    const ball = rough(r, seed, 3);
+    const full = volumeOf(ball);
+    const coarser = COARSER.map(({ fine, from }) => {
+      const other = rough(r, seed, fine);
+      return { from: from * r, solid: placed(other, Math.cbrt(full / volumeOf(other))) };
+    });
+    return withStandIns(placed(ball), coarser);
   });
 }
 
@@ -37,12 +82,16 @@ const BROAD: readonly (readonly Lump[])[] = [
   [[0, 29, 0, 9.5], [5, 21, -5, 8], [-5, 22, 5, 8], [0, 36, 1, 6]],
 ];
 
+/** A trunk with a crown on it. From further off it does not get any thinner towards the top, or it would be lost between two pixels there. */
+const trunk = (r: number, high: number, to: number): THREE.BufferGeometry =>
+  withStandIns(rod(r, high, 'y', 0, high / 2, 0, 7, to), [{ from: 2, solid: rod(r * 1.1, high, 'y', 0, high / 2, 0, 4) }]);
+
 export const tree = (shape: number, leaves: string): Assembly =>
-  new Assembly().add(paint(BARK), rod(1.3, 18, 'y', 0, 9, 0, 7, 0.8)).add(paint(leaves, 'leaves'), ...crown(BROAD[shape], shape));
+  new Assembly().add(paint(BARK), trunk(1.3, 18, 0.8)).add(paint(leaves, 'leaves'), ...crown(BROAD[shape], shape));
 
 export const conifer = (needles: string): Assembly =>
   new Assembly()
-    .add(paint(BARK), rod(1.2, 12, 'y', 0, 6, 0, 7, 0.9))
+    .add(paint(BARK), trunk(1.2, 12, 0.9))
     .add(paint(needles, 'needles'), rod(10.5, 20, 'y', 0, 18, 0, 9, 0), rod(8.5, 18, 'y', 0, 30, 0, 9, 0), rod(6, 16, 'y', 0, 42, 0, 9, 0));
 
 /** No two trees are quite the same size, or turned the same way. */
@@ -95,7 +144,7 @@ function pine(lean: number): Site {
 
 /** Straight up, like a brush. Rows of them stand along roads. */
 const poplar = (leaves: string): Assembly =>
-  new Assembly().add(paint('#8a7a66'), rod(1.2, 16, 'y', 0, 8, 0, 7, 0.9)).add(paint(leaves, 'leaves'), ...crown([[0.2, 38, 0, 5.4, 4.7], [-2.2, 24, 1.4, 3.8, 3], [2, 27, -1.6, 3.8, 3.2], [1, 21, 2.4, 3.4, 2.6]], 1));
+  new Assembly().add(paint('#8a7a66'), trunk(1.2, 16, 0.9)).add(paint(leaves, 'leaves'), ...crown([[0.2, 38, 0, 5.4, 4.7], [-2.2, 24, 1.4, 3.8, 3], [2, 27, -1.6, 3.8, 3.2], [1, 21, 2.4, 3.4, 2.6]], 1));
 
 /** Its branches hang down to the ground, best of all beside water. */
 function willow(leaves: string): Assembly {
@@ -142,11 +191,13 @@ function bamboo(): Assembly {
     for (let k = 0; k < 7; k++) {
       const [up, round] = [high + 4 - k * 3.7, a + k * 2.1 + i];
       const lean = k === 0 ? 1 : 0.1;
-      for (let n = 0; n < 5; n++) {
-        const blade = new THREE.ConeGeometry(1.25, 7.4 - Math.abs(n - 2) * 0.7, 4).scale(1, 1, 0.3).translate(0, 3.9, 0);
-        blade.rotateX(1.7 + (n % 2) * 0.25).rotateY(round + (n - 2) * 0.5).translate(x + ax * lean, up, z + az * lean);
-        kit.add(leaves[(i + k + n) % 3], blade);
-      }
+      const blade = (n: number, wide: number, thick: number): void => {
+        const leaf = new THREE.ConeGeometry(wide, 7.4 - Math.abs(n - 2) * 0.7, 4).scale(1, 1, thick).translate(0, 3.9, 0);
+        leaf.rotateX(1.7 + (n % 2) * 0.25).rotateY(round + (n - 2) * 0.5).translate(x + ax * lean, up, z + az * lean);
+        kit.add(leaves[(i + k + n) % 3], leaf);
+      };
+      // from further off a spray looks like one broad leaf
+      kit.afar(2, () => [0, 1, 2, 3, 4].forEach((n) => blade(n, 1.25, 0.3)), () => blade(2, 4.4, 0.12));
     }
   }
   return kit;
@@ -162,16 +213,18 @@ function shrub(leaves: string, blossoms?: readonly string[]): Site {
   bush(b, 0, 0, 0, 3.6, 0.95, coat);
   bush(b, 2.6, 0, 1.4, 2.5, 0.95, coat);
   bush(b, -2.4, 0, -1.2, 2.7, 1, coat);
-  if (blossoms) {
+  if (!blossoms) return b;
+  const open = (size: number, ...counts: readonly number[]): void => {
     let i = 0;
-    for (const [u, w, r, high, count] of [[0, 0, 3.6, 0.95, 16], [2.6, 1.4, 2.5, 0.95, 10], [-2.4, -1.2, 2.7, 1, 10]]) {
-      for (let k = 0; k < count; k++, i++) {
+    [[0, 0, 3.6, 0.95], [2.6, 1.4, 2.5, 0.95], [-2.4, -1.2, 2.7, 1]].forEach(([u, w, r, high], ball) => {
+      for (let k = 0; k < counts[ball]; k++, i++) {
         const [a, up] = [i * 2.4, Math.asin(0.05 + ((i * 0.618) % 1) * 0.9)];
-        b.onto(before, u, r * high * 0.75, w, a, up, () => b.disc(paint(blossoms[i % blossoms.length], 'bare'), 0, 0, 0.72, 0.08 + (i % 7) * 0.03, 6));
+        b.onto(before, u, r * high * 0.75, w, a, up, () => b.disc(paint(blossoms[i % blossoms.length], 'bare'), 0, 0, size, 0.08 + (i % 7) * 0.03, 6));
       }
-    }
-  }
-  return b;
+    });
+  };
+  // from further off a few large ones look like many small ones
+  return b.afar(1.4, () => b.dear(1.3, () => open(0.72, 16, 10, 10)), () => b.dear(2, () => open(1.2, 6, 4, 4)));
 }
 
 /** A length of clipped hedge. */
@@ -197,6 +250,12 @@ function flowerBed(colours: readonly string[]): Site {
 /** Reeds at the edge of the water, with their plumes. */
 function reeds(): Assembly {
   const kit = new Assembly();
+  kit.dear(2.2, () => blow(kit));
+  return kit;
+}
+
+/** They stand about, and all of them lean a little. */
+function blow(kit: Assembly): void {
   const [blades, plume, stem] = [[paint('#8f9552', 'bare', 0.8), paint('#a39a5c', 'bare', 0.8), paint('#7f8a4a', 'bare', 0.8)], paint('#dccda6', 'needles'), paint('#a89a62', 'bare')];
   for (let i = 0; i < 20; i++) {
     const [a, r] = [i * 2.4, 6 * Math.sqrt((i + 0.5) / 20)];
@@ -207,7 +266,6 @@ function reeds(): Assembly {
     kit.add(blades[i % 3], placed(new THREE.ConeGeometry(1.15, high, 4).scale(1, 1, 0.35).translate(0, high / 2, 0)));
     if (i % 4 === 0) kit.add(stem, placed(rod(0.3, high + 1.4, 'y', 0, (high + 1.4) / 2, 0, 4))).add(plume, placed(new THREE.SphereGeometry(1, 7, 5).scale(0.95, 2.7, 0.95).rotateZ(-0.35).translate(0.8, high + 3, 0)));
   }
-  return kit;
 }
 
 const TULIPS = ['#c5433a', '#e5b53e', '#d98aa0'];

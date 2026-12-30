@@ -24,9 +24,9 @@ const diesel = (revs: Diesel['revs'], motor: number, axle: number, on = ['engine
 
 /** What makes the trains of China go, by the id of their type. Where no page gave the gears they are usual ones for the speed of the train. */
 export const CHINESE_DRIVES: Record<string, Drive> = {
-  crh2a: swift(IGBT_SIFANG, 28, 85, ['green', 'pan', 'even'], 860),
+  crh2a: swift(IGBT_SIFANG, 28, 85, ['green', 'green-even', 'pan', 'even'], 860),
   crh5a: swift(IGBT_CITY, 36, 90, undefined, 890),
-  crh380a: swift(IGBT_SIFANG, 29, 69, ['mid', 'pan'], 860),
+  crh380a: swift(IGBT_SIFANG, 29, 69, ['mid', 'pan', 'both'], 860),
   crh380b: swift(SIEMENS_350, 34, 83, ['cab', 'plain']),
   cr400af: swift(IGBT_SIFANG, 29, 73, ['mid', 'pan']),
   cr400bf: swift(IGBT_BULLET, 29, 73, ['mid', 'pan']),

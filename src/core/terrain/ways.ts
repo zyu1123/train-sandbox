@@ -66,9 +66,11 @@ const known = new WeakMap<PlacedPiece, readonly Way[]>();
 export function waysOf(piece: PlacedPiece): readonly Way[] {
   let ways = known.get(piece);
   if (!ways) {
-    const { paths, half = 0, frame, kind } = getDef(piece.def);
+    const { paths, half = 0, frame, kind, places, shed } = getDef(piece.def);
     const under = (frame && DEPTH[frame]) ?? 0;
-    ways = paths.map((path) => ({ piece, path, line: lineOf(piece, path), level: Math.max(BED, half) + MARGIN, under, beyond: kind === 'stop' ? BUFFER_DEPTH : 0 }));
+    // the ways out of a turntable, and those into a shed, lead away from each other, and the ground between them belongs to them
+    const apart = places ? paths[0].len / 2 * Math.tan(Math.PI / places) : shed ? shed.back * Math.tan(shed.step / 2) : 0;
+    ways = paths.map((path) => ({ piece, path, line: lineOf(piece, path), level: Math.max(BED, half, apart) + MARGIN, under, beyond: kind === 'stop' ? BUFFER_DEPTH : 0 }));
     known.set(piece, ways);
   }
   return ways;

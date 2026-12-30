@@ -1,54 +1,37 @@
 import * as THREE from 'three';
-import { type Pose, clamp } from '../../core/math';
+import { type Pose, clamp, compose, pose } from '../../core/math';
 import type { Ride } from '../../core/motion';
 import type { CarPose } from '../../core/train';
-import { type TrainType, type Unit, countryOf, liveryOf, wagonOf } from '../../data/trains';
-import { another, crowdMesh, discard } from '../drawing/build';
-import { CROWD_INK } from '../drawing/ink';
+import { type TrainType, type Unit, plainModel } from '../../data/trains';
+import { Copies } from '../drawing/copies';
+import { type Level, levelFor, levelsOf } from '../drawing/levels';
 import { TRACK, placeAt } from '../drawing/look';
+import { type View, Watched } from '../drawing/view';
 import { STOCK, type Stack } from '../trains';
 import { axlesOf, bogieFrame, type BogieStyle, setLamps, styleKey, wheelset } from '../trains/kit';
-
-/**
- * Bodies that have been built, the longest unused first, and how many
- * vehicles are using each. Their drawings take up a lot of memory, so only a
- * few that nobody uses are kept, in case they are wanted again.
- */
-const bodies = new Map<string, { body: THREE.Group; users: number }>();
-const SPARE = 4;
-
-/** What tells a body from the others. A goods wagon is the same behind every engine of its country. */
-const nameOf = (type: TrainType, liveryId: string, kind: string): string =>
-  type.goods && wagonOf(type.goods, kind) ? `${countryOf(type.family)}:${kind}` : `${type.id}:${liveryOf(type, liveryId).id}:${kind}`;
-
-function fetchBody(type: TrainType, liveryId: string, kind: string) {
-  const name = nameOf(type, liveryId, kind);
-  const entry = bodies.get(name) ?? { body: STOCK[type.id].body(kind, liveryOf(type, liveryId)), users: 0 };
-  bodies.delete(name);
-  bodies.set(name, entry);
-  return entry;
-}
-
-function clearOut(): void {
-  const spare = [...bodies].filter(([, { users }]) => !users);
-  for (const [name, { body }] of spare.slice(0, -SPARE)) {
-    bodies.delete(name);
-    discard(body);
-  }
-}
-
-/** Build the bodies a train is going to need one at a time, for those who have something else to do in between. */
-export function* prepare(type: TrainType, units: Unit[], liveryId: string): Generator<void> {
-  for (const { model } of units) {
-    if (bodies.has(nameOf(type, liveryId, model))) continue;
-    fetchBody(type, liveryId, model);
-    yield;
-  }
-}
+import { type Body, clearOut, fetchBody, ownerOf } from './bodies';
+import { linkBetween } from './link';
 
 interface Vehicle {
   body: THREE.Object3D;
+  /** The solids that it is made of, the ways in which each of them can be drawn, and which of these it is at the moment. */
+  parts: { mesh: THREE.Mesh; list: readonly Level[]; at: number }[];
+  /** How far any of it is from its middle. */
+  reach: number;
+  /** What it is a copy of. */
+  like: Body;
   gear?: (travelled: number) => void;
+}
+
+/** A vehicle is a little longer than from one end of its body to the other. */
+const BEYOND = 12;
+
+function partsOf(body: THREE.Object3D): Vehicle['parts'] {
+  const parts: Vehicle['parts'] = [];
+  body.traverse((mesh) => {
+    if (mesh instanceof THREE.Mesh) parts.push({ mesh, list: levelsOf(mesh.geometry).list, at: 0 });
+  });
+  return parts;
 }
 
 /** How high above the rails the point is that a body leans and nods about. */
@@ -80,33 +63,31 @@ function seatBody(body: THREE.Object3D, at: Pose, turned: boolean, lean: number,
 interface Trucks {
   axles: number[];
   wheel: number;
-  frames: THREE.InstancedMesh | null;
-  wheels: THREE.InstancedMesh;
+  frames: Copies | null;
+  wheels: Copies;
   /** How far the wheels are seen to have turned, in radians. */
   turn: number;
   /** Which of the vehicle's trucks each of them is. */
   at: [vehicle: number, truck: number][];
 }
 
+/** One end of a vehicle, `ahead` of the middle of its body. */
+const endOf = ({ body, climb }: CarPose, ahead: number): Pose => compose(body, { ...pose(ahead, 0), z: ahead * Math.sin(climb) });
+
 const holder = new THREE.Object3D();
 const matrix = new THREE.Matrix4();
 
-function crowded(model: { geometry: THREE.BufferGeometry }, count: number): THREE.InstancedMesh {
-  const mesh = crowdMesh(model.geometry, CROWD_INK, count);
-  mesh.frustumCulled = false; // they are never where they were when it was measured
-  return mesh;
-}
-
 /** A whole train, free to be put anywhere on the track. */
 export class TrainModel {
-  readonly group = new THREE.Group();
+  readonly group = new Watched((view) => this.look(view));
   private readonly vehicles: Vehicle[];
   /** Every chimney and exhaust on the train, and which vehicle it is on. */
   readonly stacks: (Stack & { vehicle: number })[];
   /** How far behind the front of the train each of its axles is. */
   readonly axles: number[] = [];
   private readonly trucks: Trucks[] = [];
-  private readonly borrowed: { users: number }[] = [];
+  /** What is between two trains that are coupled, and which is the first vehicle behind it. */
+  private readonly links: { part: THREE.Mesh; rear: number }[] = [];
   private travelled = 0;
 
   constructor(
@@ -114,38 +95,40 @@ export class TrainModel {
     private readonly units: Unit[],
     liveryId: string,
   ) {
-    const stock = STOCK[type.id];
     const styles = new Map<string, { style: BogieStyle; at: [number, number][] }>();
     let head = 0;
-    this.vehicles = units.map(({ model: kind, length, insets, trucks = [], gap = type.gap }, i) => {
+    this.vehicles = units.map((unit, i) => {
+      const { model, length, insets, trucks = [], gap = type.gap } = unit;
       const pivots = [insets[0], length - insets[1], ...trucks];
-      const entry = fetchBody(type, liveryId, kind);
-      entry.users++;
-      this.borrowed.push(entry);
-      stock.trucks(kind, liveryId).forEach((style, k) => {
+      const owner = ownerOf(type, liveryId, unit);
+      const like = fetchBody(owner, model);
+      like.users++;
+      const [stock, kind] = [STOCK[owner.type.id], plainModel(model)];
+      stock.trucks(kind, owner.livery.id).forEach((style, k) => {
         if (!style) return;
         this.axles.push(...axlesOf(style).map((x) => head + pivots[k] - x));
         const key = styleKey(style);
-        const like = styles.get(key);
-        if (like) like.at.push([i, k]);
+        const others = styles.get(key);
+        if (others) others.at.push([i, k]);
         else styles.set(key, { style, at: [[i, k]] });
       });
       this.axles.push(...(stock.axles?.(kind) ?? []).map((x) => head + length / 2 - x));
       head += length + gap;
-      const body = another(entry.body);
+      const body = like.model.clone();
       this.group.add(body);
-      return { body, gear: stock.gear?.(kind, body) };
+      const part = unit.of && !units[i - 1].of && linkBetween(type, owner.type, units[i - 1].gap!);
+      if (part) this.links.push({ part, rear: i });
+      return { body, parts: partsOf(body), reach: length / 2 + BEYOND, like, gear: stock.gear?.(kind, body) };
     });
+    for (const { part } of this.links) this.group.add(part);
     clearOut();
     for (const { style, at } of styles.values()) {
       const [axles, frame] = [axlesOf(style), bogieFrame(style)];
-      const frames = frame && crowded(frame, at.length);
-      const wheels = crowded(wheelset(style), at.length * axles.length);
-      this.group.add(wheels);
-      if (frames) this.group.add(frames);
+      const frames = frame && new Copies(this.group, frame, at.length);
+      const wheels = new Copies(this.group, wheelset(style), at.length * axles.length);
       this.trucks.push({ axles, wheel: style.wheel, frames, wheels, turn: 0, at });
     }
-    this.stacks = units.flatMap(({ model: kind }, vehicle) => (stock.stacks?.(kind) ?? []).map((stack) => ({ ...stack, vehicle })));
+    this.stacks = units.flatMap((unit, vehicle) => (STOCK[ownerOf(type, liveryId, unit).type.id].stacks?.(plainModel(unit.model)) ?? []).map((stack) => ({ ...stack, vehicle })));
   }
 
   /** Millimetres from one beat of a steam engine's exhaust to the next. */
@@ -161,9 +144,10 @@ export class TrainModel {
     return !!this.units[vehicle].turned;
   }
 
-  /** The leading end shows its headlights and the trailing one its tail lights. */
+  /** The leading end shows its headlights and the trailing one its tail lights. Cabs in between are dark. */
   light(direction: 1 | -1): void {
     const last = this.vehicles.length - 1;
+    for (const { body } of this.vehicles.slice(1, -1)) setLamps(body, null);
     setLamps(this.vehicles[0].body, direction > 0);
     if (this.units[last].turned) setLamps(this.vehicles[last].body, direction < 0);
     else setLamps(this.vehicles[last].body, direction < 0, 'rear-');
@@ -176,6 +160,12 @@ export class TrainModel {
       seatBody(body, poses[i].body, this.isTurned(i), (ride?.leans[i] ?? 0) * give, (ride?.pitch ?? 0) * give, poses[i].climb);
       gear?.(travelled);
     });
+    for (const { part, rear } of this.links) {
+      const [from, to] = [endOf(poses[rear], this.units[rear].length / 2), endOf(poses[rear - 1], -this.units[rear - 1].length / 2)];
+      const long = Math.hypot(to.x - from.x, to.y - from.y);
+      placeAt(part, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2, h: Math.atan2(to.y - from.y, to.x - from.x) }, TRACK.railTop);
+      part.rotation.set(0, part.rotation.y, Math.atan2(to.z - from.z, long), 'YZX');
+    }
     const moved = travelled - this.travelled;
     this.travelled = travelled;
     for (const trucks of this.trucks) {
@@ -185,14 +175,31 @@ export class TrainModel {
         placeAt(holder, poses[vehicle].bogies[truck], TRACK.railTop);
         holder.rotation.set(0, holder.rotation.y, poses[vehicle].slopes[truck], 'YZX');
         holder.updateMatrix();
-        frames?.setMatrixAt(i, holder.matrix);
+        frames?.put(i, holder.matrix);
         axles.forEach((x, k) => {
           matrix.makeRotationZ(-trucks.turn).setPosition(x, wheel, 0).premultiply(holder.matrix);
-          wheels.setMatrixAt(i * axles.length + k, matrix);
+          wheels.put(i * axles.length + k, matrix);
         });
       });
-      wheels.instanceMatrix.needsUpdate = true;
-      if (frames) frames.instanceMatrix.needsUpdate = true;
+      frames?.settle(at.length);
+      wheels.settle(at.length * axles.length);
+    }
+  }
+
+  /** Draw every part as finely as it has to be for where it is seen from. */
+  private look(view: View): void {
+    for (const { body: { position: { x, y, z } }, parts, reach, like } of this.vehicles) {
+      const speck = view.speckAt(x, y, z, reach);
+      if (speck < 0) continue;
+      like.sheet?.seen(speck);
+      for (const part of parts) {
+        part.at = levelFor(part.list, speck, part.at);
+        part.mesh.geometry = part.list[part.at].geometry;
+      }
+    }
+    for (const { frames, wheels } of this.trucks) {
+      frames?.look(view);
+      wheels.look(view);
     }
   }
 
@@ -202,7 +209,8 @@ export class TrainModel {
       frames?.dispose();
       wheels.dispose();
     }
-    for (const entry of this.borrowed) entry.users--;
+    for (const { part } of this.links) part.geometry.dispose();
+    for (const { like } of this.vehicles) like.users--;
     clearOut();
   }
 }

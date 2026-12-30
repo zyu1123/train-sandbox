@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { attribute } from '../drawing/attribute';
 import type { Paint } from '../drawing/ink';
 
 /**
@@ -12,14 +13,6 @@ import type { Paint } from '../drawing/ink';
 export const DRY = -1;
 /** The deepest water that can be written down, in millimetres. The shader counts on it. */
 const DEEPEST_WATER = 16;
-
-/** What an attribute holds once it is on the graphics card, where nobody but the shader asks for it any more. */
-const GONE = new Uint8Array(0);
-const isSent = function (this: THREE.BufferAttribute): void {
-  this.array = GONE;
-};
-
-export const attribute = (array: THREE.TypedArray, size: number, normalized = false): THREE.BufferAttribute => new THREE.BufferAttribute(array, size, normalized).onUpload(isSent);
 
 /** There is room for so many corners to begin with, and for twice as many whenever that is not enough. Most tables never need any. */
 const FEW = 256;

@@ -3,8 +3,12 @@ import { useEffect, useState } from 'react';
 import { expose } from '../app/debug';
 import { useStore } from '../app/store';
 import { CameraRig, LENS, VIEWS } from './camera/CameraRig';
+import { CarryLayer } from './carry/CarryLayer';
+import { Clockwork } from './Clockwork';
 import { InkPass } from './drawing/InkPass';
 import { usePace } from './drawing/pacing';
+import { GRADES } from './drawing/quality';
+import { sheets } from './drawing/sheets';
 import { workshop } from './drawing/workshop';
 import { running } from './fleet/running';
 import { TagMover } from './fleet/TagMover';
@@ -22,32 +26,60 @@ import { Light, Table } from './Table';
 import { BrushLayer } from './terrain/BrushLayer';
 import { BuildLayer } from './track/BuildLayer';
 import { Tracks } from './track/Tracks';
+import { Turntables } from './track/Turntables';
 
-/** A frame is drawn only when something has changed. What moves by itself asks for the next one; this asks for one whenever the store changes. */
+/** There is a new picture only when something has changed. What moves by itself asks for the next one; this asks for one whenever the store changes. */
 function Redraw() {
   const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => useStore.subscribe(() => invalidate()), [invalidate]);
+  useEffect(
+    () =>
+      useStore.subscribe((now, before) => {
+        if (now.origin?.id !== before.origin?.id) usePace.getState().renew();
+        invalidate();
+      }),
+    [invalidate],
+  );
   return null;
 }
 
-/** Before each picture, a little of the work is done on the models that are still to come. */
+/** Whoever only looks at the table has the mouse for the camera, which does not ask what it is over. */
+function Untouched() {
+  const admiring = useStore((s) => s.admiring);
+  const setEvents = useThree((s) => s.setEvents);
+  useEffect(() => setEvents({ enabled: !admiring }), [admiring, setEvents]);
+  return null;
+}
+
+/** Before each picture, a little of the work is done on the models that are still to come, and then on what is drawn on them. */
 function Workshop() {
-  useFrame(({ invalidate }) => {
-    if (workshop.work()) invalidate();
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    sheets.onWanted = workshop.onRing = invalidate;
+    return () => {
+      sheets.onWanted = workshop.onRing = null;
+    };
+  }, [invalidate]);
+  useFrame(({ gl }) => {
+    const { pace } = usePace.getState();
+    if (workshop.busy || sheets.wanted) pace.excuse();
+    if (workshop.work() || sheets.draw()) invalidate();
+    sheets.finest = GRADES[pace.step.grade].drawings;
+    sheets.settle(gl);
   }, -4);
   return null;
 }
 
 export function Scene() {
   const pointerLeft = useStore((s) => s.pointerLeft);
-  const fineness = usePace((s) => s.fineness);
+  const fineness = usePace((s) => s.step.fineness);
   const [drawn, setDrawn] = useState(false);
   return (
     <>
       <Canvas
         className="scene"
         data-drawn={drawn || undefined}
-        frameloop="demand"
+        // the clockwork inside says when there is a new picture
+        frameloop="never"
         flat
         shadows="percentage"
         // all that ever gets on to the canvas is one finished picture
@@ -58,26 +90,31 @@ export function Scene() {
         onCreated={({ get }) => expose({ three: get, running, usePace })}
         onPointerLeave={pointerLeft}
       >
-        <Workshop />
-        <Light />
-        <Table />
-        <SizeHandles />
-        <Tracks />
-        <Scenery />
-        <Crossings />
-        <Signals />
-        <BuildLayer />
-        <BrushLayer />
-        <Shown />
-        <Trains />
-        <CameraRig />
-        <TagMover />
-        <SymbolMover />
-        <PinMover />
-        <Hearing />
-        {drawn && <PortraitStudio />}
-        <Redraw />
-        <InkPass onDrawn={() => setDrawn(true)} />
+        <Clockwork>
+          <Workshop />
+          <Light />
+          <Table />
+          <SizeHandles />
+          <Tracks />
+          <Turntables />
+          <Scenery />
+          <Crossings />
+          <Signals />
+          <BuildLayer />
+          <BrushLayer />
+          <CarryLayer />
+          <Shown />
+          <Trains />
+          <CameraRig />
+          <TagMover />
+          <SymbolMover />
+          <PinMover />
+          <Hearing />
+          {drawn && <PortraitStudio />}
+          <Redraw />
+          <Untouched />
+          <InkPass onDrawn={() => setDrawn(true)} />
+        </Clockwork>
       </Canvas>
       {!drawn && <p className="laying">正在摆桌子……</p>}
     </>

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getSceneryDef } from '../../../core/scenery';
 import { Assembly, bar, box, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
+import { withStandIns } from '../../drawing/makeup';
 import { container as longBox } from '../../trains/china/wagons/containers';
 import { BOX, container } from '../../trains/japan/wagons/containers';
 import { here } from '../kit/country';
@@ -10,7 +11,7 @@ import type { SignPen } from '../kit/pen';
 import { drawing } from '../kit/sheet';
 import { INKS } from '../kit/shell';
 import { type Kinds, Site, type Spot, each } from '../kit/site';
-import { NAME } from './station';
+import { NAME } from '../kit/station';
 
 /** What a railway puts up along its line, besides stations. */
 
@@ -61,7 +62,7 @@ function mast(): Assembly {
   // Its arm reaches out over the rails, towards -z, as far as the middle of the track.
   const reach = getSceneryDef('pole').trackside?.offset ?? 0;
   return new Assembly()
-    .add(paint('#aaa69c'), rod(1, 50, 'y', 0, 25, 0, 9, 0.75))
+    .add(paint('#aaa69c'), withStandIns(rod(1, 50, 'y', 0, 25, 0, 9, 0.75), [{ from: 2, solid: box(1.9, 50, 1.9, 0, 25, 0) }]))
     .add(paint('#6f7477'), bar([0, 44, 0], [0, 44, -reach - 1.5], 0.45), bar([0, 48.5, 0], [0, 44.2, -reach * 0.66], 0.35))
     .add(paint('#6f7477'), bar([0, 44, -reach], [0, 40, -reach], 0.3), box(0.3, 0.3, 2.2, 0, 40, -reach))
     .add(paint('#e3ded0'), rod(0.55, 1.4, 'z', 0, 44, -1.9, 8), rod(0.55, 1.4, 'z', 0, 47.4, -1.6, 8));
@@ -395,14 +396,19 @@ export function lattice(b: Site, x: number, z: number, v0: number, v1: number, h
     return [x + (i === 0 || i === 3 ? -h : h), v0 + (v1 - v0) * t, z + (i < 2 ? -h : h)];
   };
   const thick = Math.max(half * 0.13, 0.28);
-  for (let i = 0; i < 4; i++) {
-    b.rod(coat, at(0, i), at(1, i), thick, { sides: 4, open: true, casts: half > 3 });
-    for (let k = 0; k < bays; k++) {
-      const [t0, t1] = [k / bays, (k + 1) / bays];
-      b.rod(coat, at(t0, k % 2 ? i : (i + 1) % 4), at(t1, k % 2 ? (i + 1) % 4 : i), thick * 0.62, { sides: 3, open: true });
-      b.rod(coat, at(t1, i), at(t1, (i + 1) % 4), thick * 0.62, { sides: 3, open: true });
+  const truss = (): void => {
+    for (let i = 0; i < 4; i++) {
+      b.rod(coat, at(0, i), at(1, i), thick, { sides: 4, open: true, casts: half > 3 });
+      for (let k = 0; k < bays; k++) {
+        const [t0, t1] = [k / bays, (k + 1) / bays];
+        b.rod(coat, at(t0, k % 2 ? i : (i + 1) % 4), at(t1, k % 2 ? (i + 1) % 4 : i), thick * 0.62, { sides: 3, open: true });
+        b.rod(coat, at(t1, i), at(t1, (i + 1) % 4), thick * 0.62, { sides: 3, open: true });
+      }
     }
-  }
+  };
+  // a narrow one looks like a solid post from further off
+  if (half > 2) b.dear(3, truss);
+  else b.afar(1.4, () => b.dear(1.5, truss), () => b.block(coat, x - half, x + half, v0, v1, z - half, z + half, false));
 }
 
 /** A crane that strides over a track and a road, and lifts containers from one to the other. */

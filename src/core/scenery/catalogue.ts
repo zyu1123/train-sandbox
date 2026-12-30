@@ -1,4 +1,5 @@
 import { type Pose, pose } from '../math';
+import { PLATFORMS, PLATFORM_GAP, madeToMeasure, plainKind } from './platforms';
 
 /** Everything that can stand on the table besides track: how much ground it takes, how high it is, and where it belongs. */
 
@@ -64,6 +65,13 @@ export interface SceneryDef {
   top?: number;
   /** Which side of the road it keeps to, looking the way it goes. */
   drives?: 'left' | 'right';
+  /** A platform that trains call at on both sides. */
+  island?: boolean;
+  /** One that goes at either end of a row of others. */
+  last?: boolean;
+  /** One that may stand beside a line on a viaduct as well, and how high that line lies if it does. */
+  rises?: boolean;
+  level?: number;
 }
 
 /**
@@ -72,24 +80,6 @@ export interface SceneryDef {
  * corners of the longest swing out to 17.2 mm.
  */
 export const TRACK_CLEARANCE = 17.4;
-
-/**
- * A platform edge is 11.8 mm from the centre line. That leaves a commuter car a
- * gap of 2.5 mm and a Shinkansen car one of 1.2 mm. Near a curve the long cars
- * swing wide: keep 70 mm of straight track between a platform and a curve of
- * 541 mm, and 90 mm before a tighter one.
- */
-export const PLATFORM_GAP = 11.8;
-/** Height of a platform above the table: 1.1 m above the rail head. */
-export const PLATFORM_TOP = 12.7;
-const PLATFORM = { shape: 'rect', w: 140, d: 22 } as const;
-const PLATFORM_DEF = {
-  sort: 'platform',
-  footprint: PLATFORM,
-  trackside: { offset: PLATFORM_GAP + PLATFORM.d / 2, straightOnly: true, step: 70 },
-  clearance: PLATFORM_GAP - 0.2,
-  top: PLATFORM_TOP,
-} as const;
 
 /** Half way between two sidings of a ladder of points, which are 36.2 mm apart, and near enough to it between two tracks that are laid 37 mm apart. There is just room for one. */
 const BETWEEN_TRACKS = 18.1;
@@ -145,8 +135,7 @@ const legs = (under: number, x: number, w: number, d: number): SceneryDef['feet'
 /** What there is in Japan, and what looks the same wherever it is. */
 const JAPAN: readonly SceneryDef[] = [
   // stations, and what belongs to one
-  { id: 'platform', ...PLATFORM_DEF, height: 37 },
-  { id: 'platform-roof', ...PLATFORM_DEF, height: 37 },
+  ...PLATFORMS,
   plot('station', 'hall', 104, 58, 37),
   plot('station-wood', 'hall', 72, 46, 32),
   { ...plot('footbridge', 'hall', 156, 66, 69), feet: legs(45, 69, 18, 66), through: { at: [-PAIR, PAIR] } },
@@ -311,7 +300,7 @@ const CHINA: readonly SceneryDef[] = [
 
 /** What there is in both countries, alike but for what is written on it, its colours, and the side of the road that it drives on. */
 const IN_BOTH = [
-  'platform', 'platform-roof', 'footbridge', 'cycle-shed', 'bus-stop',
+  ...PLATFORMS.map(({ id }) => id), 'footbridge', 'cycle-shed', 'bus-stop',
   'crossing', 'crossing-2', 'line-sign', 'signal-box', 'engine-shed', 'goods-shed', 'substation', 'containers', 'gantry', 'track-hut',
   'road-bridge', 'car-park', 'overpass', 'traffic-light', 'power-pole', 'billboard',
   'car', 'taxi', 'van', 'kei-truck', 'bus', 'truck', 'trailer', 'fire-engine', 'tractor', 'digger', 'army-tank', 'army-carrier', 'army-truck', 'army-jeep', 'howitzer',
@@ -323,14 +312,21 @@ const asInChina = (def: SceneryDef): SceneryDef => ({ ...def, id: def.id + CHINE
 
 export const SCENERY: readonly SceneryDef[] = [...JAPAN, ...CHINA, ...JAPAN.filter(({ id }) => IN_BOTH.includes(id)).map(asInChina)];
 
+/** By their names: all of the above, and those of the platforms made to measure that somebody has asked for. */
 const BY_ID = new Map(SCENERY.map((d) => [d.id, d]));
 
-export function isSceneryKind(kind: string): boolean {
-  return BY_ID.has(kind);
+function defOf(kind: string): SceneryDef | undefined {
+  const known = BY_ID.get(kind);
+  if (known) return known;
+  const made = madeToMeasure(kind, (plain) => BY_ID.get(plain));
+  if (made) BY_ID.set(kind, made);
+  return made ?? undefined;
 }
 
+export const isSceneryKind = (kind: string): boolean => !!defOf(kind);
+
 export function getSceneryDef(kind: string): SceneryDef {
-  const def = BY_ID.get(kind);
+  const def = defOf(kind);
   if (!def) throw new Error(`unknown scenery "${kind}"`);
   return def;
 }
@@ -343,7 +339,7 @@ export const chineseOf = (kind: string): string => (kind !== 'water-tower' && is
 /** What stands in Japan where this does in China. */
 export const japaneseOf = (kind: string): string => (isChinese(kind) ? kind.slice(0, -CHINESE.length) : kind);
 /** Is it the same thing in both countries, but for what each makes of it? */
-export const isInBoth = (kind: string): boolean => IN_BOTH.includes(japaneseOf(kind));
+export const isInBoth = (kind: string): boolean => IN_BOTH.includes(japaneseOf(plainKind(kind)));
 
 export const sortOf = (kind: string): Sort => getSceneryDef(kind).sort;
 

@@ -53,6 +53,12 @@ function near({ scenery }: Layout, from: readonly string[], ears: Ears): { item:
   return scenery.flatMap((item) => (from.includes(item.kind) || from.includes(sortOf(item.kind)) ? [{ item, how: hear(ears, item.pose).gain ** 2 }] : []));
 }
 
+/** All that may be heard of what stands on a table. */
+export const soundsOn = ({ scenery }: Layout): (LoopName | SoundName)[] => {
+  const there = new Set(scenery.flatMap(({ kind }) => [kind, sortOf(kind)]));
+  return [...GROUNDS, ...CALLS].filter(({ from }) => from.some((one) => there.has(one))).map(({ name }) => name);
+};
+
 const amount = (things: readonly { how: number }[]): number => things.reduce((sum, { how }) => sum + how, 0);
 
 /** One of them, a near one rather than one that is far away. `roll` is a number from 0 to 1. */

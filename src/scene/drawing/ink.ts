@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOWHERE } from './corners';
 import { STROKES } from './strokes';
 
 /**
@@ -53,12 +54,15 @@ export function paint(color: string, mark: Mark = 'plain', changes = SOFT.has(ma
 
 /** Rendered pixels per CSS pixel. Strokes are measured in CSS pixels. Whoever draws sets it. */
 export const uRatio = { value: 2 };
+/** How many CSS pixels wide and high the picture is, for what must not get too small to be seen. So is that. */
+export const uPage = { value: new THREE.Vector2(1, 1) };
 
 const VERTEX = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
 attribute vec4 paint; // colour, then mark + 16 * changes
 uniform float uFull;  // the length of a sheet with all the drawings on it, measured in the one that there is
+uniform vec3 uGone;   // how far a table has gone the other way while everything on it is moved
 varying vec3 vAt;     // where on the model, so that what is drawn on it stays put
 varying vec3 vFacing;
 varying vec2 vSheet;
@@ -66,7 +70,7 @@ flat varying vec3 vColour;
 flat varying vec2 vPen;
 
 void main() {
-  vAt = position;
+  vAt = position + uGone;
   vSheet = vec2(uv.x, 1.0 - uFull * (1.0 - uv.y));
   vColour = paint.rgb;
   float pen = floor(paint.a * 255.0 + 0.5);
@@ -81,10 +85,10 @@ void main() {
 }
 `;
 
-/** The other two things that every material writes, besides the colour. */
-const WRITES = /* glsl */ `
+/** The other two things that every material writes, besides the colour with the strokes as its fourth part. */
+export const WRITES = /* glsl */ `
 layout(location = 1) out highp vec4 inkSurface; // direction, light
-layout(location = 2) out highp vec4 inkMarks;   // strokes, weight of outlines, weight of colour changes
+layout(location = 2) out highp vec4 inkChanges; // how strongly a change of colour is drawn as a line; only the first part of it is kept
 `;
 
 /** The five places round a spot where three.js looks for a shadow, before they are turned: on a spiral, a golden angle apart. */
@@ -156,9 +160,9 @@ void main() {
     if (inkLevel > 0.995 && vAt.y > -1.0) colour = inkTurf(vAt.xz);
     else colour = inkLand(vAt);
   }
-  gl_FragColor = vec4(colour * pow(sheet.rgb, vec3(1.0 / 2.2)), 1.0);
+  gl_FragColor = vec4(colour * pow(sheet.rgb, vec3(1.0 / 2.2)), strokes * (1.0 - 0.75 * lettering));
   inkSurface = vec4(facing * 0.5 + 0.5, light);
-  inkMarks = vec4(strokes * (1.0 - 0.75 * lettering), 1.0, vPen.y * (1.0 - lettering), 1.0);
+  inkChanges = vec4(vPen.y * (1.0 - lettering));
 }
 `;
 
@@ -170,13 +174,17 @@ BLANK.needsUpdate = true;
  * solids; `sheet` holds the drawings pasted on them. As long as that is only
  * the upper part of what it is going to be, `uFull` says how much there will be of it.
  */
-export const inked = (sheet: THREE.Texture = BLANK, uFull = { value: 1 }): THREE.ShaderMaterial =>
-  new THREE.ShaderMaterial({
+export function inked(sheet: THREE.Texture = BLANK, uFull = { value: 1 }): THREE.ShaderMaterial {
+  const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uRatio, uSheet: { value: sheet }, uFull },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uRatio, uSheet: { value: sheet }, uFull, uGone: { value: new THREE.Vector3() } },
     lights: true,
   });
+  // what every corner has of a model that says nothing about that
+  material.defaultAttributeValues.uv = [NOWHERE, NOWHERE];
+  return material;
+}
 
 /** For every model with nothing pasted on it. */
 export const INK = inked();
@@ -184,9 +192,15 @@ export const INK = inked();
 /** The same for models drawn many at a time, which takes another variant of the shader. */
 export const CROWD_INK = inked();
 
+/** What draws many copies at a time of what is made of such a material. Any other one does for both. */
+export const FOR_MANY = new Map<THREE.Material, THREE.Material>([[INK, CROWD_INK]]);
+
 /** For the ground, which gives way to anything that is just as near as it is, like the foot of a wall. */
 export const GROUND_INK = inked();
 GROUND_INK.depthFunc = THREE.LessDepth;
+
+/** What is see-through mixes its colour with the one that is there. All else that has been written down stays as it is. */
+const TINTS = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
 
 /** A flat colour that takes no light, like a lamp. If it is see-through, it tints what is under it and leaves the lines alone. */
 export function wash(color: string, opacity = 1): THREE.ShaderMaterial {
@@ -204,13 +218,12 @@ void main() {
     fragmentShader: `${WRITES}
 uniform vec4 uColour;
 void main() {
-  gl_FragColor = uColour;
+  gl_FragColor = ${sheer ? 'uColour' : 'vec4(uColour.rgb, 0.0)'};
   inkSurface = ${sheer ? 'vec4(0.0)' : 'vec4(0.5, 0.5, 1.0, 1.0)'};
-  inkMarks = ${sheer ? 'vec4(0.0)' : 'vec4(0.0, 1.0, 1.0, 1.0)'};
+  inkChanges = vec4(${sheer ? '0.0' : '1.0'});
 }`,
     uniforms: { uColour: { value: new THREE.Vector4(r / 255, g / 255, b / 255, opacity) } },
-    transparent: sheer,
-    depthWrite: !sheer,
+    ...(sheer && TINTS),
   });
 }
 
@@ -242,10 +255,9 @@ void main() {
   float deep = max(-dot(normalize(vFacing), normalize(vSeen)), 0.0);
   gl_FragColor = vec4(uColour.rgb, uColour.a * vThick * deep * deep);
   inkSurface = vec4(0.0);
-  inkMarks = vec4(0.0);
+  inkChanges = vec4(0.0);
 }`,
     uniforms: { uColour: { value: new THREE.Vector4(r / 255, g / 255, b / 255, opacity) } },
-    transparent: true,
-    depthWrite: false,
+    ...TINTS,
   });
 }

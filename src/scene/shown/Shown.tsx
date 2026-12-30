@@ -4,13 +4,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { shownNow, useStore } from '../../app/store';
 import { getDef } from '../../core/pieces';
 import { useCrowd } from '../crowds';
-import type { Model } from '../drawing/build';
 import { once } from '../drawing/build';
 import type { Placed } from '../drawing/crowd';
-import { MAT, through } from '../drawing/look';
+import { MAT } from '../drawing/look';
 import { useGround } from '../terrain/useGround';
 import { box, sweep } from '../track/sweep';
-import { trackModel } from '../track/trackModel';
+import { body, buried, markOf } from './marks';
 
 /** How far the strip of paper under a line reaches to either side, and how thick it is: enough to lie over a road. */
 const STRIP = { half: 24, bottom: 0.1, top: 0.6 };
@@ -24,25 +23,6 @@ const COLOURS = {
   mind: { over: MAT.minded, under: MAT.mindedUnder },
 };
 
-/** What lies under, over or round something: of each there is one for all that are alike. */
-const marks = new Map<string, Model>();
-function markOf(key: string, geometry: () => THREE.BufferGeometry, material: Model['material']): Model {
-  let model = marks.get(key);
-  if (!model) marks.set(key, (model = { geometry: geometry(), material }));
-  return model;
-}
-
-const faint = new WeakMap<Model, Model>();
-
-/** The same thing as it shows through a mountain that it is in. */
-function buried(thing: Placed): Placed {
-  const { geometry, material } = thing.model;
-  let model = faint.get(thing.model);
-  if (!model) faint.set(thing.model, (model = { geometry, material: through(material) }));
-  return { ...thing, model };
-}
-
-const body = (def: string): THREE.BufferGeometry => trackModel(def).shape;
 const strip = (def: string): THREE.BufferGeometry => mergeGeometries(getDef(def).paths.map((path) => sweep(path, box(STRIP.half, STRIP.bottom, STRIP.top))));
 const ring = (): THREE.BufferGeometry => once('ring round a spot', () => new THREE.RingGeometry(17, 23, 44).rotateX(-Math.PI / 2).translate(0, STRIP.top, 0));
 

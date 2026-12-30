@@ -1,4 +1,7 @@
-import { type TrainType, multipleUnit } from '../kinds';
+import { type Middles, type TrainType, byTurns, multipleUnit, picked } from '../kinds';
+
+/** The nine cars that go all the way, with the green car sixth. The three that are coupled to them have a pantograph in the middle. */
+const E353: Middles = (count) => picked([['motor', 3], ['plain', 4], ['motor', 5], ['plain', 6], ['green', 9], ['motor', 7], ['plain', 8]], count);
 
 /** Limited expresses on the narrow gauge and on the private railways. */
 export const EXPRESS: TrainType[] = [
@@ -11,16 +14,17 @@ export const EXPRESS: TrainType[] = [
     scale: 150,
     about: '国铁特急的代名词。长鼻子里装着机器，驾驶室高高架在后面，跑遍了全国的电化干线。',
     gap: 3.33,
-    cars: { min: 3, max: 8, usual: 5 },
+    cars: { min: 3, max: 12, usual: 5 },
     liveries: [
-      { id: 'hibari', name: 'ひばり', body: '#9c2b34', blind: 'ひばり', number: 26 },
-      { id: 'nichirin', name: 'にちりん', body: '#8f2340', blind: 'にちりん', number: 603 },
+      { id: 'hibari', name: 'ひばり', body: '#9c2b34', blind: 'ひばり', number: 26, runs: [{ cars: 12 }] },
+      { id: 'nichirin', name: 'にちりん', body: '#8f2340', blind: 'にちりん', number: 603, runs: [{ cars: 3 }, { cars: 5 }] },
     ],
     units: multipleUnit(
       { model: 'cab', length: 141, width: 19.67, insets: [27.7, 20] },
       { length: 133.3, width: 19.67, insets: [20, 20] },
-      ['motor', 'plain'],
+      byTurns('motor', 'plain'),
     ),
+    couples: { with: [{ type: '485', cars: 4 }], gap: 4.4, opens: true },
   },
   {
     id: '583',
@@ -31,13 +35,14 @@ export const EXPRESS: TrainType[] = [
     scale: 150,
     about: '白天是座席，晚上翻成三层卧铺，和早一年的 581系 一起，是世界上最早的昼夜两用电车。车顶特别高，窗上还有给上铺的小窗。',
     gap: 3.33,
-    cars: { min: 3, max: 8, usual: 5 },
+    cars: { min: 3, max: 12, usual: 5, runs: [{ cars: 12 }] },
     liveries: [{ id: 'gekko', name: '月光', body: '#2f5488', blind: '月光', number: 17 }],
     units: multipleUnit(
       { model: 'cab', length: 137, width: 19.67, insets: [23.7, 20] },
       { length: 133.3, width: 19.67, insets: [20, 20] },
-      ['motor', 'plain'],
+      byTurns('motor', 'plain'),
     ),
+    couples: { with: [{ type: '583', cars: 3 }], gap: 4.4 },
   },
   {
     id: '285',
@@ -48,13 +53,14 @@ export const EXPRESS: TrainType[] = [
     scale: 150,
     about: '双层的卧铺电车。红色是朝霞，米色是晨雾，中间那条金线就是日出。两根转向架之间的车身一直垂到铁轨边上。',
     gap: 3.33,
-    cars: { min: 3, max: 7, usual: 4 },
+    cars: { min: 3, max: 7, usual: 4, runs: [{ cars: 7, note: '到冈山为止两列重联' }] },
     liveries: [{ id: 'sunrise', name: 'サンライズ', body: '#b32c50', blind: '出雲市', number: 1 }],
     units: multipleUnit(
       { model: 'cab', length: 141.6, width: 19.57, insets: [23.9, 21] },
       { length: 138.7, width: 19.57, insets: [21, 21] },
-      ['plain', 'motor'],
+      byTurns('plain', 'motor'),
     ),
+    couples: { with: [{ type: '285', cars: 7 }], gap: 4 },
   },
   {
     id: 'e353',
@@ -66,13 +72,14 @@ export const EXPRESS: TrainType[] = [
     about: '中央本线的特急。白色车身从车顶到排障器被一道斜斜的紫边切开，中间是黑色的脸。过弯时用空气弹簧把车身抬起 1.5 度。',
     gap: 3.33,
     tilt: 1.5,
-    cars: { min: 3, max: 9, usual: 5 },
+    cars: { min: 3, max: 9, usual: 5, runs: [{ cars: 3, note: '附属编成' }, { cars: 9, note: '基本编成' }] },
     liveries: [{ id: 'azusa', name: 'あずさ', body: '#6156b6', blind: 'あずさ', number: 1 }],
     units: multipleUnit(
       { model: 'cab', length: 139.5, width: 19.47, insets: [25.7, 19.5] },
       { length: 133.3, width: 19.47, insets: [19.5, 19.5] },
-      ['motor', 'plain'],
+      E353,
     ),
+    couples: { with: [{ type: 'e353', cars: 3 }], gap: 3.33, through: true, opens: true },
   },
   {
     id: 'rapit',
@@ -83,12 +90,12 @@ export const EXPRESS: TrainType[] = [
     scale: 150,
     about: '从难波直奔关西机场，最快三十多分钟。头盔一样的车头、一排椭圆窗，日本铁道迷叫它“铁人 28 号”。',
     gap: 3.33,
-    cars: { min: 2, max: 6, usual: 4 },
+    cars: { min: 2, max: 6, usual: 4, runs: [{ cars: 6 }] },
     liveries: [{ id: 'blue', name: 'ラピートブルー', body: '#2e4a8f', number: 1 }],
     units: multipleUnit(
       { model: 'cab', length: 143.3, width: 19, insets: [31.7, 21.3] },
       { length: 133.3, width: 19, insets: [21.3, 21.3] },
-      ['motor', 'plain'],
+      byTurns('motor', 'plain'),
     ),
   },
   {
@@ -100,13 +107,15 @@ export const EXPRESS: TrainType[] = [
     scale: 150,
     about: '日本第一种把司机请上车顶、把最前排窗口留给乘客的电车。全车涂成猩红色，车窗不能打开，1961 年就全部装了空调。',
     gap: 5.4,
-    cars: { min: 4, max: 8, usual: 6, step: 2 },
+    cars: { min: 4, max: 8, usual: 6, step: 2, runs: [{ cars: 4, note: '车头可以和另一列相连' }, { cars: 6 }] },
     liveries: [{ id: 'scarlet', name: 'パノラマカー', body: '#c3272f', blind: '豊橋', number: 7001 }],
     units: multipleUnit(
       { model: 'cab', length: 126.7, width: 18.2, insets: [24.7, 18] },
       { length: 120, width: 18.2, insets: [18, 18] },
-      ['mid', 'mid-b'],
+      byTurns('mid', 'mid-b'),
     ),
+    // only the sets of four were given couplers for that
+    couples: { with: [{ type: 'mei7000', cars: 4 }], most: 4, gap: 5.4 },
   },
   {
     id: '885',
@@ -118,7 +127,7 @@ export const EXPRESS: TrainType[] = [
     about: '九州的“白色海鸥”。圆圆的车头像一颗白子弹，过弯时车身会倾斜 5 度。原来的腰线是黄色，2012 年起换成蓝色。',
     gap: 4,
     tilt: 5,
-    cars: { min: 3, max: 6, usual: 5 },
+    cars: { min: 3, max: 6, usual: 5, runs: [{ cars: 5 }, { cars: 6 }] },
     liveries: [
       { id: 'yellow', name: 'かもめ（黄线）', body: '#dda02c', blind: 'かもめ', number: 1 },
       { id: 'blue', name: '蓝线', body: '#2f62b0', blind: 'ソニック', number: 1 },
@@ -126,7 +135,7 @@ export const EXPRESS: TrainType[] = [
     units: multipleUnit(
       { model: 'cab', length: 142.3, width: 19.4, insets: [29.5, 19.2] },
       { length: 132.7, width: 19.4, insets: [19.2, 19.2] },
-      ['motor', 'plain'],
+      byTurns('motor', 'plain'),
     ),
   },
 ];

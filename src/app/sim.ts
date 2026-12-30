@@ -1,13 +1,16 @@
 import { type Presence, wayRound } from '../core/interlocking';
 import { clamp } from '../core/math';
+import { getDef } from '../core/pieces';
 import { STAND_OFF } from '../core/signals';
-import { ARRIVED, advance, drive, trackNeeded } from '../core/train';
+import { ARRIVED, advance, creepsNow, drive, trackNeeded } from '../core/train';
+import { standsOnBridge } from '../core/turntable';
 import { toHold } from '../core/way';
 import { kmhToModelSpeed, trainType } from '../data/trains';
 import { type Train, powerOf, sim, trackOf } from './fleet';
 import { closedNow } from './gatekeeper';
 import { lookAhead, presenceFor, shownBy, whoGoesFirst } from './signalman';
-import { useStore } from './store';
+import { type State, useStore } from './store';
+import { turnOn, turning } from './turner';
 
 /** How far from the end of the track a train comes to a stand by itself, or from where it would be in the way of another. */
 const CLEAR = 4;
@@ -17,15 +20,37 @@ const WORTH_IT = 24;
 const FURTHER = 200;
 /** With leave to pass a red signal no train goes faster than this many kilometres an hour. */
 const CAUTIOUS = 45;
-/** The signals and the level crossings follow the trains only so often: every so many seconds. */
+/** And round a curve that is sharp to it, or over the bridge of a turntable, no faster than this. */
+const CREEPING = 30;
+/** The signals, the level crossings and whatever shows how fast the trains go follow them only so often: every so many seconds. */
 const BLINK = 0.1;
+/** Nobody drives any further than this without looking up, in seconds. */
+const LONGEST_STEP = 0.05;
 
 /** How long it is since they were last seen to. */
 let since = 0;
+/** Those who show what the trains do. */
+const readers = new Set<() => void>();
+
+/** Be told whenever there may be something new to read, until what this returns is called. */
+export function follow(read: () => void): () => void {
+  readers.add(read);
+  return () => void readers.delete(read);
+}
+
+/** Let all the trains run for so many seconds, in as many steps as that takes: they are as fast as ever, however long a picture is in coming. Returns whether any is on the move, or about to be. */
+export function runSim(seconds: number): boolean {
+  const steps = Math.ceil(seconds / LONGEST_STEP);
+  let alive = false;
+  for (let i = 0; i < steps; i++) alive = stepSim(seconds / steps);
+  return alive;
+}
 
 /** Advance all the trains by `dt` seconds. Returns whether any is on the move, or about to be. */
 export function stepSim(dt: number): boolean {
-  const { trains, topo } = useStore.getState();
+  const { trains, topo, switches } = useStore.getState();
+  const lying = turnOn(dt, switches);
+  if (lying !== switches) useStore.setState({ switches: lying as State['switches'] });
   const present = new Map<number, Presence>();
   const note = (train: Train): void => {
     const moving = sim.get(train.id);
@@ -34,7 +59,7 @@ export function stepSim(dt: number): boolean {
   };
   trains.forEach(note);
 
-  let alive = false;
+  let alive = turning.size > 0;
   for (const train of trains) {
     if (!step(train, [...present.values()].filter(({ id }) => id !== train.id), dt)) continue;
     // those after it have to reckon with where it is now
@@ -48,6 +73,7 @@ export function stepSim(dt: number): boolean {
     const s = useStore.getState();
     const [aspects, closed] = [shownBy([...present.values()], s), closedNow(s)];
     if (aspects !== s.aspects || closed !== s.closed) useStore.setState({ aspects, closed });
+    for (const read of readers) read();
   }
   return alive;
 }
@@ -61,14 +87,18 @@ function step(train: Train, others: Presence[], dt: number): boolean {
   const heldBy = (by: number | null): void => {
     if ((s.waiting[id] ?? null) !== by) s.setWaiting(id, by);
   };
-  const type = trainType(spec.type);
-  const { top, ...temper } = powerOf(type);
+  const { scale } = trainType(spec.type);
+  const { top, ...temper } = powerOf(spec);
   const wish = direction * throttle * top;
   const going = Math.sign(moving.v || wish) as 1 | 0 | -1;
-  if (!going) {
+  const [{ piece: under }] = moving.at.route;
+  // nor does anything move on a bridge that turns
+  if (!going || turning.has(under)) {
+    if (standsOnBridge(getDef(s.topo.pieces.get(under)!.def), under, moving.at)) moving.stood = under;
     heldBy(null);
     return false;
   }
+  if (moving.at.route.every(({ piece }) => piece !== moving.stood)) moving.stood = null;
   // leave to pass a signal is for the way that it was given for
   if (wish * going < 0) moving.permit = null;
 
@@ -91,24 +121,30 @@ function step(train: Train, others: Presence[], dt: number): boolean {
     }
   }
   const { room, by } = way;
+  const bridge = way.bridge && way.bridge.table !== moving.stood ? way.bridge.at : Infinity;
   // nobody else comes into what it holds already
   const held = Math.max(moving.claim * going, 0);
-  const left = Math.max(room - CLEAR, Math.min(held, room));
+  const left = Math.min(Math.max(room - CLEAR, Math.min(held, room)), bridge);
   if (!pace && by !== null && left < WORTH_IT) {
     heldBy(by);
     return false;
   }
 
-  const slow = moving.permit ? kmhToModelSpeed(CAUTIOUS, type.scale) : Infinity;
+  // it creeps round a sharp curve from its first wheel to its last, and has slowed down by the time that it gets there
+  const creep = kmhToModelSpeed(CREEPING, scale);
+  moving.creeps = creepsNow(track, moving.at);
+  const slow = Math.min(moving.permit ? kmhToModelSpeed(CAUTIOUS, scale) : Infinity, moving.creeps ? creep : Infinity);
   const target = clamp(wish, -slow, slow);
-  Object.assign(moving, drive(moving.v, moving.a, target, dt, temper, left));
+  const curve = moving.creeps ? Infinity : way.slow + trackNeeded(creep, 0, temper);
+  Object.assign(moving, drive(moving.v, moving.a, target, dt, temper, Math.min(left, curve)));
   // It has always been able to stop before it got here, unless something changed all of a sudden.
-  if (by !== null && Math.abs(moving.v * dt) >= room) moving.v = moving.a = 0;
+  if ((by !== null || way.self) && Math.abs(moving.v * dt) >= room) moving.v = moving.a = 0;
   if (!moving.v) {
     moving.claim = 0;
     moving.cleared = [];
     if (left < ARRIVED && throttle > 0) {
-      if (by === null) s.reachedEnd(id);
+      if (left === bridge) s.reachedBridge(id);
+      else if (by === null) s.reachedEnd(id, way.self);
       else s.setWaiting(id, by); // even if that is known: now that it stands, nothing may be moving any more
     }
     return throttle > 0;

@@ -1,5 +1,6 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { type Volume, useSettings } from '../sound';
+import { Slip } from './Slip';
 
 /** What there is to turn up and down, from all of it to the smallest part. */
 const DIALS: { which: Volume; name: string; about: string }[] = [
@@ -19,65 +20,36 @@ function Speaker({ on }: { on: boolean }) {
   );
 }
 
-/** The button for the sound, and the slip with its dials that opens below it. */
+/** The button for the sound, and its dials. */
 export function Sound() {
-  const [open, setOpen] = useState(false);
-  const holder = useRef<HTMLDivElement>(null);
   const settings = useSettings();
   const { on, toggle, setVolume } = settings;
-
-  // it goes away like anything else that has been opened: by a click beside it, or Esc
-  useEffect(() => {
-    if (!open) return;
-    const elsewhere = (e: PointerEvent): void => {
-      if (!holder.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const escape = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      e.stopPropagation();
-    };
-    window.addEventListener('pointerdown', elsewhere, true);
-    window.addEventListener('keydown', escape, true);
-    return () => {
-      window.removeEventListener('pointerdown', elsewhere, true);
-      window.removeEventListener('keydown', escape, true);
-    };
-  }, [open]);
-
   return (
-    <div className="sound" ref={holder}>
-      <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)} title={on ? '调音量（M 静音）' : '已经静音（M 打开）'}>
-        <Speaker on={on} /> 声音
-      </button>
-      {open && (
-        <section className="panel sound-slip" aria-label="声音">
-          <div className="segmented wide" role="group" aria-label="开关">
-            <button aria-pressed={on} onClick={() => on || toggle()}>
-              打开
-            </button>
-            <button aria-pressed={!on} onClick={() => on && toggle()}>
-              静音
-            </button>
-          </div>
-          {DIALS.map(({ which, name, about }) => (
-            <label key={which} className="volume" title={about} data-off={!on || undefined}>
-              <span>{name}</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(settings[which] * 100)}
-                style={{ '--filled': `${settings[which] * 100}%` } as CSSProperties}
-                onChange={(e) => setVolume(which, Number(e.target.value) / 100)}
-                // the arrow keys are for the train again once it is let go
-                onPointerUp={(e) => e.currentTarget.blur()}
-              />
-              <output>{Math.round(settings[which] * 100)}</output>
-            </label>
-          ))}
-        </section>
-      )}
-    </div>
+    <Slip name="声音" title={on ? '调音量（M 静音）' : '已经静音（M 打开）'} mark={<Speaker on={on} />}>
+      <div className="segmented wide" role="group" aria-label="开关">
+        <button aria-pressed={on} onClick={() => on || toggle()}>
+          打开
+        </button>
+        <button aria-pressed={!on} onClick={() => on && toggle()}>
+          静音
+        </button>
+      </div>
+      {DIALS.map(({ which, name, about }) => (
+        <label key={which} className="volume" title={about} data-off={!on || undefined}>
+          <span>{name}</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(settings[which] * 100)}
+            style={{ '--filled': `${settings[which] * 100}%` } as CSSProperties}
+            onChange={(e) => setVolume(which, Number(e.target.value) / 100)}
+            // the arrow keys are for the train again once it is let go
+            onPointerUp={(e) => e.currentTarget.blur()}
+          />
+          <output>{Math.round(settings[which] * 100)}</output>
+        </label>
+      ))}
+    </Slip>
   );
 }

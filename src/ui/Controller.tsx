@@ -1,12 +1,14 @@
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
-import { MOST_TRAINS, type Train, sim } from '../app/fleet';
+import { type PointerEvent, useRef, useSyncExternalStore } from 'react';
+import { MOST_TRAINS, type Train, type TrainSpec, sim, topSpeedOf } from '../app/fleet';
+import { follow } from '../app/sim';
 import { chosenTrain, specAtHand, useStore } from '../app/store';
 import { DEG, clamp } from '../core/math';
-import { type Goods, liveryOf, modelSpeedToKmh, trainType } from '../data/trains';
+import { type Goods, liveryOf, modelSpeedToKmh, partnersOf, trainType } from '../data/trains';
 import { CarsStepper } from './CarsStepper';
 import { honk } from './horn';
-import { describeLoad, shortName } from './labels';
+import { describeLoad, shortName, trainName } from './labels';
 import { MAKE_UP } from './shed/MakeUp';
+import { Swatches } from './Swatches';
 import { NumberRing } from './TrainNumbers';
 
 /** The dial turns through 270°, from seven o'clock round to five. Angles are clockwise from straight up. */
@@ -84,27 +86,15 @@ function Dial({ value, onChange, disabled }: { value: number; onChange(value: nu
   );
 }
 
-/** A train's speed as a real train's, in km/h. Read from the simulation as it runs. */
-function useSpeedKmh(id: number | undefined, scale: number): number {
-  const [speed, setSpeed] = useState(0);
-  useEffect(() => {
-    let frame = 0;
-    const read = () => {
-      const { v } = (id !== undefined && sim.get(id)) || { v: 0 };
-      setSpeed(Math.round(modelSpeedToKmh(Math.abs(v), scale)));
-      frame = requestAnimationFrame(read);
-    };
-    frame = requestAnimationFrame(read);
-    return () => cancelAnimationFrame(frame);
-  }, [id, scale]);
-  return speed;
-}
+/** A train's speed as a real train's, in km/h, as long as the simulation runs. */
+const useSpeed = (id: number | undefined, scale: number): number =>
+  useSyncExternalStore(follow, () => Math.round(modelSpeedToKmh(Math.abs((id !== undefined && sim.get(id)?.v) || 0), scale)));
 
 /** One of the trains on the table: which it is and what it is doing. A click takes its controls. */
 function TrainCard({ train, chosen }: { train: Train; chosen: boolean }) {
   const { id } = train;
   const type = trainType(train.spec.type);
-  const speed = useSpeedKmh(id, type.scale);
+  const speed = useSpeed(id, type.scale);
   const waitsFor = useStore((s) => s.waiting[id]);
   const waits = waitsFor !== undefined;
   // nobody has the number 0: that is a signal which somebody keeps at red
@@ -114,10 +104,10 @@ function TrainCard({ train, chosen }: { train: Train; chosen: boolean }) {
       className="train-card"
       aria-pressed={chosen}
       data-held={waits || undefined}
-      title={`开 ${id} 号车：${type.name}（按 ${id}）`}
+      title={`开 ${id} 号车：${trainName(train.spec)}（按 ${id}）`}
       onClick={() => useStore.getState().chooseTrain(id)}
     >
-      <span className="train-card-name">{shortName(type)}</span>
+      <span className="train-card-name">{trainName(train.spec, true)}</span>
       <span className="train-card-doing">
         <NumberRing train={train} />
         {doing}
@@ -166,6 +156,25 @@ function LoadButton({ goods, load, open }: { goods: Goods; load: readonly string
   );
 }
 
+/** How fast the chosen train goes, and how fast it could. */
+function Speedometer({ id, spec }: { id: number | undefined; spec: TrainSpec }) {
+  const speed = useSpeed(id, trainType(spec.type).scale);
+  const creeps = useSyncExternalStore(follow, () => id !== undefined && !!sim.get(id)?.creeps);
+  return (
+    <div className="speed" title="换算成实车的速度">
+      <span className="speed-value">{id === undefined ? '–' : speed}</span>
+      <span className="speed-unit">km/h</span>
+      {creeps && speed ? (
+        <span className="speed-most slow" title="弯急的地方和转车台上，车会自己慢下来">
+          慢行通过
+        </span>
+      ) : (
+        <span className="speed-most">最高 {topSpeedOf(spec)}</span>
+      )}
+    </div>
+  );
+}
+
 /** The desk that all the trains are driven from: which there are, the chosen one, and its dial. */
 export function Controller() {
   const trains = useStore((s) => s.trains);
@@ -173,11 +182,11 @@ export function Controller() {
   const spec = useStore(specAtHand);
   const placing = useStore((s) => s.placingTrain);
   const shed = useStore((s) => (s.drawer !== 'shed' ? null : s.adding ? 'adding' : 'changing'));
-  const { setThrottle, setDirection, setLivery, stopAll, beginPlacingTrain, turnTrain, removeTrain, cancel, toggleDrawer } = useStore.getState();
+  const { setThrottle, setDirection, setLivery, couple, setDouble, stopAll, beginPlacingTrain, turnTrain, removeTrain, cancel, toggleDrawer } = useStore.getState();
   const type = trainType(spec.type);
   const livery = liveryOf(type, spec.livery);
   const choice = type.liveries.length > 1;
-  const speed = useSpeedKmh(own?.id, type.scale);
+  const [partner] = partnersOf(type, livery.id);
   const throttle = own?.throttle ?? 0;
   const direction = own?.direction ?? 1;
 
@@ -197,7 +206,7 @@ export function Controller() {
       <div className="at-hand">
         <div className="train-name">
           {own ? <NumberRing train={own} /> : <i className="swatch" style={{ background: livery.body }} />}
-          {choice ? `${type.name} · ${livery.name}` : type.name}
+          {choice && (spec.behind?.type ?? type.id) === type.id ? `${trainName(spec)} · ${livery.name}` : trainName(spec)}
         </div>
         <div className="handling">
           <button className="btn quiet small" aria-expanded={shed === 'changing'} onClick={() => toggleDrawer('shed', false)}>
@@ -226,24 +235,24 @@ export function Controller() {
               </button>
             </>
           )}
+          {partner && (
+            <button
+              className="btn quiet small"
+              aria-pressed={!!spec.behind}
+              onClick={() => couple(spec.behind ? null : partner.id)}
+              title={spec.behind ? '解开后面的一列' : `后面再挂一列 ${shortName(partner)}，连在一起开`}
+            >
+              重联
+            </button>
+          )}
+          {type.pairs && (
+            <button className="btn quiet small" aria-pressed={!!spec.double} onClick={() => setDouble(!spec.double)} title={spec.double ? '只留一台机车' : '前面再加一台机车，两台一起拉'}>
+              双机
+            </button>
+          )}
         </div>
         <div className="train-setup">
-          {choice && (
-            <div className="swatches" role="group" aria-label="涂装">
-              {type.liveries.map((l) => (
-                <button
-                  key={l.id}
-                  className="swatch-btn"
-                  aria-pressed={l.id === livery.id}
-                  aria-label={l.name}
-                  title={l.name}
-                  onClick={() => setLivery(l.id)}
-                >
-                  <i style={{ background: l.body }} />
-                </button>
-              ))}
-            </div>
-          )}
+          {choice && <Swatches label="涂装" liveries={type.liveries} worn={livery.id} onPick={setLivery} />}
           {type.goods && spec.load ? (
             <LoadButton goods={type.goods} load={spec.load} open={shed === 'changing'} />
           ) : (
@@ -256,11 +265,7 @@ export function Controller() {
       <div className="drive" data-idle={!own || undefined}>
         <Dial value={throttle} onChange={setThrottle} disabled={!own} />
         <div>
-          <div className="speed" title="换算成实车的速度">
-            <span className="speed-value">{own ? speed : '–'}</span>
-            <span className="speed-unit">km/h</span>
-            <span className="speed-most">最高 {type.maxSpeedKmh}</span>
-          </div>
+          <Speedometer id={own?.id} spec={spec} />
           <div className="segmented wide" role="group" aria-label="行驶方向">
             <button aria-pressed={direction < 0} onClick={() => setDirection(-1)} disabled={!own}>
               ◀ 后退

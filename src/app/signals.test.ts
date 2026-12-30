@@ -4,7 +4,7 @@ import { type SampleTrain, Stage, Track, placeOn } from '../core/samples/kit';
 import { parseSave, serializeSave } from '../core/save';
 import { type Block, STAND_OFF, blockOf, signalsAt } from '../core/signals';
 import { PASSING, clearWay, trackUnder } from '../core/traffic';
-import { kmhToModelSpeed, trainType } from '../data/trains';
+import { kmhToModelSpeed } from '../data/trains';
 import { powerOf, sim } from './fleet';
 import { stepSim } from './sim';
 import { useStore } from './store';
@@ -241,7 +241,7 @@ describe('a signal that somebody keeps at red', () => {
     s().toggleSignal(last);
     drive(1, 0.8, -1);
     pass(40, () => expect(s().waiting).toEqual({}));
-    expect(moving(1).v).toBe(-0.8 * powerOf(trainType('103')).top);
+    expect(moving(1).v).toBe(-0.8 * powerOf({ type: '103' }).top);
   });
 });
 

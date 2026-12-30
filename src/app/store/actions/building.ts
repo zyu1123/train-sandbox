@@ -2,12 +2,13 @@ import { goIn, wantedId } from '../../../core/check/mend';
 import { type Layout, type PlacedPiece, type SceneryItem, nearestOnPiece, nearestTrackPoint } from '../../../core/layout';
 import type { Blocked } from '../../../core/laying';
 import { DEG } from '../../../core/math';
-import { canSlope, getDef } from '../../../core/pieces';
+import { ADAPTER, canSlope, getDef } from '../../../core/pieces';
 import { type SceneryConflict, settled } from '../../../core/scenery';
 import { SIZES, type Size } from '../../../core/terrain/brush';
+import { tableAt } from '../../../core/turntable';
 import { continuationPort, cursor, dropCursor, ghosts, slack } from '../cursor';
 import type { InHand, Lean, Slice, Tool, Wish } from '../state';
-import { called, remember, trainOver, withLayout } from '../table';
+import { called, remember, trainsOver, withLayout } from '../table';
 
 /** What a hand does over the table: take something out of the box, turn it, put it down, pick it up again. */
 
@@ -25,6 +26,15 @@ function anyOf(what: Wish, china?: Wish): InHand & { china?: InHand } {
   return { ...take(what), china: china && take(china) };
 }
 
+/** The end to hold a piece by after the one that it is held by now. Those of a turntable are all alike. */
+function endAfter({ def, port }: { def: string; port: number }): number {
+  const { ports, places } = getDef(def);
+  return places ? port : (port + 1) % ports.length;
+}
+
+/** So many millimetres in words. A gap this small wants the tenth as well. */
+const inWords = (gap: number): string => `${+gap.toFixed(1)} mm`;
+
 const newId = (prefix: string): string => `${prefix}${Math.random().toString(36).slice(2, 10)}`;
 
 /** Where the mouse points if nobody says how its line of sight leans: straight down. */
@@ -36,7 +46,9 @@ const CONFLICT_TEXT: Record<Blocked | SceneryConflict, string> = {
   headroom: '上下两条线离得太近，车过不去：升到高架的高度再跨过去',
   pier: '桥墩会压到下面的轨道：挪一挪，或者换成桥跨过去',
   hill: '隧道的山体会盖住旁边的轨道，放不下',
-  raised: '隧道和路面轨道要铺在地面上，接不到架高的轨道上',
+  joint: 'T 轨和 K 轨的接头不一样，直接接不上：按 T 换成转接轨，先放它',
+  raised: '隧道、路面轨道、转车台和机车库要铺在地面上，接不到架高的轨道上',
+  table: '这座机车库配的不是这种转车台，三条股道对不上：换另一种',
   scenery: '这里有别的场景挡着，放不下',
   track: '压到轨道了，放不下',
   edge: '要整个站在站台上，再往里挪一点',
@@ -45,7 +57,7 @@ const CONFLICT_TEXT: Record<Blocked | SceneryConflict, string> = {
 
 export const building: Slice<
   | 'pickPart' | 'pickScenery' | 'turn' | 'flip' | 'setSlope' | 'pointerAt' | 'pointerLeft'
-  | 'clickTable' | 'letGo' | 'clickPiece' | 'clickScenery' | 'clickTrain' | 'hover' | 'deleteSelected' | 'layAll'
+  | 'clickTable' | 'makeFit' | 'letGo' | 'clickPiece' | 'clickScenery' | 'clickTrain' | 'hover' | 'deleteSelected' | 'layAll'
 > = (set, get) => {
   /** Change the layout, remembering what it was so the change can be undone. */
   const commit = (layout: Layout): void => set((s) => ({ ...remember(s), ...withLayout(layout, s) }));
@@ -76,9 +88,7 @@ export const building: Slice<
         let tool: Tool;
         if (s.tool.type === 'terrain') return { brushSize: ((s.brushSize + sign + SIZES.length) % SIZES.length) as Size };
         if (s.tool.type === 'place') {
-          tool = s.ghost?.snapped
-            ? { ...s.tool, port: (s.tool.port + 1) % getDef(s.tool.def).ports.length }
-            : { ...s.tool, rot: s.tool.rot + sign * ROTATE_STEP };
+          tool = s.ghost?.snapped ? { ...s.tool, port: endAfter(s.tool) } : { ...s.tool, rot: s.tool.rot + sign * ROTATE_STEP };
         } else if (s.tool.type === 'scenery') {
           // there is no way back but on round, for whatever has only a few ends to join by
           tool = s.prop?.snapped ? { ...s.tool, turn: s.tool.turn + 1 } : { ...s.tool, rot: s.tool.rot + sign * ROTATE_STEP };
@@ -91,7 +101,7 @@ export const building: Slice<
     flip: () =>
       set((s) => {
         if (s.tool.type !== 'place') return s;
-        const tool: Tool = { ...s.tool, port: (s.tool.port + 1) % getDef(s.tool.def).ports.length };
+        const tool: Tool = { ...s.tool, port: endAfter(s.tool) };
         return { tool, ...ghosts({ ...s, tool }) };
       }),
 
@@ -161,23 +171,44 @@ export const building: Slice<
         return;
       }
       const piece: PlacedPiece = { ...ghost.piece, id: newId('p') };
-      const { gap, pieces } = ghost.closing ?? { gap: 0, pieces: null };
+      const { gap, pieces, cut } = ghost.closing ?? { gap: 0, pieces: null, cut: null };
       // Offer the next piece at the far end of this one, so that clicking
       // again without moving lays track in a row.
-      const port = continuationPort(getDef(piece.def), s.tool.port);
+      const port = continuationPort(getDef(piece.def), ghost.via);
       cursor.chain = { at: { x, y }, port: { piece: piece.id, port } };
       cursor.holdAt = null;
       commit({ ...s.layout, pieces: pieces?.map((one) => (one.id === ghost.piece.id ? { ...one, id: piece.id } : one)) ?? [...s.layout.pieces, piece] });
       // less than this is as good as joined
       if (gap >= 1) {
-        if (pieces) s.notify(`差的 ${Math.round(gap)} mm 匀进了各个接头，接上了`, true);
-        else s.notify(`另一头还差 ${Math.round(gap)} mm，没有接上：换一块长短不同的试试`);
+        if (pieces) s.notify(`差的 ${inWords(gap)} 匀进了各个接头，接上了`, true);
+        else s.notify(`另一头还差 ${inWords(gap)}，没有接上：${cut ? '撤销，再按 T，就裁一块正好的' : '换一块长短不同的试试'}`);
       }
       // That end may have been joined already, as when the piece closes a loop.
       if (!get().ghost?.chained) {
         cursor.holdAt = { x, y };
         set({ ghost: null });
       }
+    },
+
+    makeFit: () => {
+      const { mode, tool, ghost, notify, pickPart, layAll } = get();
+      if (mode !== 'build' || tool.type !== 'place') return;
+      if (ghost?.blocked === 'joint') {
+        pickPart(ADAPTER.id);
+        return;
+      }
+      const cut = ghost?.closing?.cut;
+      if (!cut) {
+        notify('等另一头快要碰上、只差几毫米的时候按 T，就会裁一块正好的');
+        return;
+      }
+      if (!layAll(cut)) return;
+      // both ends are taken now, and there is nothing to carry on from
+      dropCursor();
+      const { pointer } = cursor;
+      cursor.holdAt = pointer && { x: pointer.x, y: pointer.y };
+      set({ ghost: null });
+      notify(`裁了${cut.length > 1 ? '两' : '一'}块正好的，两头都接上了`, true);
     },
 
     letGo: (onTable) => {
@@ -204,7 +235,10 @@ export const building: Slice<
         if (piece) s.putTrain(nearestOnPiece(piece, x, y));
         return;
       }
-      s.toggleSwitch(id);
+      const piece = s.topo.pieces.get(id);
+      const table = piece && !getDef(piece.def).states && tableAt(s.topo, id, x, y);
+      if (table) s.turnTable(table.id, table.x, table.y);
+      else s.toggleSwitch(id);
     },
 
     clickScenery: (id) => {
@@ -231,7 +265,7 @@ export const building: Slice<
         commit({ ...s.layout, scenery: settled(s.layout.scenery.filter((item) => item.id !== id)) });
         return;
       }
-      const over = trainOver(id);
+      const [over] = trainsOver(id);
       if (over) {
         s.notify(`${called(over, s)}正停在这段轨道上，先把车开走或收回`);
         return;
@@ -240,13 +274,20 @@ export const building: Slice<
     },
 
     layAll: (wanted, track) => {
-      const { layout, notify } = get();
+      const s = get();
+      const { layout, notify } = s;
       if (!track && !goIn(wanted, layout)) {
         notify('这里已经放不下了');
         return false;
       }
       const names = new Map(wanted.map((_, i) => [wantedId(i), newId('p')]));
       const all = track ?? [...layout.pieces, ...wanted.map((one, i) => ({ id: wantedId(i), ...one }))];
+      // one piece may have to make room for another, and cannot while a train is on it
+      const [over] = track ? layout.pieces.filter(({ id }) => !all.some((one) => one.id === id)).flatMap(({ id }) => trainsOver(id)) : [];
+      if (over) {
+        notify(`${called(over, s)}正在要换掉的那段轨道上，先把车开走或收回`);
+        return false;
+      }
       commit({ ...layout, pieces: all.map((one) => (names.has(one.id) ? { ...one, id: names.get(one.id)! } : one)) });
       return true;
     },

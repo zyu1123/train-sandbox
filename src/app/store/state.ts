@@ -1,5 +1,6 @@
 import type { StoreApi } from 'zustand';
 import type { Board } from '../../core/board';
+import type { Way } from '../../core/carry';
 import type { Wanted } from '../../core/check';
 import type { Closing } from '../../core/easing';
 import type { Aspect } from '../../core/interlocking';
@@ -10,7 +11,7 @@ import { type SceneryConflict, isChinaAt } from '../../core/scenery';
 import type { Brush, Size, Spot } from '../../core/terrain/brush';
 import type { TrainState, TurnoutThrow } from '../../core/train';
 import { countryOf, trainType } from '../../data/trains';
-import type { Train, TrainSpec } from '../fleet';
+import type { Rake, Train, TrainSpec } from '../fleet';
 import type { Place } from './folder';
 import type { Kept } from './kept';
 
@@ -44,18 +45,22 @@ export type Tool =
    */
   | (InHand & { type: 'scenery'; rot: number; turn: number; china?: InHand })
   /** Holding something to work on the ground with. */
-  | { type: 'terrain'; brush: Brush };
+  | { type: 'terrain'; brush: Brush }
+  /** Holding everything that there is on the table, to move it. */
+  | { type: 'all' };
 
 /** The piece of track under the cursor that a click would put down. */
 export interface Ghost {
   piece: PlacedPiece;
+  /** The end that it is held by. */
+  via: number;
   /** Joined to an open end, rather than floating under the cursor. */
   snapped: boolean;
   /** Offered at the end of the piece just laid, so clicking again continues the line. */
   chained: boolean;
   blocked: Blocked | null;
-  /** Its far end all but meets another one. */
-  closing: Closing | null;
+  /** Its far end all but meets another one. If the track does not give way so far, what is `cut` to measure would meet it. */
+  closing: (Closing & { cut: Wanted[] | null }) | null;
 }
 
 /** The piece of scenery under the cursor that a click would put down. */
@@ -96,6 +101,18 @@ export interface Shown {
   wanted?: readonly Wanted[];
   /** It has been found in a check, and is to be looked at from close by: something `wrong`, or something to `mind` with real track. */
   found?: 'wrong' | 'mind';
+}
+
+/**
+ * Everything on the table on its way over it. Until it is set down it is the
+ * table that has gone the other way, which is much less to be worked out: the
+ * camera goes along with it, so that nobody can tell.
+ */
+export interface Carrying {
+  way: Way;
+  /** The table before that, and as it is meanwhile. It is over once the layout is another one: ask `carryingNow`. */
+  before: Layout;
+  layout: Layout;
 }
 
 /** What the table was put up from: one of the layouts put away, or a sample. */
@@ -147,6 +164,7 @@ export interface State {
   tool: Tool;
   /** How large whatever is that the ground is worked on with. */
   brushSize: Size;
+  carrying: Carrying | null;
   ghost: Ghost | null;
   prop: PropGhost | null;
   /** The id of the selected piece of track or scenery. */
@@ -171,6 +189,8 @@ export interface State {
   /** Where the camera was last sent. With `whole` that is to see the table from edge to edge, instead of what has been built on it. */
   view: { preset: ViewPreset; nonce: number; whole?: boolean };
   seat: Seat;
+  /** Whoever watches sees nothing but the sandbox: no panels, no marks on the table, and nothing on it can be clicked. */
+  admiring: boolean;
   drawer: Drawer | null;
   /** It is over once the drawer is another one that it was pointed out from, or the layout: ask `shownNow`. */
   shown: (Shown & { from: Drawer; layout: Layout }) | null;
@@ -194,6 +214,14 @@ export interface State {
   endStroke(): void;
   /** Make all of the ground as level as the table was. */
   levelAll(): void;
+  /** Take everything on the table in hand, or let go of it. */
+  takeAll(): void;
+  /** Move it so far from where it was when it was last set down, or as far that way as there is room. */
+  carry(way: Way): void;
+  /** Leave it where it has got to. That can be undone at once. */
+  setDown(): void;
+  /** Move it to the middle of the table. */
+  centre(): void;
   /**
    * Where the mouse points on the table. `lean` is how far from there its line
    * of sight passes for every millimetre above the table, which tells what it
@@ -202,6 +230,8 @@ export interface State {
   pointerAt(x: number, y: number, lean?: Lean, grain?: number): void;
   pointerLeft(): void;
   clickTable(x: number, y: number, lean?: Lean, grain?: number): void;
+  /** Lay what is cut to measure where the piece in hand all but closes a line, or take an adapter in hand where it is of the wrong system. */
+  makeFit(): void;
   /** What has been pulled out of the box with the mouse is let go: over the table it is put down, if there is room for it, and anywhere else it goes back. */
   letGo(onTable: boolean): void;
   clickPiece(id: string, x: number, y: number): void;
@@ -241,6 +271,8 @@ export interface State {
   movePlace(): Promise<void>;
 
   toggleSwitch(id: string): void;
+  /** Have the bridge of a turntable go to the place that is pointed at, by the shorter way, or turn right round if it is the bridge itself. */
+  turnTable(id: string, x: number, y: number): void;
   applyThrows(throws: TurnoutThrow[]): void;
   /** Keep a signal at red, or leave it to itself again. */
   toggleSignal(id: string): void;
@@ -254,6 +286,12 @@ export interface State {
   /** Make a goods train up of other wagons: the models of all of them, front first. */
   setLoad(load: readonly string[]): void;
   setLivery(id: string): void;
+  /** Couple another train to its rear end, one of this type that really ran with it, or take that off again. */
+  couple(type: string | null): void;
+  /** Change something about the train that is coupled to it. */
+  setBehind(changes: Partial<Pick<Rake, 'cars' | 'livery'>>): void;
+  /** Let a second engine help the first. */
+  setDouble(on: boolean): void;
   /** Change to another type of train, in its usual length. */
   setTrainType(id: string): void;
   beginPlacingTrain(): void;
@@ -267,7 +305,9 @@ export interface State {
   addTrain(type: string): void;
   stopAll(): void;
   /** A train has come to the end of the track. */
-  reachedEnd(id: number): void;
+  reachedEnd(id: number, self?: boolean): void;
+  /** A train stands on the bridge of a turntable. */
+  reachedBridge(id: number): void;
   /** A train is held up by another, or by a signal that is kept at red (0), or no longer is. */
   setWaiting(id: number, by: number | null): void;
 
@@ -278,6 +318,8 @@ export interface State {
   setView(preset: ViewPreset, whole?: boolean): void;
   /** Go along with the chosen train, or back to the table. It takes a train on the track. */
   setSeat(seat: Seat): void;
+  /** Put away all that is in the way of the view, or have it back. */
+  admire(on: boolean): void;
   /**
    * Open a drawer, or close it if it is open. With `adding` it is about what
    * the shed is open for: another train in place of the chosen one, or one more.
@@ -290,6 +332,9 @@ export interface State {
 /** Some of the actions, made for the store that they change. */
 export type Slice<Names extends keyof State> = (set: StoreApi<State>['setState'], get: StoreApi<State>['getState']) => Pick<State, Names>;
 
+/** Is somebody at work on the table, who sees what there is to help with that? */
+export const isBuilding = ({ mode, admiring }: Pick<State, 'mode' | 'admiring'>): boolean => mode === 'build' && !admiring;
+
 /** The train that the controller drives, if there is one on the table. */
 export const chosenTrain = ({ trains, chosen }: Pick<State, 'trains' | 'chosen'>): Train | undefined => trains.find((t) => t.id === chosen);
 
@@ -299,6 +344,9 @@ export const homeOf = ({ origin, kept }: Pick<State, 'origin' | 'kept'>): Kept |
 /** What is pointed out on the table now. */
 export const shownNow = ({ shown, drawer, layout }: Pick<State, 'shown' | 'drawer' | 'layout'>): Shown | null =>
   shown?.from === drawer && shown?.layout === layout ? shown : null;
+
+/** How far everything on the table has been moved by whoever has it in hand. */
+export const carryingNow = ({ carrying, layout }: Pick<State, 'carrying' | 'layout'>): Carrying | null => (carrying?.layout === layout ? carrying : null);
 
 /** What the controller is about: the chosen train, or the one in the box. */
 export const specAtHand = (s: Pick<State, 'trains' | 'chosen' | 'boxed'>): TrainSpec => chosenTrain(s)?.spec ?? s.boxed;

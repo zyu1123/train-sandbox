@@ -1,7 +1,6 @@
 import { crossedBy, crossingsOf } from '../core/crossings';
 import { clamp } from '../core/math';
 import { type Stretch, trackBeyond, trackUnder } from '../core/traffic';
-import { trainType } from '../data/trains';
 import { type Train, powerOf, sim, trackOf } from './fleet';
 import type { State } from './store/state';
 
@@ -24,7 +23,7 @@ function* takenBy({ id, spec, throttle, direction }: Train, { topo, switches }: 
   const track = trackOf(topo, spec);
   const way = v < 0 ? -1 : 1;
   // one that gathers speed is there sooner than it seems
-  const pace = v && Math.max(Math.abs(v), direction * way * throttle * powerOf(trainType(spec.type)).top);
+  const pace = v && Math.max(Math.abs(v), direction * way * throttle * powerOf(spec).top);
   yield* trackUnder(track, at);
   yield* trackBeyond(track, switches, at, way, clamp(pace * NOTICE, TOO_NEAR, FARTHEST));
   yield* trackBeyond(track, switches, at, way > 0 ? -1 : 1, TOO_NEAR);

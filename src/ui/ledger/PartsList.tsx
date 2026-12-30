@@ -4,11 +4,11 @@ import type { State } from '../../app/store/state';
 import { trackLength } from '../../core/inventory';
 import { getDef } from '../../core/pieces';
 import { sampleById } from '../../core/samples';
-import { boxesOf, orderFor } from '../../data/tomix/order';
+import { boxesOf, orderFor } from '../../data/boxes/order';
 import { PieceIcon } from '../parts/PieceIcon';
 import { SignalIcon } from '../parts/SignalIcon';
 import { saveAs } from '../saveAs';
-import { type Group, LEFT_OUT, type Row, SOURCE, asTable, asText, groupsOf } from './rows';
+import { type Group, LEFT_OUT, type Row, SOURCE, asTable, asText, groupsOf, headingOf, keyOf, makersOf } from './rows';
 
 /** What the layout on the table goes by, if anybody has given it a name. */
 function nameOf(s: State): string {
@@ -33,10 +33,11 @@ function Icon({ row: { line, items } }: { row: Row }) {
 /** One number of the catalogue. A click shows on the table where its parts are. */
 function Line({ row }: { row: Row }) {
   const { line, items, unit, box, given } = row;
-  const shown = useStore((s) => shownNow(s)?.key === line.no);
+  const key = keyOf(line);
+  const shown = useStore((s) => shownNow(s)?.key === key);
   const point = useStore((s) => s.point);
   return (
-    <button className="order-line" aria-pressed={shown} title="在桌上指出来" onClick={() => point({ key: line.no, pieces: line.pieces, spots: line.spots })}>
+    <button className="order-line" aria-pressed={shown} title="在桌上指出来" onClick={() => point({ key, pieces: line.pieces, spots: line.spots })}>
       <span className="part-icon">
         <Icon row={row} />
       </span>
@@ -53,21 +54,22 @@ function Line({ row }: { row: Row }) {
           </span>
         ))}
         <span className="part-detail">
-          {line.no} · {box}
+          {line.no && `${line.no} · `}
+          {box}
         </span>
         {given && <span className="part-detail order-given">{given}</span>}
       </span>
-      <span className="order-boxes">{line.boxes ? `${line.boxes} 盒` : '不用买'}</span>
+      <span className="order-boxes">{line.boxes ? `${line.boxes} 盒` : line.no ? '不用买' : '自己做'}</span>
     </button>
   );
 }
 
-function Heading({ group: { title, rows } }: { group: Group }) {
+function Heading({ title, rows }: { title: string; rows: Group['rows'] }) {
   return (
     <section>
       <h3 className="group-title">{title}</h3>
       {rows.map((row) => (
-        <Line key={row.line.no} row={row} />
+        <Line key={keyOf(row.line)} row={row} />
       ))}
     </section>
   );
@@ -79,11 +81,12 @@ export function PartsList() {
   const scenery = useStore((s) => s.layout.scenery);
   const name = useStore(nameOf);
   const notify = useStore((s) => s.notify);
-  const { groups, boxes } = useMemo(() => {
+  const { groups, boxes, makers } = useMemo(() => {
     const order = orderFor({ pieces, scenery });
-    return { groups: groupsOf(order), boxes: boxesOf([...order.track, ...order.piers, ...order.signals]) };
+    const all = groupsOf(order);
+    return { groups: all, boxes: boxesOf(order), makers: makersOf(all) };
   }, [pieces, scenery]);
-  if (!groups.length) return <p className="nothing-kept">桌面上还没有轨道。铺上几块，这里就会列出照着搭要买哪些 TOMIX 零件、各要几盒。</p>;
+  if (!groups.length) return <p className="nothing-kept">桌面上还没有轨道。铺上几块，这里就会列出照着搭要买哪些 TOMIX、KATO 零件，各要几盒。</p>;
 
   const copy = (): void =>
     void navigator.clipboard.writeText(asText(groups, name, boxes)).then(
@@ -114,7 +117,7 @@ export function PartsList() {
         <span>要买</span>
       </div>
       {groups.map((group) => (
-        <Heading key={group.title} group={group} />
+        <Heading key={group.maker + group.title} title={headingOf(group, makers)} rows={group.rows} />
       ))}
       <p className="order-note">
         {hills && '隧道的山要自己动手做，里面的轨道已经算进去了。'}

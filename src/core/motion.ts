@@ -30,11 +30,18 @@ interface Spring {
   speed: number;
 }
 
+/** Longer than this at once, in seconds, and a spring would swing further and further instead of coming to rest. */
+const LONGEST_STEP = 0.05;
+
 /** Move a spring on, with `beat` its swings a second and `damping` how soon they die away: 1 is without any. Returns whether it still moves. */
-function swing(spring: Spring, aim: number, beat: number, damping: number, dt: number): boolean {
+function swing(spring: Spring, aim: number, beat: number, damping: number, seconds: number): boolean {
   const stiff = 2 * Math.PI * beat;
-  spring.speed += ((aim - spring.at) * stiff ** 2 - 2 * damping * stiff * spring.speed) * dt;
-  spring.at += spring.speed * dt;
+  const steps = Math.ceil(seconds / LONGEST_STEP);
+  const dt = seconds / steps;
+  for (let i = 0; i < steps; i++) {
+    spring.speed += ((aim - spring.at) * stiff ** 2 - 2 * damping * stiff * spring.speed) * dt;
+    spring.at += spring.speed * dt;
+  }
   if (Math.abs(aim - spring.at) > 1e-4 || Math.abs(spring.speed) > 1e-3) return true;
   spring.at = aim;
   spring.speed = 0;
@@ -54,9 +61,11 @@ export class Ride {
   private readonly tips: Spring[];
   private readonly nodding: Spring = { at: 0, speed: 0 };
 
+  /** `leaning` is how far each car leans, where they are not all alike. */
   constructor(
     private readonly cars: CarSpec[],
     private readonly manner: Manner,
+    private readonly leaning = cars.map(() => manner.lean),
   ) {
     this.closed = cars.map(() => 0);
     this.leans = cars.map(() => 0);
@@ -96,12 +105,12 @@ export class Ride {
    * take at full speed. Returns whether they are still moving by themselves.
    */
   rock(poses: CarPose[], pace: number, push: number, clock: number, dt: number): boolean {
-    const { sway, lean, nod } = this.manner;
+    const { sway, nod } = this.manner;
     let moving = swing(this.nodding, nod * DEG * clamp(push, -1, 1), 1.6, 0.32, dt);
     this.pitch = this.nodding.at;
     poses.forEach(({ bogies: [lead, trail] }, i) => {
       const bend = normAngle(lead.h - trail.h) / Math.hypot(lead.x - trail.x, lead.y - trail.y); // to the left
-      const aim = lean * DEG * pace ** 2 * clamp(bend * TIGHT, -1, 1);
+      const aim = this.leaning[i] * DEG * pace ** 2 * clamp(bend * TIGHT, -1, 1);
       if (swing(this.tips[i], aim, 1.3, 0.5, dt)) moving = true;
       const phase = 2 * Math.PI * clock;
       const rocking = 0.6 * Math.sin(phase / 1.13 + 2.4 * i) + 0.4 * Math.sin(phase / 0.71 + 1.7 * i);

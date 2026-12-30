@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Livery } from '../../../data/trains';
 import { box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
+import { SNUG, grid, madeUp } from '../../drawing/makeup';
 import { MIDDLE, PANE, along, belly, curve, door, over, row, skirted, st, walled } from '../bullet';
 import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, oval, twin } from '../kit';
 
@@ -107,7 +108,7 @@ function horn(hull: Hull, side: 1 | -1): THREE.BufferGeometry[] {
     }
     g.setIndex(index);
     g.computeVertexNormals();
-    return g;
+    return madeUp(g, { nets: [grid(0, sheet.length - 1, n - 1)], play: SNUG });
   });
 }
 

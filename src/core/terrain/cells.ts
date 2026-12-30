@@ -1,4 +1,4 @@
-import { keyOf, tileAt } from './field';
+import { keyOf, tileAt, tilesRound } from './field';
 
 const NOTHING: readonly never[] = [];
 
@@ -8,13 +8,10 @@ export class Cells<T> {
 
   /** It has to do with all that is no further than so many millimetres from a spot, to either side. */
   add(thing: T, x: number, y: number, far: number): void {
-    for (let column = tileAt(x - far); column <= tileAt(x + far); column++) {
-      for (let row = tileAt(y - far); row <= tileAt(y + far); row++) {
-        const key = keyOf(column, row);
-        const list = this.lists.get(key);
-        if (list) list.push(thing);
-        else this.lists.set(key, [thing]);
-      }
+    for (const key of tilesRound(x, y, far)) {
+      const list = this.lists.get(key);
+      if (list) list.push(thing);
+      else this.lists.set(key, [thing]);
     }
   }
 

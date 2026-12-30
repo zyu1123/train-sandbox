@@ -13,8 +13,22 @@ const RING = 28;
 const APART = RING + 3;
 
 const spot = new THREE.Vector3();
-/** To half a pixel, or the figures swim. */
-const near = (v: number): number => Math.round(v * 2) / 2;
+/** To a whole pixel of the screen, or the figures swim. */
+const near = (v: number): number => Math.round(v * devicePixelRatio) / devicePixelRatio;
+
+/** Where the line of each number leads to from its ring. Setting it once more, even to the same, has the browser work the page out anew. */
+const reaches = new WeakMap<HTMLElement, string>();
+
+function lead(tag: HTMLElement, x: number, y: number): void {
+  const [to, up] = [x.toFixed(1), y.toFixed(1)];
+  if (reaches.get(tag) === `${to} ${up}`) return;
+  reaches.set(tag, `${to} ${up}`);
+  const [line, dot] = [tag.querySelector('line')!, tag.querySelector('circle')!];
+  line.setAttribute('x2', to);
+  line.setAttribute('y2', up);
+  dot.setAttribute('cx', to);
+  dot.setAttribute('cy', up);
+}
 
 /** Push rings apart that would cover each other. They move only a little at a time as the trains go by, and never jump. */
 function spread(rings: { x: number; y: number }[]): void {
@@ -55,12 +69,7 @@ export function TagMover() {
     spread(seen.map(({ ring }) => ring));
     for (const { tag, roof, ring } of seen) {
       tag.style.transform = `translate(${near(ring.x)}px, ${near(ring.y)}px)`;
-      const line = tag.querySelector('line');
-      line?.setAttribute('x2', String(roof.x - ring.x));
-      line?.setAttribute('y2', String(roof.y - ring.y));
-      const dot = tag.querySelector('circle');
-      dot?.setAttribute('cx', String(roof.x - ring.x));
-      dot?.setAttribute('cy', String(roof.y - ring.y));
+      lead(tag, roof.x - ring.x, roof.y - ring.y);
     }
   });
   return null;

@@ -1,9 +1,12 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useStore } from '../app/store';
 import { depthOf, widthOf } from '../core/board';
 import { HIGHEST } from '../core/terrain/field';
 import { PAINT } from './drawing/look';
+import { usePace } from './drawing/pacing';
+import { GRADES } from './drawing/quality';
 import { sun } from './drawing/sun';
 import { BOARD_THICKNESS, sheetPlane } from './ground';
 import { Terrain } from './terrain/Terrain';
@@ -14,14 +17,15 @@ import { Terrain } from './terrain/Terrain';
 const FROM = new THREE.Vector3(-1250, 2100, 1500);
 /** The tallest houses. */
 const TALL = 220;
-/** Millimetres to a pixel of the shadows, and how many pixels there are across at the most: shadows are less sharp on a very large table. */
+/** Millimetres to a pixel of the shadows, at the least: they are less sharp on a very large table, or where not much can be done. */
 const GRAIN = 0.93;
-const FINEST = 4096;
 
 /** The light on the table. Its shadows take in the whole of it, and no more. */
 export function Light() {
   const board = useStore((s) => s.layout.board);
   const hilly = useStore((s) => !!s.layout.terrain);
+  const most = usePace((s) => GRADES[s.step.grade].shadows);
+  const invalidate = useThree((s) => s.invalidate);
   const light = useMemo(sun, []);
   useEffect(() => () => light.dispose(), [light]);
 
@@ -38,13 +42,14 @@ export function Light() {
     const [across, low] = [reach(right), reach(up)];
     // what stands on the table reaches further up from there, but nothing reaches further down
     const high = low + up.y * (TALL + (hilly ? HIGHEST : 0));
-    const grain = Math.max(GRAIN, (2 * across) / FINEST, (low + high) / FINEST);
+    const grain = Math.max(GRAIN, (2 * across) / most, (low + high) / most);
     const { camera, mapSize } = light.shadow;
     mapSize.set(Math.ceil((2 * across) / grain), Math.ceil((low + high) / grain));
     Object.assign(camera, { left: -across, right: across, top: high, bottom: -low, near: 100, far: 7000 });
     camera.updateProjectionMatrix();
     light.shadow.normalBias = (1.2 * grain) / GRAIN;
-  }, [board, hilly, light]);
+    invalidate();
+  }, [board, hilly, most, light, invalidate]);
 
   return (
     <>

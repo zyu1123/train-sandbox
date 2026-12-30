@@ -1,8 +1,8 @@
-import type { Livery } from '../../../data/trains';
+import { type Livery, isOpen, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import { curve, over, st } from '../bullet';
-import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, loft, oval, slab, slabUp, twin } from '../kit';
+import { type Car, type Hull, M, RAISED, type SidePen, type Station, buildStreamliner, loft, oval, slab, slabUp, twin } from '../kit';
 import { BAND, DARK, ROOF, SECTION, SKIRT, WALL, WING, YELLOW, apron, bands, coach, cooler, door, ends, gap, joint, lettering, pane, shut, sign, skirts, split, under } from './coach200';
 import { crest, insulator, post, rooted } from './crh';
 
@@ -119,15 +119,43 @@ const HEM = 2.13;
 /** Half the plough under it as (d, a), flush with its lower rim. */
 const PLOUGH: Points = APRON.map(([, , , d, a]) => [d, a]);
 
-/** What hangs under the nose, drawn in by `by` from its true outline. */
-function skirt(length: number, by = 0): [number, number, number][][] {
-  return BULGE.map(([t, front, back, across]) => {
-    const half = APRON.map(([d, a, y, d1, a1], i): [number, number, number] => {
-      const w = i / (APRON.length - 1);
-      const [k, m] = [front + (back - front) * w, front + (across - front) * w];
-      return [length / 2 - (d + (d1 - d) * k) - by * (1 - w), y + (HEM - y) * t, Math.max(a + (a1 - a) * m - by, 0)];
-    });
-    return [...half.slice(1).reverse(), ...half.map(([x, y, z]): [number, number, number] => [x, y, -z])];
+type Place = [x: number, y: number, z: number];
+
+/** A point of the skirt, `t` of the way down the line `i` of its half; lines between those of the table have broken numbers. `by` is how far it is drawn in from the true outline. */
+function hanging(length: number, i: number, t: number, by: number): Place {
+  const between = <T extends readonly number[]>(rows: readonly T[], at: number, k: number): number => {
+    const r = Math.min(Math.floor(at), rows.length - 2);
+    return rows[r][k] + (rows[r + 1][k] - rows[r][k]) * (at - r);
+  };
+  const row = Math.max(BULGE.findIndex(([to]) => to >= t), 1);
+  const step = row - 1 + (t - BULGE[row - 1][0]) / (BULGE[row][0] - BULGE[row - 1][0]);
+  const [front, back, across] = [1, 2, 3].map((k) => between(BULGE, step, k));
+  const [d, a, y, d1, a1] = [0, 1, 2, 3, 4].map((k) => between(APRON, i, k));
+  const w = i / (APRON.length - 1);
+  const [k, m] = [front + (back - front) * w, front + (across - front) * w];
+  return [length / 2 - (d + (d1 - d) * k) - by * (1 - w), y + (HEM - y) * t, Math.max(a + (a1 - a) * m - by, 0)];
+}
+
+/** How high the opening for the coupler reaches down on the skirt, `a` from the middle. */
+const opening = (a: number): number => {
+  const i = LOWER.findIndex(([out]) => out <= a);
+  const [[a0, y0], [a1, y1]] = [LOWER[Math.max(i - 1, 0)], LOWER[Math.max(i, 1)]];
+  return a >= LOWER[0][0] ? Infinity : y0 + ((y1 - y0) * (a - a0)) / (a1 - a0);
+};
+
+/** What hangs under the nose, drawn in by `by` from its true outline. Where the cover is off the coupler it begins at the edge of the opening. */
+function skirt(length: number, by = 0, open = false): Place[][] {
+  const lines = open ? [...Array.from({ length: 16 }, (_, i) => i / 4), ...APRON.keys()].filter((i, at) => at < 16 || i > 3) : [...APRON.keys()];
+  const from = lines.map((i) => {
+    for (let t = 0; open && t < 1; t += 0.01) {
+      const [, y, z] = hanging(length, i, t, 0);
+      if (y <= opening(z)) return t;
+    }
+    return 0;
+  });
+  return BULGE.map(([t]) => {
+    const half = lines.map((i, at) => hanging(length, i, from[at] + (1 - from[at]) * t, by));
+    return [...half.slice(1).reverse(), ...half.map(([x, y, z]): Place => [x, y, -z])];
   });
 }
 
@@ -149,14 +177,18 @@ function met(rows: [number, number, number][][], z: number, y: number): number {
   return x;
 }
 
+/** The edge of the opening for the coupler from the side, from its flanks to its foremost point under the grey tongue on the bonnet, and that tongue without what goes off with the cover. */
+const RIM: Points = [[3, 9.45], [2.9, 9.87], [2.64, 10], [2.39, 10.05], [2.16, 10.04]];
+const SHORT: Points = [[2.22, 0], [2.32, 1.4], [2.46, 2.2], [2.72, 3.2], [3, 3.6], ...BONNET.filter(([d]) => d > 3.1)];
+
 /** Everything on and under the nose. `reach` is how far from the middle the hood ends on either side at the roof. */
-function face(kit: Car, hull: Hull, stations: Station[], length: number, reach: Points): void {
+function face(kit: Car, hull: Hull, stations: Station[], length: number, reach: Points, open = false): void {
   const at = (d: number): number => length / 2 - d;
   const mask = paint(MASK);
   const [ink, black] = [paint('#23282c', 'bare'), paint('#272c30', 'bare')];
   const both = (points: Points): Points[] => [-1, 1].map((s) => points.map(([p, q]) => [p, s * q] as const));
 
-  kit.add(mask, hull.onTop(twin([...HOOD, ...reach])), hull.onTop(twin(BONNET)));
+  kit.add(mask, hull.onTop(twin([...HOOD, ...reach])), hull.onTop(twin(open ? SHORT : BONNET)));
   type Spot = readonly [d: number, a: number, y: number];
   /** A row across the nose from half of it, which begins in the middle. */
   const row = (half: Spot[]): [number, number, number][] => [...half.slice(1).reverse(), ...half.map(([d, a, y]): Spot => [d, -a, y])].map(([d, a, y]) => [at(d), y, a]);
@@ -189,16 +221,16 @@ function face(kit: Car, hull: Hull, stations: Station[], length: number, reach: 
     kit.lens('tail', over(hull.onFront(oval(s * 6.72, 14.95, 0.56, 0.56, 22)), 0.13), true);
     kit.lens('head', over(hull.onFront(oval(s * 6.2, 13.82, 0.5, 0.5, 22)), 0.1));
     // on the grey they have to lie over its paint
-    for (const [line, by] of [[HATCH.slice(0, 12), 0.09], [HATCH.slice(11), 0.04], [JOINT, 0.04]] as const) kit.add(ink, ...rooted(hull.seam(line.map(([a, y]) => [s * a, y] as const), 0.13), by));
+    for (const [line, by] of [[JOINT, 0.04], ...(open ? [] : [[HATCH.slice(0, 12), 0.09], [HATCH.slice(11), 0.04]] as const)] as const) kit.add(ink, ...rooted(hull.seam(line.map(([a, y]) => [s * a, y] as const), 0.13), by));
   }
-  kit.add(ink, over(hull.onFront([[-0.05, 5.22], [0.05, 5.22], [0.05, 10.04], [-0.05, 10.04]]), 0.04), bar([at(-0.04), 5.27, 0], [at(0.29), 4.86, 0], 0.1));
+  if (!open) kit.add(ink, over(hull.onFront([[-0.05, 5.22], [0.05, 5.22], [0.05, 10.04], [-0.05, 10.04]]), 0.04), bar([at(-0.04), 5.27, 0], [at(0.29), 4.86, 0], 0.1));
   // the emblem on the bonnet, a rail under an arch
   const rise = (a: number): readonly [number, number] => [0.92 * Math.cos(a), 11.36 + 1.4 * (0.6 + 0.38 * Math.sin(a))];
   const gold = paint('#b4653f', 'bare');
   kit.add(gold, hull.seam(Array.from({ length: 17 }, (_, i) => rise(-0.95 + ((Math.PI + 1.9) * i) / 16)), 0.26));
   kit.add(gold, hull.seam([[0, 11.45], [0, 12.3]], 0.26), hull.seam([[-0.34, 12.2], [0.34, 12.2]], 0.34), hull.seam([[-0.72, 11.38], [0.72, 11.38]], 0.2));
 
-  const outline = skirt(length);
+  const outline = skirt(length, 0, open);
   // its rim is as dark as a line
   const rim = outline[5].map((p, c) => p.map((v, k) => v + (outline[4][c][k] - v) * 0.35) as [number, number, number]);
   kit.add(paint('#474d53'), loft([...outline.slice(0, 5), rim], 0.5));
@@ -208,10 +240,16 @@ function face(kit: Car, hull: Hull, stations: Station[], length: number, reach: 
     const spots = line.map(([a, y]) => [met(outline, a, y) + 0.04, y, a] as const);
     spots.slice(1).forEach((to, i) => kit.add(ink, bar(spots[i], to, 0.09)));
   };
-  for (const s of [-1, 1]) drawn(LOWER.map(([a, y]) => [s * a, y]));
-  drawn(Array.from({ length: 13 }, (_, i) => [0, 4.84 - i * 0.1475]));
+  if (open) {
+    // what is behind the opening, from under the bonnet down to its edge
+    const edge = outline[0].filter(([, , a]) => Math.abs(a) < 5.7).map(([x, y, a]): Place => [x - 0.25, y - 0.1, a]);
+    kit.add(paint('#2e2c29', 'bare'), loft([edge.map(([, , a]): Place => [at(3.2), 5.2, a]), edge]));
+  } else {
+    for (const s of [-1, 1]) drawn(LOWER.map(([a, y]) => [s * a, y]));
+    drawn(Array.from({ length: 13 }, (_, i) => [0, 4.84 - i * 0.1475]));
+  }
   const prow = [...PLOUGH, ...PLOUGH.slice(1).reverse().map(([d, a]) => [d, -a] as const)].map(([d, a]) => [at(d), a] as const);
-  kit.add(M.black, loft(skirt(length, 0.3).reverse(), 0.5), slab(prow.map(([x, a]) => [x - 0.5, a * 0.9] as const), 2.25, 2.55), box(0.4, 4.4, 12, at(17.4), 4.4, 0));
+  kit.add(M.black, loft(skirt(length, 0.3, open).reverse(), 0.5), slab(prow.map(([x, a]) => [x - 0.5, a * 0.9] as const), 2.25, 2.55), box(0.4, 4.4, 12, at(17.4), 4.4, 0));
   kit.add(paint('#7d8891'), slab(prow, 1.18, HEM + 0.02));
 }
 
@@ -377,30 +415,32 @@ const RAIL = paint('#c2c5c1', 'bare');
 
 /** One of the two red pantographs, its head over the pair of posts at `x`. Its knee points to the rear end. */
 function pantograph(kit: Car, x: number, up: boolean): void {
-  const [red, dark] = [paint(RED), paint('#3d3a37')];
-  for (const z of [-3.5, 3.5]) post(kit, x, DECK, z, 2.3, RUST);
-  post(kit, x - 5.2, DECK, 0, 2.3, RUST);
-  post(kit, x - 9.9, DECK, -4.3, 2.3, RUST);
-  kit.add(red, box(0.6, 0.4, 7.6, x, 28.4, 0), box(4.6, 0.55, 3.7, x - 2.4, 28.35, 0), box(1.6, 0.35, 1.3, x - 5.3, 28.25, 0));
-  kit.add(dark, rod(0.8, 1.6, 'x', x - 1.3, 28.72, 0.6, 16), box(1.7, 0.6, 1.2, x - 1.2, 28.75, -0.9));
-  const [foot, knee, head] = [[x - 2.9, 28.75], up ? [x - 11.1, 30.9] : [x - 14.5, 29.3], up ? [x - 0.2, 33.45] : [x - 0.1, 29.3]];
-  kit.add(red, bar([foot[0], foot[1], 0], [knee[0], knee[1], 0], 0.62), box(0.45, 0.42, 2.7, knee[0], knee[1], 0));
-  kit.add(dark, bar([foot[0] - 0.6, foot[1] - 0.25, 0.75], [knee[0] + 0.7, knee[1] - 0.35, 0.75], 0.2));
-  for (const s of [-1, 1]) kit.add(red, bar([knee[0], knee[1], s * 1.15], [head[0], head[1], s * 2.8], 0.28));
-  kit.add(red, box(0.26, 0.26, 5.9, head[0], head[1], 0));
-  const horn = [[3.7, 0], [4.8, -0.28], [5.5, -0.85], [5.95, -1.6], [6.1, -2.3]];
-  for (const dx of [-1.15, 1.15]) {
-    kit.add(dark, box(0.5, 0.24, 7.5, head[0] + dx, head[1] + 0.43, 0));
-    for (const s of [-1, 1]) {
-      horn.slice(1).forEach(([z, y], i) => kit.add(dark, bar([head[0] + dx, head[1] + 0.43 + horn[i][1], s * horn[i][0]], [head[0] + dx, head[1] + 0.43 + y, s * z], 0.22)));
+  kit.dear(RAISED, () => {
+    const [red, dark] = [paint(RED), paint('#3d3a37')];
+    for (const z of [-3.5, 3.5]) post(kit, x, DECK, z, 2.3, RUST);
+    post(kit, x - 5.2, DECK, 0, 2.3, RUST);
+    post(kit, x - 9.9, DECK, -4.3, 2.3, RUST);
+    kit.add(red, box(0.6, 0.4, 7.6, x, 28.4, 0), box(4.6, 0.55, 3.7, x - 2.4, 28.35, 0), box(1.6, 0.35, 1.3, x - 5.3, 28.25, 0));
+    kit.add(dark, rod(0.8, 1.6, 'x', x - 1.3, 28.72, 0.6, 16), box(1.7, 0.6, 1.2, x - 1.2, 28.75, -0.9));
+    const [foot, knee, head] = [[x - 2.9, 28.75], up ? [x - 11.1, 30.9] : [x - 14.5, 29.3], up ? [x - 0.2, 33.45] : [x - 0.1, 29.3]];
+    kit.add(red, bar([foot[0], foot[1], 0], [knee[0], knee[1], 0], 0.62), box(0.45, 0.42, 2.7, knee[0], knee[1], 0));
+    kit.add(dark, bar([foot[0] - 0.6, foot[1] - 0.25, 0.75], [knee[0] + 0.7, knee[1] - 0.35, 0.75], 0.2));
+    for (const s of [-1, 1]) kit.add(red, bar([knee[0], knee[1], s * 1.15], [head[0], head[1], s * 2.8], 0.28));
+    kit.add(red, box(0.26, 0.26, 5.9, head[0], head[1], 0));
+    const horn = [[3.7, 0], [4.8, -0.28], [5.5, -0.85], [5.95, -1.6], [6.1, -2.3]];
+    for (const dx of [-1.15, 1.15]) {
+      kit.add(dark, box(0.5, 0.24, 7.5, head[0] + dx, head[1] + 0.43, 0));
+      for (const s of [-1, 1]) {
+        horn.slice(1).forEach(([z, y], i) => kit.add(dark, bar([head[0] + dx, head[1] + 0.43 + horn[i][1], s * horn[i][0]], [head[0] + dx, head[1] + 0.43 + y, s * z], 0.22)));
+      }
     }
-  }
-  for (const s of [-1, 1]) kit.add(dark, box(2.3, 0.16, 0.2, head[0], head[1] + 0.2, s * 3));
-  // two pale cables in a loop down to the roof
-  for (const long of [2.9, 6.6]) {
-    const cable = [[x - 5.6, 28, 1.5], [x - 4.4 - long, 27.8, 1.7], [x - 5.4 - long, 27.2, 1.7], [x - 5.7 - long, DECK, 1.7]] as [number, number, number][];
-    cable.slice(1).forEach((to, i) => kit.add(paint('#d3d0c5', 'bare'), bar(cable[i], to, 0.18)));
-  }
+    for (const s of [-1, 1]) kit.add(dark, box(2.3, 0.16, 0.2, head[0], head[1] + 0.2, s * 3));
+    // two pale cables in a loop down to the roof
+    for (const long of [2.9, 6.6]) {
+      const cable = [[x - 5.6, 28, 1.5], [x - 4.4 - long, 27.8, 1.7], [x - 5.4 - long, 27.2, 1.7], [x - 5.7 - long, DECK, 1.7]] as [number, number, number][];
+      cable.slice(1).forEach((to, i) => kit.add(paint('#d3d0c5', 'bare'), bar(cable[i], to, 0.18)));
+    }
+  });
 }
 
 /** Two narrow housings on the left of the roof from the side, as (d, height). */
@@ -466,7 +506,7 @@ function engine(livery: Livery): Car {
   });
 }
 
-function control(livery: Livery): Car {
+function control(livery: Livery, open: boolean): Car {
   const L = CONTROL / 2;
   const at = (d: number): number => L - d;
   return buildStreamliner({
@@ -475,8 +515,9 @@ function control(livery: Livery): Car {
     stations: CONTROL_BODY,
     side: (pen) => controlSide(pen, livery),
     endWall: DARK,
+    ...(open && { open: RIM[0][0], lip: RIM, deep: true }),
     fit: (kit, hull) => {
-      face(kit, hull, CONTROL_BODY, CONTROL, ON_CONTROL);
+      face(kit, hull, CONTROL_BODY, CONTROL, ON_CONTROL, open);
       gap(kit, -L, livery.body, WING);
       cooler(kit, -L, livery.body);
       for (const pivot of [at(35.4), 25.25 - L]) under(kit, pivot, 19);
@@ -494,7 +535,7 @@ function control(livery: Livery): Car {
 /** An engine, a coach, the coach with the bar, or the control car (`cab`) at the other end. */
 export function cr200j(kind: string, livery: Livery): Car {
   if (kind === 'engine') return engine(livery);
-  return kind === 'cab' ? control(livery) : coach(kind, livery);
+  return plainModel(kind) === 'cab' ? control(livery, isOpen(kind)) : coach(kind, livery);
 }
 
 export const ENGINE_BOGIE = { base: 17.5, wheel: 3.9, frame: 'cast' } as const;

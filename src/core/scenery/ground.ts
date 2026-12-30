@@ -3,10 +3,11 @@ import { HEADROOM } from '../conflict';
 import { type PlacedPiece, type SceneryItem, pieceTrace } from '../layout';
 import { compose, pose, seenFrom } from '../math';
 import { nearestOnPath } from '../path';
-import { type PieceDef, SPACING, getDef, tightestOf } from '../pieces';
+import { type PieceDef, getDef, spacingOf, tightestOf } from '../pieces';
 import { type PierForm, piersOf } from '../piers';
 import { WATER } from '../terrain/field';
-import { PLATFORM_GAP, PLATFORM_TOP, type SceneryDef, TRACK_CLEARANCE, getSceneryDef } from './catalogue';
+import { type SceneryDef, TRACK_CLEARANCE, getSceneryDef } from './catalogue';
+import { PLATFORM_GAP } from './platforms';
 
 /** What ground an item takes, and whether it can stand where it is. */
 
@@ -23,6 +24,15 @@ export function roomFor(def: PieceDef): number {
   let room = rooms.get(def);
   if (room === undefined) rooms.set(def, (room = Math.max(tightestOf(def) < TIGHT ? CLEARANCE_WHEN_TIGHT : 0, def.half ?? 0, def.cover ?? 0)));
   return room;
+}
+
+/** A platform stands back a little under its own edge. */
+const UNDER_THE_EDGE = 0.9;
+
+/** The room that a piece needs beside a platform. What is only ballast lies at the foot of that, and does not keep it off. */
+export function roomByPlatform(def: PieceDef): number {
+  const room = roomFor(def);
+  return def.bed === 'wide' || room <= PLATFORM_GAP + UNDER_THE_EDGE ? 0 : room;
 }
 
 // ---------------------------------------------------------------------------
@@ -111,10 +121,10 @@ function reach({ kind }: SceneryItem): number {
 
 /** Is a spot between the two tracks of a piece that has two? */
 function isBetween({ def, pose: at }: PlacedPiece, x: number, y: number): boolean {
-  const { kind, paths } = getDef(def);
-  if (kind !== 'double') return false;
+  const piece = getDef(def);
+  if (piece.kind !== 'double') return false;
   const own = seenFrom(at, x, y);
-  return paths.reduce((sum, path) => sum + nearestOnPath(path, own.x, own.y).dist, 0) < SPACING + 1;
+  return piece.paths.reduce((sum, path) => sum + nearestOnPath(path, own.x, own.y).dist, 0) < spacingOf(piece) + 1;
 }
 
 /** How far the foot of each sort of pier reaches. */
@@ -139,6 +149,23 @@ function inItsRails({ pose: at }: SceneryItem, { through, footprint }: SceneryDe
   return through.at.some((rails) => Math.abs(own.x - rails) < 0.8 + beyond / 12 + beyond ** 2 / 200);
 }
 
+/** Does it stand on a platform? Roads and fields are nearly as low as the table. */
+const isOnPlatform = ({ kind, pose: { z } }: SceneryItem): boolean => !!getSceneryDef(kind).on && z > 5;
+
+/** Is any of these patches nearer than so much to a spot? */
+const isNear = (grounds: readonly Ground[], x: number, y: number, clearance: number): boolean => grounds.some((ground) => distance(ground, x, y) < clearance);
+
+/**
+ * Is a spot of a line, so high above the ground that a raised platform stands on, in the way of that? The
+ * platform reaches over the edge of the deck that it is beside, but its columns do not, and only they are in the way of
+ * what passes below.
+ */
+function isInWayOfRaised(item: SceneryItem, { level = 0, clearance = 0 }: SceneryDef, track: PieceDef, x: number, y: number, height: number): boolean {
+  const room = roomFor(track);
+  if (Math.abs(height - level) < 1) return isNear(groundsOf(item), x, y, clearance) || isNear(groundsOf(item, 0), x, y, room);
+  return isNear(groundsOf(item, height + HEADROOM), x, y, Math.max(TRACK_CLEARANCE, room));
+}
+
 /**
  * Does any track run through, or too close to, an item? What is low enough may
  * stand under a line up in the air, between its piers, and what hangs on the
@@ -149,14 +176,14 @@ export function sceneryHitsTrack(item: SceneryItem, pieces: Iterable<PlacedPiece
   const def = getSceneryDef(item.kind);
   const { x, y } = item.pose;
   const z = base + item.pose.z;
-  const usual = def.on && item.pose.z > PLATFORM_TOP - 1 ? BEHIND_THE_LINE : (def.clearance ?? TRACK_CLEARANCE);
+  const usual = isOnPlatform(item) ? BEHIND_THE_LINE : (def.clearance ?? TRACK_CLEARANCE);
   const far = reach(item);
   // a line on the ground may go where a train can go, and one in the air has to keep off all of it
   let low: Ground[] | undefined;
   let high: Ground[] | undefined;
   for (const piece of pieces) {
     const track = getDef(piece.def);
-    let clearance = Math.max(usual, roomFor(track));
+    let clearance = Math.max(usual, def.sort === 'platform' ? roomByPlatform(track) : roomFor(track));
     const trace = pieceTrace(piece);
     if ((trace.cx - x) ** 2 + (trace.cy - y) ** 2 > (trace.radius + far + clearance) ** 2) continue;
     if (isBetween(piece, x, y)) clearance = usual;
@@ -172,7 +199,7 @@ export function sceneryHitsTrack(item: SceneryItem, pieces: Iterable<PlacedPiece
         continue;
       }
       if (crossed && height < 0.5 && inItsRails(item, def, px, py)) continue;
-      if ((height < base + 0.5 ? low : high).some((ground) => distance(ground, px, py) < clearance)) return true;
+      if (def.level ? isInWayOfRaised(item, def, track, px, py, height - z) : isNear(height < base + 0.5 ? low : high, px, py, clearance)) return true;
     }
     if (over && piersOf(piece).some((pier) => high!.some((ground) => distance(ground, pier.x, pier.y) < PIER_FOOT[pier.form]))) return true;
   }
@@ -236,7 +263,7 @@ function rim(item: SceneryItem): Spot[] {
 /** Does an item on a platform stand over the edge of it? */
 const overTheEdge = (item: SceneryItem, scenery: readonly SceneryItem[]): boolean => {
   const def = getSceneryDef(item.kind);
-  return !!def.on && item.pose.z > PLATFORM_TOP - 1 && rim(item).some(([x, y]) => floorAt(def, x, y, scenery) < item.pose.z - 0.5);
+  return isOnPlatform(item) && rim(item).some(([x, y]) => floorAt(def, x, y, scenery) < item.pose.z - 0.5);
 };
 
 /**

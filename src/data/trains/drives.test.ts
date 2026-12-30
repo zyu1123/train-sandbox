@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRAINS, type TrainType, driveOf } from '.';
+import { TRAINS, type TrainType, driveOf, plainModel } from '.';
 import { CHINESE_DRIVES } from './china/drives';
 import { JAPANESE_DRIVES } from './japan/drives';
 
@@ -13,13 +13,14 @@ describe('what makes the trains go', () => {
   });
 
   it('is in vehicles that the train has', () => {
-    const models = (type: TrainType, count: number): string[] => type.units(count).map(({ model }) => model);
-    const known = new Set(TRAINS.flatMap((type) => models(type, type.cars.max)));
+    const models = (type: TrainType, count: number): string[] => type.units(count).map(({ model }) => plainModel(model));
+    const counts = ({ cars: { min, max, step = 1 } }: TrainType): number[] => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step);
+    const known = new Set(TRAINS.flatMap((type) => counts(type).flatMap((count) => models(type, count))));
     for (const type of TRAINS) {
       const { motors, diesel } = driveOf(type);
       for (const on of [motors?.on, diesel?.on]) {
         if (!on) continue;
-        expect(models(type, type.cars.usual).some((model) => on.includes(model)), type.id).toBe(true);
+        for (const count of [type.cars.usual, type.cars.max]) expect(models(type, count).some((model) => on.includes(model)), `${type.id} of ${count}`).toBe(true);
         for (const model of on) expect(known, type.id).toContain(model);
       }
     }

@@ -1,9 +1,21 @@
-import type { Livery } from '../../../data/trains';
+import { type Livery, plainModel } from '../../../data/trains';
 import { paint } from '../../drawing/ink';
-import { GLASS, MIDDLE, PANE, SEAM, belly, curve, door, over, row, skirted, st, walled } from '../bullet';
+import { GLASS, MIDDLE, PANE, SEAM, belly, clover, curve, door, openAt, over, plate, row, skirted, st, walled } from '../bullet';
 import { type Car, type Hull, type SidePen, type Station, buildStreamliner, oval, twin } from '../kit';
 
 /** Trains of the lines north of Tokyo, shaped after photographs taken from the side and from in front. */
+
+/** The mark of the Gran Class beside the door of its car: six wedges of gold round an open middle, one of them longer, which makes it a G. */
+function granClass(pen: SidePen, x: number, y: number, gold: string): void {
+  const [far, near] = [0.95, 0.4];
+  const point = (r: number, turn: number): [number, number] => [x + r * Math.cos((turn * Math.PI) / 3), y + r * Math.sin((turn * Math.PI) / 3)];
+  for (let i = 0; i < 6; i++) {
+    const inner = i === 5 ? 0.12 : near;
+    pen.poly([point(far, i + 0.07), point(far, i + 0.93), point(inner, i + 0.85), point(inner, i + 0.15)], gold);
+  }
+  pen.text('GranClass', x, y - 1.25, 0.42, gold, 2);
+  pen.quiet(x - 1.15, x + 1.15, y - 1.55, y + 0.95);
+}
 
 // ---------------------------------------------------------------------------
 // E5 series
@@ -32,15 +44,24 @@ const E5_NOSE = skirted(E5_SHAPE, [
   [12, 2.4], [16.2, 1.9], [21, 1.9], [22.6, 2.5], [43, 2.5], [44.6, 1.9], [45.1, 1.9], [45.3, 4.7],
 ]);
 
-function sideE5(pen: SidePen, livery: Livery, cab: boolean): void {
+/** `cab` is the driving car at the Tokyo end, `gran` the one at the other end with the Gran Class, and `green` the car before that. */
+function sideE5(pen: SidePen, livery: Livery, kind: string): void {
   const L = pen.width;
   const teal = livery.body;
   const hokkaido = livery.id === 'h5';
   const line = hokkaido ? '#8f63b5' : '#ea5c9f';
   const at = (d: number): number => L - d;
   const seam = '#0b504d';
+  const entry = (x0: number, x1: number): void => {
+    const x = (x0 + x1) / 2;
+    pen.seam(x0, x1, 7.6, 20.4, seam, 0.16);
+    pen.pane(x - 1.2, x + 1.2, 14.6, 18.6, 0.7);
+  };
+  /** Where the train says what it is and where it goes. */
+  const sign = (x0: number, x1: number): void => pen.fill(x0, x1, 18.8, 20.4, '#1c2226');
+  const code = (type: number, x: number): void => pen.text(`${hokkaido ? 'H' : 'E'}${type}-${livery.number}`, x, 7.4, 0.8, '#6a7074');
   pen.fill(0, L, pen.low, pen.high, '#e8eaea');
-  if (cab) {
+  if (kind === 'cab' || kind === 'gran') {
     // green above, white below; the line between them sinks towards the nose
     const edge: [number, number][] = [[0, 7.9], [6, 8.2], [15, 8.4], [25, 8.6], [32, 9.2], [40, 10.2], [50, 11], [60, 11.4], [L, 11.4]];
     pen.poly([...edge.map(([d, y]): [number, number] => [at(d), y]), [at(L), pen.high + 1], [at(0), pen.high + 1]], teal);
@@ -52,42 +73,67 @@ function sideE5(pen: SidePen, livery: Livery, cab: boolean): void {
       ],
       line,
     );
-    for (const [a, b] of [[91, 88], [99.5, 94.5], [161, 156]]) pen.seam(at(a), at(b), 7.6, 20.4, seam, 0.16);
-    pen.pane(at(98.2), at(95.8), 14.6, 18.6, 0.7);
-    pen.pane(at(159.7), at(157.3), 14.6, 18.6, 0.7);
-    row(pen, at(112 + 6 * 6.5), 7, 6.5, 2.7, 13.4, 17.1);
-    if (!hokkaido) {
-      pen.poly([[at(103), 18.8], [at(106.4), 17.4], [at(104.2), 14]], '#dfe8e8'); // the falcon
-      pen.poly([[at(103.4), 17.9], [at(105.4), 17], [at(104.1), 15]], teal);
+    // the crew's door between the rails that they climb up by
+    pen.seam(at(83.2), at(79.3), 7.6, 20, seam, 0.16);
+    pen.pane(at(82.4), at(80.1), 14.8, 18.7, 0.3);
+    for (const d of [78.3, 84.2]) pen.line([[at(d), 8.8], [at(d), 16.6]], 0.24, '#33474a');
+    if (kind === 'gran') {
+      entry(at(91.8), at(85.5));
+      plate(pen, at(92.7), 19.2, '10', '#77788c');
+      granClass(pen, at(94.8), 19.3, '#d2ac5c');
+      sign(at(105.7), at(100.4));
+      row(pen, at(144.9 + 1.7), 6, 8.125, 3.4, 13.4, 17.1);
+      code(514, at(109.4));
+      return;
     }
-    pen.text(`${hokkaido ? 'H523' : 'E523'}-${livery.number}`, at(146), 8.6, 0.8, '#6a7074');
+    entry(at(90.6), at(85.7));
+    entry(at(144.2), at(139.3));
+    sign(at(135.7), at(131.5));
+    row(pen, at(134.1 + 1.35), 6, 6.5, 2.7, 13.4, 17.1);
+    if (!hokkaido) {
+      pen.poly([[at(93.2), 18.8], [at(96.6), 17.4], [at(94.4), 14]], '#dfe8e8'); // the falcon
+      pen.poly([[at(93.6), 17.9], [at(95.6), 17], [at(94.3), 15]], teal);
+    }
+    code(523, at(108));
   } else {
     pen.fill(0, L, 11.4, pen.high, teal);
     pen.fill(0, L, 10.65, 11.75, line);
-    for (const x of [1, L - 6]) {
-      pen.seam(x, x + 5, 7.6, 20.4, seam, 0.16);
-      pen.pane(x + 1.3, x + 3.7, 14.6, 18.6, 0.7);
+    if (kind === 'green') {
+      // one wide door behind the rooms at the rear, and a window to each of fourteen rows of seats
+      entry(18, 24.9);
+      plate(pen, 17.1, 19.2, '9', '#77788c');
+      clover(pen, 28.2, 19.2);
+      sign(37.4, 41.8);
+      row(pen, 40 - 1.7, 14, 7.25, 3.4, 13.4, 17.1);
+      pen.pane(146.7, 148.3, 14.2, 18.2, 0.6);
+      for (const x of [27.5, 30.4]) pen.seam(x, x + 1.6, 7, 8.7, '#b9bdbd', 0.12);
+      code(515, 39);
+      return;
     }
+    for (const x of [1, L - 6]) entry(x, x + 5);
     row(pen, 13.6, 20, 6.5, 2.7, 13.4, 17.1);
-    pen.fill(L - 11, L - 7.4, 17.8, 19.4, '#1c2226');
-    pen.text(`${hokkaido ? 'H526' : 'E526'}-${livery.number}`, L - 14, 8.6, 0.8, '#6a7074');
+    sign(L - 11, L - 7.4);
+    code(526, L - 14);
   }
 }
 
-export function e5(kind: string, livery: Livery): Car {
-  const cab = kind === 'cab';
+export function e5(model: string, livery: Livery): Car {
+  const kind = plainModel(model);
+  const cab = kind === 'cab' || kind === 'gran';
   const L = cab ? 165.6 : MIDDLE;
+  const open = openAt('e5', model);
   return buildStreamliner({
     length: L,
+    open,
     stations: cab ? E5_NOSE : [{ ...E5_FULL, d: 0 }],
-    side: (pen) => sideE5(pen, livery, cab),
+    side: (pen) => sideE5(pen, livery, kind),
     fit: (kit, hull) => {
       belly(kit, { colour: '#dfe3e3', length: L, half: 10.47, front: cab ? 32.8 : undefined, over: 2.5 });
       if (kind === 'motor') {
         walled(kit, livery.body, -36, 22.4, [[-20, 21.8], [-15, 25.1], [15, 25.1], [20, 21.8]], 7, 6.4);
       }
       if (!cab) return;
-      bill(kit, hull, 7.7, 7.3, 4);
+      if (!open) bill(kit, hull, 7.7, 7.3, 4);
       kit.add(GLASS, hull.onTop(twin(curve([[36.2, 0], [36.6, 2.4], [38.4, 4.3], [42, 5.3], [46.5, 5.2], [51, 4.2], [54.6, 2.4], [56.4, 0]], 3))));
       kit.add(PANE, over(hull.onTop(twin([[37.8, 0], [38.2, 2.3], [39.8, 3.7], [42.6, 4.5], [46, 4.5], [46.6, 2.4], [46.9, 0]]))));
       // four lamps in a row behind the top edge of the windscreen
@@ -97,7 +143,6 @@ export function e5(kind: string, livery: Livery): Car {
     },
   });
 }
-
 
 // ---------------------------------------------------------------------------
 // E7 series. The nose is measured from a photograph of the side.
@@ -137,8 +182,10 @@ const E7_BROW: { low: Curve; high: Curve } = {
   high: curve([[2.5, 7.8], [3.9, 9.1], [6.2, 10.5], [10.75, 12.4], [18.25, 14.9], [29, 18.1], [36, 19.35], [44, 20.3], [52, 20.7], [62, 20.9]]),
 };
 
-function sideE7(pen: SidePen, livery: Livery, cab: boolean): void {
+/** `cab`, `gran` and `green` as on the E5. */
+function sideE7(pen: SidePen, livery: Livery, kind: string): void {
   const L = pen.width;
+  const cab = kind === 'cab' || kind === 'gran';
   const at = (d: number): number => L - d;
   const blue = livery.body;
   const [white, copper, roof] = ['#f1efe7', '#a87d56', '#5a79bd'];
@@ -149,33 +196,57 @@ function sideE7(pen: SidePen, livery: Livery, cab: boolean): void {
   pen.fill(0, back, 20.9, pen.high, roof);
   pen.fill(0, back, 20.1, 20.9, copper);
   pen.fill(0, back, 10.9, 12.6, copper);
-  pen.fill(0, back, 10.1, 10.75, blue);
+  pen.fill(0, cab ? at(66.8) : L, 10.1, 10.75, blue);
+  const sign = (x0: number, x1: number): void => pen.fill(x0, x1, 18.1, 19.5, '#1c2226');
+  const code = (type: number, x: number): void => pen.text(`E${type}-${livery.number}`, x, 8.4, 0.8, '#6a7074');
   if (cab) {
     const sky: Curve = [[62, pen.high + 1], [0, pen.high + 1], [0, 6.2], [2.5, 6.6]];
     pen.poly([...E7_BROW.high.map(([d, y]) => [at(d), y] as const), ...sky.map(([d, y]) => [at(d), y] as const)], blue);
     between(E7_BROW.low, E7_BROW.high, copper);
     between(E7_WAIST.low, E7_WAIST.high, copper);
-    pen.poly([[at(50), 8.7], [at(56), 9.6], [at(62), 10.1], [at(62), 10.75], [at(57), 10.1]], blue);
-    door(pen, at(48.8), at(44.6), 9.8, 18.9, [14.4, 17.8], SEAM, 1.7);
-    door(pen, at(58.2), at(53.4), 7.6, 20, [14.6, 18.6]);
-    row(pen, at(64.4 + 11 * 6.5 + 2.8), 12, 6.5, 2.8, 13.4, 17.1);
-    door(pen, at(150), at(145.2), 7.6, 20, [14.6, 18.6]);
-    pen.text(`E723-${livery.number}`, at(140), 8.4, 0.8, '#6a7074');
+    // the blue line starts in a point behind the doors
+    pen.poly([[at(63.6), 10.1], [at(66.9), 10.75], [at(66.9), 10.1]], blue);
+    door(pen, at(51.5), at(47.9), 8.8, 19.3, [14.6, 18.2], SEAM, 1.7);
+    for (const d of [47, 52.4]) pen.line([[at(d), 9.4], [at(d), 16.2]], 0.16, '#a9adb2');
+    door(pen, at(61.3), at(56.4), 7.6, 20, [14.6, 18.6]);
+    if (kind === 'gran') {
+      granClass(pen, at(64.3), 19, '#b08d4f');
+      sign(at(75.4), at(71.1));
+      row(pen, at(114.6 + 1.7), 6, 8.125, 3.4, 13.4, 17.1);
+      door(pen, at(144.9), at(140), 7.6, 20, [14.6, 18.6]);
+      code(714, at(80));
+      return;
+    }
+    row(pen, at(132.1 + 1.4), 10, 6.5, 2.8, 13.4, 17.1);
+    sign(at(132.4), at(127.9));
+    pen.fill(at(74.4), at(72.2), 18.4, 19.5, '#1c2226');
+    door(pen, at(141), at(136.1), 7.6, 20, [14.6, 18.6]);
+    code(723, at(74));
+  } else if (kind === 'green') {
+    door(pen, 19.8, 26.6, 7.6, 20, [14.6, 18.6]);
+    plate(pen, 27.8, 18.5, '11', '#8790a6');
+    clover(pen, 30.4, 18.7);
+    pen.text('GREEN CAR', 30.4, 17.5, 0.36, '#46b550', 2);
+    pen.quiet(29.3, 31.5, 17.2, 17.8);
+    sign(35.9, 40.3);
+    row(pen, 38.15 - 1.7, 16, 7.25, 3.4, 13.4, 17.1);
+    for (const x of [28.7, 31.6]) pen.seam(x, x + 1.7, 7.4, 9.1, '#c3c2ba', 0.12);
+    code(715, 37);
   } else {
     door(pen, 1.2, 6, 7.6, 20, [14.6, 18.6]);
     door(pen, L - 6, L - 1.2, 7.6, 20, [14.6, 18.6]);
     row(pen, 13.6, 20, 6.5, 2.8, 13.4, 17.1);
-    pen.text(`E726-${livery.number}`, L - 14, 8.4, 0.8, '#6a7074');
+    code(726, L - 14);
   }
 }
 
 export function e7(kind: string, livery: Livery): Car {
-  const cab = kind === 'cab';
+  const cab = kind === 'cab' || kind === 'gran';
   const L = cab ? 162.5 : MIDDLE;
   return buildStreamliner({
     length: L,
     stations: cab ? E7_NOSE : [{ ...E7_FULL, d: 0 }],
-    side: (pen) => sideE7(pen, livery, cab),
+    side: (pen) => sideE7(pen, livery, kind),
     fit: (kit, hull) => {
       belly(kit, { colour: '#d9d8d0', length: L, half: 10.56, front: cab ? 29.7 : undefined });
       if (kind === 'motor') walled(kit, livery.body, -36, 22.4, [[-19, 21.8], [-15, 25.6], [15, 25.6], [19, 21.8]], 6.8, 6.4);
@@ -255,18 +326,22 @@ function sideE6(pen: SidePen, livery: Livery, cab: boolean): void {
 }
 
 export function e6(kind: string, livery: Livery): Car {
-  const cab = kind === 'cab';
+  const cab = plainModel(kind) === 'cab';
   const L = cab ? 144.2 : 128.1;
+  const open = openAt('e6', kind);
   return buildStreamliner({
     length: L,
+    open,
     stations: cab ? E6_NOSE : [{ ...E6_FULL, d: 0 }],
     side: (pen) => sideE6(pen, livery, cab),
     fit: (kit, hull) => {
       belly(kit, { colour: '#dededa', length: L, half: E6_HALF, front: cab ? 35.9 : undefined, rear: 19.8, over: 2.5 });
       if (kind === 'motor') walled(kit, '#e4e4e0', -28, 22.4, [[-17, 21.8], [-13, 27.2], [9, 27.2], [17, 21.8]], 6.4, 6.4);
       if (!cab) return;
-      bill(kit, hull, 7.6, 6.6, 3.7);
-      kit.add(paint('#3a2a2e', 'bare'), hull.seam(Array.from({ length: 24 }, (_, i) => [0.001, 4 + i * 0.31] as const)));
+      if (!open) {
+        bill(kit, hull, 7.6, 6.6, 3.7);
+        kit.add(paint('#3a2a2e', 'bare'), hull.seam(Array.from({ length: 24 }, (_, i) => [0.001, 4 + i * 0.31] as const)));
+      }
       kit.add(GLASS, hull.onTop(twin([[22.8, 0], [23.4, 3], [24.8, 4.6], [28, 5.3], [33, 5.3], [38, 4.8], [42, 3.6], [44.4, 1.8], [45, 0]])));
       kit.add(PANE, over(hull.onTop(twin([[24.4, 0], [24.9, 2.8], [26.2, 4], [29, 4.5], [33, 4.5], [36.4, 4], [37, 2], [37.2, 0]]))));
       for (const side of [-1, 1] as const) {

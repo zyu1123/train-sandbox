@@ -27,12 +27,13 @@ export const CHINA_STEAM: TrainType[] = [
     cars: { min: 2, max: 12, usual: 7 },
     liveries: [
       { id: '6200', name: '前进 6200', body: '#36456a', number: 6200 },
-      { id: '1043', name: '前进 1043“青年号”', body: '#a83f33', number: 1043 },
+      { id: '1043', name: '前进 1043“青年号”', body: '#a83f33', number: 1043, mate: { livery: '6200' } },
     ],
     // the wagons that were about while it was at work
     ...hauling(QJ, 0, CHINA_WAGONS, mixed([
       ['gondola', 2], ['gondola', 4], ['boxcar', 3], ['boxcar', 7], ['timber', 5], ['tank-black', 6], ['boxcar', 8], ['gondola', 9], ['gondola', 10], ['caboose', 1],
     ])),
+    pairs: { engine: 2, gap: 0 },
   },
   {
     id: 'rm',

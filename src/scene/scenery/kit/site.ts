@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import type { Assembly, Model } from '../../drawing/build';
+import { facings, isDrawnOn, spots } from '../../drawing/corners';
+import { ALWAYS, type Shown, Solid, between, both } from '../../drawing/fewer';
 import { type Paint, paint } from '../../drawing/ink';
-import { type Drawing, STREET } from './sheet';
+import { arrange, levelled } from '../../drawing/levels';
+import { type Net, type Ring, cells, grid, ringFrom } from '../../drawing/makeup';
+import { type Drawing, STREET, street } from './sheet';
 
 /**
  * What the buildings are put together with, in model millimetres (1:150).
@@ -36,6 +40,13 @@ const unit = (a: Spot): Spot => {
   return [a[0] / long, a[1] / long, a[2] / long];
 };
 
+/** Which way a flat patch faces. Its first corners tell, unless there may be a hollow just there. */
+function facingOf([first, ...others]: readonly Spot[]): Spot {
+  const ways = others.map((spot) => less(spot, first));
+  if (ways.length < 4) return unit(cross(ways[0], ways[1]));
+  return unit(ways.slice(1).reduce<Spot>((sum, way, i) => beyond(sum, cross(ways[i], way), 1), [0, 0, 0]));
+}
+
 /**
  * Faces written straight into one list. A house has hundreds of them, and to
  * make a geometry of each and merge them all would take far longer.
@@ -46,6 +57,21 @@ class Faces {
   readonly uv: number[] = [];
   readonly paint: number[] = [];
   readonly index: number[] = [];
+  /** Where in the index each solid begins, what it is made up of, and when it is drawn. */
+  readonly solids: { begins: number; nets: Net[]; rings: Ring[]; shown: Shown }[] = [];
+  /** When all that is being made is drawn. */
+  shown = ALWAYS;
+
+  /** What comes from here on is another solid, or a patch by itself. */
+  another(): this {
+    this.solids.push({ begins: this.index.length, nets: [], rings: [], shown: this.shown });
+    return this;
+  }
+
+  /** The solid that is being worked on. */
+  get last(): { nets: Net[]; rings: Ring[] } {
+    return this.solids[this.solids.length - 1];
+  }
 
   corner(at: Spot, normal: Spot, coat: Paint, u = -1, v = -1): number {
     this.position.push(...at);
@@ -57,7 +83,7 @@ class Faces {
 
   /** A flat patch with three corners or more, anticlockwise as seen from in front. */
   patch(corners: readonly Spot[], coat: Paint, on?: Drawing): void {
-    const normal = unit(cross(less(corners[1], corners[0]), less(corners[2], corners[0])));
+    const normal = facingOf(corners);
     const first = this.position.length / 3;
     corners.forEach((at, i) => {
       if (!on) this.corner(at, normal, coat);
@@ -67,6 +93,17 @@ class Faces {
       }
     });
     for (let i = 2; i < corners.length; i++) this.index.push(first, first + i - 1, first + i);
+    this.last.rings.push(ringFrom(first, corners.length));
+  }
+
+  /** One of the flat patches that a skin is made of, anticlockwise from its lower left corner. At a point where all of them meet, the upper two are the same. */
+  tile(corners: readonly Spot[], coat: Paint): void {
+    const [a, b, c, d] = corners;
+    const normal = unit(cross(less(b, a), less(c, a)));
+    const first = this.position.length / 3;
+    for (const at of corners) this.corner(at, normal, coat);
+    this.index.push(first, first + 1, first + 2);
+    if (Math.hypot(...less(c, d)) > 1e-6) this.index.push(first, first + 2, first + 3);
   }
 }
 
@@ -125,6 +162,25 @@ export class Site {
     return this;
   }
 
+  private while(shown: Partial<Shown>, make: () => void): this {
+    const { mass, trim } = this;
+    const before = mass.shown;
+    mass.shown = trim.shown = both(before, shown);
+    make();
+    mass.shown = trim.shown = before;
+    return this;
+  }
+
+  /** People would miss what is made in here. It counts as so many times as large as it is when it is to be left out for being too small. */
+  dear(weight: number, make: () => void): this {
+    return this.while({ weight }, make);
+  }
+
+  /** What many little things add up to is made more plainly for those who see it from further off: `plain` takes the place of `fine` from where a speck is so large. */
+  afar(from: number, fine: () => void, plain: () => void): this {
+    return this.while({ until: from }, fine).while({ from }, plain);
+  }
+
   /** How much there is of what throws a shadow, to know later what has come since. */
   get built(): number {
     return this.mass.index.length;
@@ -176,13 +232,13 @@ export class Site {
 
   /** A flat patch lying on the wall, or `w` in front of it. */
   rect(coat: Paint, u0: number, u1: number, v0: number, v1: number, w = 0.15): this {
-    this.trim.patch([this.spot(u0, v0, w), this.spot(u1, v0, w), this.spot(u1, v1, w), this.spot(u0, v1, w)], coat);
+    this.trim.another().patch([this.spot(u0, v0, w), this.spot(u1, v0, w), this.spot(u1, v1, w), this.spot(u0, v1, w)], coat);
     return this;
   }
 
   /** Any flat shape without hollows, its corners anticlockwise. */
   shape(coat: Paint, points: ReadonlyArray<readonly [u: number, v: number]>, w = 0.15): this {
-    this.trim.patch(points.map(([u, v]) => this.spot(u, v, w)), coat);
+    this.trim.another().patch(points.map(([u, v]) => this.spot(u, v, w)), coat);
     return this;
   }
 
@@ -196,7 +252,7 @@ export class Site {
   /** A drawing on the wall, its lower edge in the middle at (u, v). */
   drawn(what: Drawing, u: number, v: number, w = 0.15, width = what.width, height = what.height): this {
     const h = width / 2;
-    this.trim.patch([this.spot(u - h, v, w), this.spot(u + h, v, w), this.spot(u + h, v + height, w), this.spot(u - h, v + height, w)], WHITE, what);
+    this.trim.another().patch([this.spot(u - h, v, w), this.spot(u + h, v, w), this.spot(u + h, v + height, w), this.spot(u - h, v + height, w)], WHITE, what);
     return this;
   }
 
@@ -204,6 +260,7 @@ export class Site {
   roundel(what: Drawing, u: number, v: number, r: number, w = 0.15, sides = 18): this {
     const [s, t, ds, dt] = what.at;
     const first = this.trim.position.length / 3;
+    this.trim.another().last.rings.push(ringFrom(first, sides));
     for (let i = 0; i < sides; i++) {
       const [x, y] = [Math.cos((i / sides) * Math.PI * 2), Math.sin((i / sides) * Math.PI * 2)];
       this.trim.corner(this.spot(u + x * r, v + y * r, w), this.out, WHITE, s + ds * (0.5 + x / 2), t + dt * (0.5 + y / 2));
@@ -215,7 +272,7 @@ export class Site {
   /** A box. It throws a shadow if it is large enough for that to show. */
   block(coat: Paint, u0: number, u1: number, v0: number, v1: number, w0: number, w1: number, casts?: boolean): this {
     const [, middle, long] = [u1 - u0, v1 - v0, w1 - w0].sort((a, b) => a - b);
-    const faces = (casts ?? (middle >= 3 && long >= 7)) ? this.mass : this.trim;
+    const faces = ((casts ?? (middle >= 3 && long >= 7)) ? this.mass : this.trim).another();
     const p = (i: number): Spot => this.spot(i & 1 ? u1 : u0, i & 2 ? v1 : v0, i & 4 ? w1 : w0);
     for (const [a, b, c, d] of [[4, 5, 7, 6], [1, 0, 2, 3], [5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4]]) {
       faces.patch([p(a), p(b), p(c), p(d)], coat);
@@ -242,7 +299,7 @@ export class Site {
 
   /** A prism: an outline seen from in front, its corners anticlockwise and without hollows, between two depths. */
   prism(coat: Paint, points: ReadonlyArray<readonly [u: number, v: number]>, w0: number, w1: number, casts = true): this {
-    const faces = casts ? this.mass : this.trim;
+    const faces = (casts ? this.mass : this.trim).another();
     faces.patch(points.map(([u, v]) => this.spot(u, v, w1)), coat);
     faces.patch([...points].reverse().map(([u, v]) => this.spot(u, v, w0)), coat);
     points.forEach(([u, v], i) => {
@@ -254,13 +311,24 @@ export class Site {
 
   /** Any flat patch in space, its corners anticlockwise as seen from outside. */
   facet(coat: Paint, corners: readonly Spot[], casts = true, on?: Drawing): this {
-    (casts ? this.mass : this.trim).patch(corners.map((c) => this.spot(...c)), on ? WHITE : coat, on);
+    (casts ? this.mass : this.trim).another().patch(corners.map((c) => this.spot(...c)), on ? WHITE : coat, on);
+    return this;
+  }
+
+  /** Flat patches in rows and columns that make up one skin. `at` says where their corners are: `column` counts to the right as seen from outside, and `row` upwards. */
+  skin(coat: Paint, rows: number, columns: number, at: (column: number, row: number) => Spot, casts = true): this {
+    const faces = (casts ? this.mass : this.trim).another();
+    const first = faces.position.length / 3;
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) faces.tile([at(column, row), at(column + 1, row), at(column + 1, row + 1), at(column, row + 1)].map((spot) => this.spot(...spot)), coat);
+    }
+    faces.last.nets.push(cells(first, rows, columns, [0, 3, 2, 1], 4));
     return this;
   }
 
   /** A round bar from one point to another. */
   rod(coat: Paint, a: Spot, b: Spot, r: number, { to = r, sides = 7, on, open = false, casts = false }: Rod = {}): this {
-    const faces = casts ? this.mass : this.trim;
+    const faces = (casts ? this.mass : this.trim).another();
     const along = unit(less(this.spot(...b), this.spot(...a)));
     const side = unit(cross(Math.abs(along[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], along));
     const other = cross(along, side);
@@ -271,6 +339,8 @@ export class Site {
       return [side[0] * c + other[0] * s, side[1] * c + other[1] * s, side[2] * c + other[2] * s] as Spot;
     });
     const first = faces.position.length / 3;
+    // round it go pairs of corners, one at either end
+    faces.last.nets.push({ down: sides, across: 1, corners: [first, first + 2, first + 3, first + 1], row: 2, column: 1 });
     ring.forEach((n, i) => {
       const u = on ? on.at[0] + on.at[2] * (i / sides) : -1;
       faces.corner(beyond(start, n, r), n, on ? WHITE : coat, u, on ? on.at[1] : -1);
@@ -286,8 +356,9 @@ export class Site {
 
   /** A ball, or anything squashed or stretched like one. `rough` is how far its outline strays from that, as a part of its size. */
   ball(coat: Paint, u: number, v: number, w: number, ru: number, rv = ru, rw = ru, { round = 9, rows = 5, casts = false, on, rough = 0 }: { round?: number; rows?: number; casts?: boolean; on?: Drawing; rough?: number } = {}): this {
-    const faces = casts ? this.mass : this.trim;
+    const faces = (casts ? this.mass : this.trim).another();
     const first = faces.position.length / 3;
+    faces.last.nets.push(grid(first, rows, round));
     for (let r = 0; r <= rows; r++) {
       const up = (r / rows - 0.5) * Math.PI;
       for (let c = 0; c <= round; c++) {
@@ -320,16 +391,26 @@ export class Site {
     const colours = new Uint8Array(mass.paint.length + trim.paint.length);
     colours.set(mass.paint);
     colours.set(trim.paint, mass.paint.length);
+    const [position, normal] = [joined('position'), joined('normal')];
     const before = mass.position.length / 3;
-    const index = new (before + trim.position.length / 3 > 65535 ? Uint32Array : Uint16Array)(mass.index.length + trim.index.length);
-    index.set(mass.index);
-    trim.index.forEach((i, k) => (index[mass.index.length + k] = i + before));
+    const parts = [mass, trim].flatMap((faces) => {
+      const first = faces === trim ? before : 0;
+      return faces.solids.map((solid, i) => {
+        const own = faces.index.slice(solid.begins, faces.solids[i + 1]?.begins).map((corner) => corner + first);
+        const { nets, rings, shown } = solid;
+        return { part: between(new Solid(own, { nets, rings, weight: shown.weight }, first, { position, normal }), shown), casts: faces === mass };
+      });
+    });
+    const arranged = arrange(parts);
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(joined('position'), 3));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(joined('normal'), 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(joined('uv'), 2));
+    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(facings(normal), 4, true));
+    const uv = spots(joined('uv'));
+    const isDrawn = isDrawnOn(uv);
+    if (isDrawn) geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
     geometry.setAttribute('paint', new THREE.BufferAttribute(colours, 4, true));
-    geometry.setIndex(new THREE.BufferAttribute(index, 1));
-    return { geometry, material: STREET, casts: mass.index.length };
+    const corners = before + trim.position.length / 3;
+    geometry.setIndex(new THREE.BufferAttribute(new (corners > 65535 ? Uint32Array : Uint16Array)(arranged.faces), 1));
+    return { geometry: levelled(geometry, arranged), material: isDrawn ? street() : STREET };
   }
 }

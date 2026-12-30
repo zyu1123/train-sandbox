@@ -1,13 +1,15 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { type Pose, clamp } from '../../core/math';
 import { type PathDef, layPath, nearestOnPath, pathPoseAt } from '../../core/path';
 import { BUFFER_DEPTH, type PieceDef } from '../../core/pieces';
+import { box, sunk } from '../drawing/build';
 import { TRACK } from '../drawing/look';
 import { moveTo } from './sweep';
 
 /** What lies across the track and carries the rails. */
 
-const HALF = TRACK.sleeperLength / 2;
+/** Half a sleeper. Those of K are longer. */
+export const halfOf = ({ system }: Pick<PieceDef, 'system'>): number => (system === 'k' ? 7.8 : TRACK.sleeperLength / 2);
 
 /** One sleeper: where it crosses the line it lies square to, and how far it reaches to the left of that, from `lo` to `hi`. */
 export interface Sleeper {
@@ -24,10 +26,10 @@ const evenly = (len: number): number[] => {
   return Array.from({ length: count }, (_, i) => ((i + 0.5) * len) / count);
 };
 
-const alone = (path: PathDef, spots: number[]): Sleeper[] => spots.map((s) => ({ at: pathPoseAt(path, s), lo: -HALF, hi: HALF }));
+const alone = (path: PathDef, spots: number[], half: number): Sleeper[] => spots.map((s) => ({ at: pathPoseAt(path, s), lo: -half, hi: half }));
 
 /** How a path runs beside a line: at every spot along the line, how far to its left a sleeper has to reach to carry the rails of the path. */
-function courseOf(path: PathDef, line: PathDef): (s: number) => Omit<Sleeper, 'at'> | null {
+function courseOf(path: PathDef, line: PathDef, most: number): (s: number) => Omit<Sleeper, 'at'> | null {
   const steps = Math.ceil(path.len / 2);
   const spots = Array.from({ length: steps + 1 }, (_, i) => {
     const at = pathPoseAt(path, (path.len * i) / steps);
@@ -42,7 +44,7 @@ function courseOf(path: PathDef, line: PathDef): (s: number) => Omit<Sleeper, 'a
     const [a, b] = [spots[next - 1], spots[next]];
     const t = clamp((s - a.s) / (b.s - a.s || 1), 0, 1);
     const left = a.left + (b.left - a.left) * t;
-    const half = HALF * (a.slant + (b.slant - a.slant) * t);
+    const half = most * (a.slant + (b.slant - a.slant) * t);
     let [lo, hi] = [left - half, left + half];
     // where the path ends at a slant, the sleeper must not stick out over the end of its bed
     const on = pathPoseAt(line, s);
@@ -57,10 +59,11 @@ function courseOf(path: PathDef, line: PathDef): (s: number) => Omit<Sleeper, 'a
 }
 
 /** The timbers of points and of a flat crossing. All of them lie square to one line, and those that would touch are one long timber. */
-function timbers({ form, paths, ports }: PieceDef): Sleeper[] {
+function timbers(def: PieceDef): Sleeper[] {
+  const { form, paths, ports } = def;
   // where both ways bend apart, the line runs straight on between them
   const line = form === 'wye' ? layPath(0, 0, [ports[1].pose.x]) : paths[0];
-  const courses = paths.map((path) => courseOf(path, line));
+  const courses = paths.map((path) => courseOf(path, line, halfOf(def)));
   return evenly(line.len).flatMap((s) => {
     const at = pathPoseAt(line, s);
     const under = courses
@@ -78,19 +81,20 @@ function timbers({ form, paths, ports }: PieceDef): Sleeper[] {
 }
 
 export function sleepersOf(def: PieceDef): Sleeper[] {
+  const half = halfOf(def);
   if (isSquare(def)) {
     // The first track lies on long timbers, which carry the rails of the second
     // as well. The second has sleepers of its own only where it leaves them.
     const [through, across] = def.paths;
-    return [...alone(through, evenly(through.len)), ...alone(across, evenly(across.len).filter((s) => Math.abs(s - across.len / 2) > HALF + 1))];
+    return [...alone(through, evenly(through.len), half), ...alone(across, evenly(across.len).filter((s) => Math.abs(s - across.len / 2) > half + 1), half)];
   }
   if (def.kind === 'turnout' || def.kind === 'crossing') return timbers(def);
-  return def.paths.flatMap((path) => alone(path, evenly(def.kind === 'stop' ? path.len + BUFFER_DEPTH : path.len)));
+  return def.paths.flatMap((path) => alone(path, evenly(def.kind === 'stop' ? path.len + BUFFER_DEPTH : path.len), half));
 }
 
 /** A sleeper in solid form, let into whatever it lies on, which is so high. */
 export function sleeperSolid({ at, lo, hi }: Sleeper, on: number = TRACK.bedHeight): THREE.BufferGeometry {
   const { sleeperWidth, sleeperTop } = TRACK;
   const height = sleeperTop - on + 0.2;
-  return moveTo(new THREE.BoxGeometry(sleeperWidth, height, hi - lo).translate(0, sleeperTop - height / 2, -(lo + hi) / 2), at);
+  return moveTo(sunk(box(sleeperWidth, height, hi - lo, 0, sleeperTop - height / 2, -(lo + hi) / 2)), at);
 }

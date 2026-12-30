@@ -1,5 +1,5 @@
 import type { Diesel } from '../../data/trains';
-import { Knob } from '../mixer';
+import { type Endless, Knob } from '../mixer';
 import { type Dice, dice } from '../tape';
 import type { Doing } from './doing';
 import { Bank, type Part, type Way, peaking } from './nodes';
@@ -83,7 +83,7 @@ const FLUID = [13.6, 15.7];
 export class Engines implements Part {
   private readonly engine: Engine;
   private readonly cylinders: { osc: OscillatorNode; knob: Knob }[];
-  private readonly noise: AudioBufferSourceNode;
+  private readonly noise: Endless;
   private readonly loud: Knob;
   private readonly rough: Knob;
   private readonly open: Knob;
@@ -106,16 +106,16 @@ export class Engines implements Part {
     pipe.connect(peaking(ctx, 118, 1.3, 5)).connect(peaking(ctx, 265, 1.4, 4)).connect(loud).connect(way.in);
 
     // and every one of them is heard as a knock from the engine itself, too
-    this.noise = mixer.loop('noise');
     const iron = ctx.createBiquadFilter();
     iron.type = 'bandpass';
     iron.frequency.value = 1150;
     iron.Q.value = 0.45;
+    this.noise = mixer.loop('noise', iron);
     const knocking = ctx.createGain();
     knocking.gain.value = 0;
     const rough = ctx.createGain();
     rough.gain.value = 0;
-    this.noise.connect(iron).connect(knocking).connect(rough).connect(way.in);
+    iron.connect(knocking).connect(rough).connect(way.in);
 
     this.cylinders = Array.from({ length: 2 }, (_, i) => {
       const osc = ctx.createOscillator();

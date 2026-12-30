@@ -1,11 +1,12 @@
 import { BOARD } from '../board';
 import { type Layout, type PlacedPiece, type SceneryItem, pieceTrace } from '../layout';
+import { isAlike } from '../math';
 import { getSceneryDef } from '../scenery';
 import { Cells } from './cells';
-import { CELL, DEEPEST, FINE, HIGHEST, SPAN, type Terrain, type Tile, WATER, columnOf, keyOf, madeOn, rowOf, tileAt } from './field';
+import { CELL, DEEPEST, FINE, HIGHEST, SPAN, type Terrain, type Tile, WATER, columnOf, keyOf, madeOn, rowOf, tileAt, tilesRound } from './field';
 import { netOf } from './net';
-import { type Setting, isAlike, settingOf } from './setting';
-import { AROUND_GATE, type AskedOfTile, type Open, type Roofed, SHOULDER, type Terrace, type Tracks, askedAt, askedOf, forTerraces, forTracks, levelTile, nearestFoot, seenFromGate } from './shape';
+import { type Setting, settingOf } from './setting';
+import { AROUND_GATE, type AskedOfTile, type Known, type Open, type Roofed, SHOULDER, type Terrace, type Tracks, askedAt, askedNow, forTerraces, forTracks, levelTile, nearestFoot, seenFromGate } from './shape';
 import { type Plan, type Stand, isSlim, mostRound, offStand, planOf, standOf } from './stands';
 import { type Gate, THIN, type Tunnels, tunnelsOf } from './tunnels';
 import { CUTTING, FALL, MARGIN, REACH, type Way, isRaised } from './ways';
@@ -75,7 +76,7 @@ export class Ground {
   private readonly divided: ReadonlyMap<Way, Divided> = new Map();
   private readonly tunnelled = new Cells<Way>();
   private readonly gates = new Cells<Gate>();
-  private readonly asked = new Map<number, { from: readonly unknown[]; asked: AskedOfTile | null }>();
+  private readonly asked = new Map<number, Known>();
 
   constructor(readonly table: Table, before: Ground | null = null) {
     const { terrain = LEVEL, pieces, scenery, board } = table;
@@ -84,7 +85,7 @@ export class Ground {
     this.plan = planOf(scenery);
     this.wanted = this.want(before);
     if ([...terrain.values()].some(({ top }) => top >= THIN)) {
-      const levels = this.settle((i) => this.setting.limit(this.plan, 'always', i));
+      const levels = this.settle((i) => this.setting.limit(this.plan.stands[i], 'always'));
       const cut = (x: number, y: number, z: number): boolean => this.plan.round.at(x, y).some((i) => {
         const stand = this.plan.stands[i];
         return stand.cuts && mostRound(levels[i], offStand(stand, x, y) - MARGIN) < z + THIN;
@@ -94,11 +95,13 @@ export class Ground {
     }
     const levels = this.settle((i) => this.limit(i));
     this.levels = Array.from(levels, (z, i) => {
-      const known = before?.plan === this.plan ? before.levels[i] : undefined;
-      return known?.z === z ? known : { stand: this.plan.stands[i], z };
+      const stand = this.plan.stands[i];
+      const was = before?.plan.numbers.get(stand.item);
+      const known = was === undefined ? undefined : before!.levels[was];
+      return known?.z === z ? known : { stand, z };
     });
     for (const key of this.concerned()) this.work(key, before);
-    for (const gate of this.tunnels.gates) this.cutAt(gate);
+    for (const gate of this.tunnels.gates) if (!before || !this.keepCuts(gate, before)) this.cutAt(gate);
   }
 
   // -------------------------------------------------------------------------
@@ -209,7 +212,8 @@ export class Ground {
 
   /** Is something that belongs beside the track inside the mountain, where the track is in a tunnel? */
   covers({ kind, pose: { x, y, z } }: SceneryItem): boolean {
-    return this.tunnels.bores.length > 0 && !!getSceneryDef(kind).trackside && this.at(x, y) > z + THIN - 4;
+    const { trackside, level = 0 } = getSceneryDef(kind);
+    return this.tunnels.bores.length > 0 && !!trackside && this.at(x, y) > z + level + THIN - 4;
   }
 
   /** Is there a tunnel under a spot, or near it? */
@@ -247,17 +251,21 @@ export class Ground {
   // -------------------------------------------------------------------------
   // Terraces
 
-  /** As high as the ground has been made where each thing stands. Only those are looked at again that stand where it has changed. */
+  /** As high as the ground has been made where each thing stands. Only those are looked at again that are new, or stand where it has changed. */
   private want(before: Ground | null): Float64Array {
     const { stands, over } = this.plan;
-    const known = before?.plan === this.plan ? before : null;
-    const wanted = known ? known.wanted.slice() : new Float64Array(stands.length);
     const again = new Set<number>();
+    const wanted = Float64Array.from(stands, ({ item }, i) => {
+      const was = before?.plan.numbers.get(item);
+      if (was !== undefined) return before!.wanted[was];
+      if (before) again.add(i);
+      return 0;
+    });
     const look = (key: number, tile: Tile | undefined): void => {
-      if (tile !== known?.terrain.get(key)) for (const i of over.in(key)) again.add(i);
+      if (tile !== before?.terrain.get(key)) for (const i of over.in(key)) again.add(i);
     };
     for (const [key, tile] of this.terrain) look(key, tile);
-    if (known) for (const key of known.terrain.keys()) look(key, this.terrain.get(key));
+    if (before) for (const key of before.terrain.keys()) look(key, this.terrain.get(key));
     for (const i of again) wanted[i] = wantedBy(stands[i], this.terrain);
     return wanted;
   }
@@ -302,7 +310,7 @@ export class Ground {
 
   /** The highest that the tracks beside it let a thing stand. */
   private limit(number: number): number {
-    const known = this.setting.limit(this.plan, 'all', number);
+    const known = this.setting.limit(this.plan.stands[number], 'all');
     if (!this.divided.size || known === HIGHEST) return known;
     const { round } = this.plan.stands[number];
     return round.some(([x, y]) => this.tunnelled.at(x, y).length) ? Math.min(...round.map(([x, y]) => this.mostAt(x, y))) : known;
@@ -354,11 +362,9 @@ export class Ground {
   private askedOf(key: number, before: Ground | null): AskedOfTile | null {
     if (!this.tunnelled.in(key).length && !this.gates.in(key).length) return this.setting.askedOf(key);
     const tracks = this.tracksIn(key);
-    const from = [...tracks.open, ...tracks.roofed, ...tracks.gates];
-    let known = before?.asked.get(key);
-    if (!known || !isAlike(known.from, from)) known = { from, asked: askedOf(tracks, key) };
-    this.asked.set(key, known);
-    return known.asked;
+    const asked = askedNow(tracks, key, before?.asked.get(key));
+    this.asked.set(key, { tracks, asked });
+    return asked;
   }
 
   // -------------------------------------------------------------------------
@@ -369,8 +375,7 @@ export class Ground {
     const keys = new Set(this.terrain.keys());
     for (const { stand: { item: { pose: { x, y } }, radius }, z } of this.levels) {
       if (z <= 0) continue;
-      const far = radius + MARGIN + z / FALL;
-      for (let column = tileAt(x - far); column <= tileAt(x + far); column++) for (let row = tileAt(y - far); row <= tileAt(y + far); row++) keys.add(keyOf(column, row));
+      for (const key of tilesRound(x, y, radius + MARGIN + z / FALL)) keys.add(key);
     }
     return keys;
   }
@@ -398,6 +403,19 @@ export class Ground {
       }
     }
     return heights.some((h) => h !== 0) ? heights : null;
+  }
+
+  /** The squares of a portal as they were before, if the tunnels are the same and so is all of the ground round it. */
+  private keepCuts(gate: Gate, before: Ground): boolean {
+    if (before.tunnels !== this.tunnels) return false;
+    const cuts = [...before.cuts].filter(([, cut]) => cut.gate === gate);
+    const stays = ({ a, b }: Cut): boolean => [a, a + 1].every((i) => [b, b + 1].every((j) => {
+      const key = keyOf(i >> 4, j >> 4);
+      return this.tiles.has(key) && this.tiles.get(key) === before.tiles.get(key);
+    }));
+    if (!cuts.every(([, cut]) => stays(cut))) return false;
+    for (const [square, cut] of cuts) this.cuts.set(square, cut);
+    return true;
   }
 
   /** The squares that the wall of a portal goes through, with the ground on either side of it. */

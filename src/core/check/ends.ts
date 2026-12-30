@@ -1,5 +1,6 @@
 import { type FreePort, type Layout, type PlacedPiece, type Topology, buildTopology, canJoin, endsOf, portKey } from '../layout';
 import { DEG, normAngle, seenFrom } from '../math';
+import { getDef } from '../pieces';
 import { type Wanted, between, buffersAt, defAt, goIn, pressed, wantedId } from './mend';
 
 /** The open ends of the track: those that should have met, those that lead nowhere, and pieces that are joined to nothing at all. */
@@ -20,8 +21,9 @@ export interface Gap {
   misfit: Misfit;
   /** What closes it. */
   mend: Wanted[] | null;
-  /** If that does not close it by itself: all the track, with those parts in it, pushed until the ends meet. */
+  /** If that does not close it by itself: all the track, with those parts in it, pushed until the ends meet, or without the piece that they are laid `instead` of. */
   track?: PlacedPiece[];
+  instead?: string;
 }
 
 /** An end that leads nowhere. Those of a double line, side by side, are taken together. */
@@ -53,6 +55,9 @@ function misfitOf(a: FreePort, b: FreePort): Misfit {
 
 const allButMeet = ({ ahead, aside, askew, step }: Misfit): boolean => ahead < AHEAD && ahead > -OVER && aside < ASIDE && askew < ASKEW && step < STEP;
 
+/** Is it one of the places round a turntable? Nobody means to join something to all of them. */
+const isPlace = (topo: Topology, end: FreePort): boolean => !!defAt(topo, end).places;
+
 /** The open ends that are open no more once these pieces lie there. One for two tracks closes two gaps at once. */
 const closedBy = (wanted: readonly Wanted[], free: readonly FreePort[]): FreePort[] => {
   const theirs = wanted.flatMap((one, i) => endsOf({ id: wantedId(i), ...one }));
@@ -77,8 +82,12 @@ const known = new WeakMap<Layout, Ends>();
 export function endsIn(layout: Layout, topo: Topology): Ends {
   let found = known.get(layout);
   if (found) return found;
-  const free = topo.freePorts;
-  const pairs = free.flatMap((a, i) => free.slice(i + 1).flatMap((b): [FreePort, FreePort][] => (a.ref.piece !== b.ref.piece && apart(a, b) < LONGEST ? [[a, b]] : [])));
+  const free = topo.freePorts.filter((end) => !isPlace(topo, end));
+  const places = topo.freePorts.filter((end) => isPlace(topo, end));
+  const pairs = [
+    ...free.flatMap((a, i) => free.slice(i + 1).flatMap((b): [FreePort, FreePort][] => (a.ref.piece !== b.ref.piece && apart(a, b) < LONGEST ? [[a, b]] : []))),
+    ...free.flatMap((a) => places.flatMap((b): [FreePort, FreePort][] => (a.ref.piece !== b.ref.piece && allButMeet(misfitOf(a, b)) ? [[a, b]] : []))),
+  ];
   const done = new Set<FreePort>();
   const gaps: Gap[] = [];
 
@@ -92,13 +101,16 @@ export function endsIn(layout: Layout, topo: Topology): Ends {
     for (const end of closedBy(mend, free)) done.add(end);
     gaps.push({ ends, misfit: misfitOf(...ends), mend });
   }
-  // then what closes if the track gives way a little
+  // then what closes if the track gives way a little, or if something is cut to measure
   for (const ends of pairs.sort((p, q) => apart(...p) - apart(...q))) {
     if (ends.some((end) => done.has(end))) continue;
-    const found = pressed(layout, topo, ...ends);
+    const misfit = misfitOf(...ends);
+    const found = pressed(layout, topo, ...ends, allButMeet(misfit));
     if (!found) continue;
-    for (const end of closedIn(found.track, free)) done.add(end);
-    gaps.push({ ends, misfit: misfitOf(...ends), mend: found.wanted, track: found.track });
+    const { wanted: mend, ...rest } = found;
+    // one of the two is gone from there if the piece that it belongs to is changed for another
+    for (const end of [...ends, ...(rest.track ? closedIn(rest.track, free) : closedBy(mend, free))]) done.add(end);
+    gaps.push({ ends, misfit, mend, ...rest });
   }
   // and those that nothing closes
   const missed = pairs.map((ends) => ({ ends, misfit: misfitOf(...ends) })).filter(({ misfit }) => allButMeet(misfit));
@@ -115,7 +127,10 @@ export function endsIn(layout: Layout, topo: Topology): Ends {
   const rest = free.filter((end) => !done.has(end));
   const open = new Map<string, number>();
   for (const { ref } of rest) open.set(ref.piece, (open.get(ref.piece) ?? 0) + 1);
-  const loose = [...open].filter(([piece, count]) => count === endsOf(topo.pieces.get(piece)!).length).map(([piece]) => piece);
+  const loose = [
+    ...[...open].filter(([piece, count]) => count === endsOf(topo.pieces.get(piece)!).length).map(([piece]) => piece),
+    ...[...topo.pieces.values()].filter((piece) => getDef(piece.def).places && endsOf(piece).every((_, port) => !topo.joints.has(portKey(piece.id, port)))).map(({ id }) => id),
+  ];
   const sides = new Map<string, FreePort[]>();
   for (const end of rest) {
     if (loose.includes(end.ref.piece)) continue;

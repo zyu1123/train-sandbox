@@ -1,0 +1,47 @@
+/* ---- the monitor: a slip with what there is to read off, out of the way of what opens on the left ---- */
+
+.monitor {
+  position: absolute;
+  top: 78px;
+  right: 14px;
+  width: 348px;
+  padding: 3px 7px 6px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* it makes room for the slips that hang below the bar, so that both can be seen */
+.app:has(.slip, .size-slip) .monitor {
+  right: 376px;
+}
+
+.monitor .drawer-head {
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  padding-bottom: 2px;
+}
+
+.monitor h2 {
+  flex: 1;
+  font-size: 16px;
+}
+
+.monitor dl {
+  margin: 0;
+}
+
+.monitor dl > div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px;
+}
+
+.monitor dt {
+  color: var(--ink-3);
+}
+
+.monitor dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

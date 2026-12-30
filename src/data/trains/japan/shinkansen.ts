@@ -1,10 +1,16 @@
-import { type TrainType, multipleUnit } from '../kinds';
+import { type TrainType, type Unit, multipleUnit, otherwiseFrom } from '../kinds';
+import { MIDDLES } from './formations';
 
 /** A middle car, 25 m from coupler to coupler with 17.5 m between its pivots. */
 const MIDDLE = { length: 156.2, width: 21.1, insets: [23.4, 23.4] } as const;
 
 /** The driving car: `length` includes the nose, and `front` is how far behind its tip the first pivot is. */
-const cab = (length: number, front: number) => ({ model: 'cab', length, width: 21.1, insets: [front, 23.4] }) as const;
+const cab = (length: number, front: number, model = 'cab'): Unit => ({ model, length, width: 21.1, insets: [front, 23.4] });
+/** Trains of more than eight have another one at the rear. */
+const longer = (short: Unit, model: string) => (count: number): Unit => (count > 8 ? { ...short, model } : short);
+
+/** The narrow trains, which leave the high-speed lines for the mountains. */
+const NARROW = { length: 128.1, width: 18.4, insets: [19.8, 19.8] } as const;
 
 /** The high-speed lines, at 1:160. */
 export const SHINKANSEN: TrainType[] = [
@@ -17,9 +23,9 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '世界上第一种高速列车。圆鼻子像飞机头，里面藏着救援用的车钩。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 16, usual: 4, runs: [{ cars: 4, note: '山阳新干线的こだま' }, { cars: 6, note: '山阳新干线的こだま' }, { cars: 12, note: '1964 年开业时' }, { cars: 16, note: '1970 年起的ひかり' }] },
     liveries: [{ id: 'original', name: '原色', body: '#2f5a9e', number: 1 }],
-    units: multipleUnit(cab(157.2, 24.4), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(157.2, 24.4), MIDDLE, MIDDLES.s0, () => cab(157.2, 24.4, 'tail')),
   },
   {
     id: 's200',
@@ -30,9 +36,10 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '给东北、上越新干线造的耐雪型，脸和 0 系几乎一样，车头下面多了一把大雪犁。跑到 2013 年，人称“绿色疾风”。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 16, usual: 4, runs: [{ cars: 8 }, { cars: 10 }, { cars: 12, note: '1982 年开业时' }, { cars: 16, note: 'H 编成，有两节双层车厢' }] },
     liveries: [{ id: 'original', name: '原色', body: '#2d7a4e', number: 5 }],
-    units: multipleUnit(cab(157.2, 24.4), MIDDLE, ['motor', 'plain']),
+    // those with two decks have a thin line under the band round their windows
+    units: otherwiseFrom(13, multipleUnit(cab(157.2, 24.4), MIDDLE, MIDDLES.s200)),
   },
   {
     id: 's100',
@@ -43,9 +50,9 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '第一种有双层车厢的新干线：中间两节，一节是餐车，一节是绿色车厢。尖脸细灯，2012 年退役。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 5 },
+    cars: { min: 2, max: 16, usual: 5, runs: [{ cars: 16, note: 'X 编成' }] },
     liveries: [{ id: 'original', name: '原色', body: '#2a4b88', number: 3 }],
-    units: multipleUnit(cab(162.8, 30), MIDDLE, ['motor', 'diner', 'green', 'motor', 'plain', 'motor']),
+    units: multipleUnit(cab(162.8, 30), MIDDLE, MIDDLES.s100),
   },
   {
     id: 's300',
@@ -56,9 +63,9 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '第一代“のぞみ”，把东京到新大阪缩短到两个半小时。铝合金车身又轻又矮，楔形的车头上，一条深灰色的带子连着两盏灯。2012 年退役。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 5 },
+    cars: { min: 2, max: 16, usual: 5, runs: [{ cars: 16, note: 'のぞみ' }] },
     liveries: [{ id: 'original', name: '原色', body: '#2c478c', number: 56 }],
-    units: multipleUnit(cab(162.8, 30), MIDDLE, ['mate', 'motor', 'plain', 'green', 'mate', 'motor']),
+    units: multipleUnit(cab(162.8, 30), MIDDLE, MIDDLES.s300),
   },
   {
     id: 's500',
@@ -69,9 +76,9 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '车头像战斗机，车身是圆筒形，日本第一种跑到时速 300 公里的营业列车。定期班次开到 2027 年 1 月 13 日为止。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 16, usual: 4, runs: [{ cars: 8, note: 'V 编成，こだま' }, { cars: 16, note: 'W 编成，のぞみ' }] },
     liveries: [{ id: 'original', name: '原色', body: '#8f9ad0', number: 7 }],
-    units: multipleUnit(cab(168.7, 35.9), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(168.7, 35.9), MIDDLE, MIDDLES.s500),
   },
   {
     id: 'e2',
@@ -82,12 +89,12 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '上白下蓝，中间一条彩带从车门一直滑到鼻尖。红带的跑长野，叫“あさま”；粉带的跑东北，叫“はやて”“やまびこ”。中国的 CRH2 就是照它造的。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 5 },
+    cars: { min: 2, max: 10, usual: 5 },
     liveries: [
-      { id: 'hayate', name: 'はやて・やまびこ', body: '#e0528f', number: 25 },
-      { id: 'asama', name: 'あさま', body: '#cf3341', number: 3 },
+      { id: 'hayate', name: 'はやて・やまびこ', body: '#e0528f', number: 25, runs: [{ cars: 8 }, { cars: 10, note: 'J 编成' }] },
+      { id: 'asama', name: 'あさま', body: '#cf3341', number: 3, most: 8, runs: [{ cars: 8, note: 'N 编成' }] },
     ],
-    units: multipleUnit(cab(160.6, 27.8), MIDDLE, ['mate', 'motor', 'green', 'plain', 'mate', 'motor']),
+    units: multipleUnit(cab(160.6, 27.8), MIDDLE, MIDDLES.e2),
   },
   {
     id: 'e4',
@@ -98,12 +105,13 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '从头到尾全是双层的新干线，两列挂在一起有 1634 个座位，是坐得最多的高速列车。2021 年 10 月退役。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 8, usual: 4, runs: [{ cars: 8, note: '两列重联就是 16 节' }] },
     liveries: [
       { id: 'toki', name: '朱鹮色', body: '#e87f97', number: 5 },
       { id: 'yamabuki', name: '山吹色', body: '#f0bf33', number: 21 },
     ],
-    units: multipleUnit(cab(160.6, 27.8), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(160.6, 27.8), MIDDLE, MIDDLES.e4),
+    couples: { with: [{ type: 'e4', cars: 8 }], gap: 2, nose: [4.5, 5.9] },
   },
   {
     id: 's700',
@@ -114,12 +122,12 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '扁长的车头像鸭嘴兽，是为了钻隧道时不发出巨响。灰色的“ひかりレールスター”从 2000 年起跑在大阪和博多之间。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 16, usual: 4 },
     liveries: [
-      { id: 'c', name: '原色', body: '#2b4c9b', number: 37 },
-      { id: 'railstar', name: 'レールスター', body: '#53564f', number: 3 },
+      { id: 'c', name: '原色', body: '#2b4c9b', number: 37, runs: [{ cars: 16, note: 'C 编成，のぞみ' }] },
+      { id: 'railstar', name: 'レールスター', body: '#53564f', number: 3, most: 8, runs: [{ cars: 8, note: 'E 编成' }] },
     ],
-    units: multipleUnit(cab(170.9, 38.1), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(170.9, 38.1), MIDDLE, MIDDLES.tokaido),
   },
   {
     id: 's923',
@@ -130,9 +138,9 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '不载客的检测车，边跑边查轨道和电线，人称“ドクターイエロー”。涂成黄色，是为了夜里也看得见。',
     gap: 3.1,
-    cars: { min: 2, max: 7, usual: 4 },
+    cars: { min: 2, max: 7, usual: 4, runs: [{ cars: 7 }] },
     liveries: [{ id: 'doctor', name: '黄色', body: '#26428a', number: 5 }],
-    units: multipleUnit(cab(170.9, 38.1), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(170.9, 38.1), MIDDLE, MIDDLES.short),
   },
   {
     id: 's800',
@@ -143,9 +151,9 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '九州新干线的“燕子”。白车身上一条红线，线头是一只飞着的小燕子；车顶刷成旧漆器的暗红色，车里用木头和西阵织。',
     gap: 3.1,
-    cars: { min: 2, max: 6, usual: 4 },
+    cars: { min: 2, max: 6, usual: 4, runs: [{ cars: 6 }] },
     liveries: [{ id: 'tsubame', name: 'つばめ', body: '#b3322e', number: 4 }],
-    units: multipleUnit(cab(170.9, 38.1), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(170.9, 38.1), MIDDLE, MIDDLES.short),
   },
   {
     id: 'n700',
@@ -157,12 +165,12 @@ export const SHINKANSEN: TrainType[] = [
     about: '东海道、山阳新干线的主力。为了过弯不减速，车身会自己往里倾一点。',
     gap: 3.1,
     tilt: 1,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 16, usual: 4 },
     liveries: [
-      { id: 'n700a', name: 'N700A', body: '#2b4290', number: 13 },
-      { id: 'sakura', name: 'さくら', body: '#294873', number: 10 },
+      { id: 'n700a', name: 'N700A', body: '#2b4290', number: 13, runs: [{ cars: 16, note: 'のぞみ' }] },
+      { id: 'sakura', name: 'さくら', body: '#294873', number: 10, most: 8, runs: [{ cars: 8, note: 'S・R 编成' }] },
     ],
-    units: multipleUnit(cab(170.9, 38.1), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(170.9, 38.1), MIDDLE, MIDDLES.tokaido),
   },
   {
     id: 'n700s',
@@ -174,9 +182,9 @@ export const SHINKANSEN: TrainType[] = [
     about: 'S 是“Supreme”，写在车门旁的金色标志里。车头两侧多出两道棱，像一对翅膀；停电时能靠自带的电池走到安全的地方。',
     gap: 3.1,
     tilt: 1,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 16, usual: 4, runs: [{ cars: 16, note: 'J・H 编成' }] },
     liveries: [{ id: 'supreme', name: '原色', body: '#22408f', number: 2 }],
-    units: multipleUnit(cab(170.9, 38.1), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(170.9, 38.1), MIDDLE, MIDDLES.tokaido),
   },
   {
     id: 'e5',
@@ -188,12 +196,14 @@ export const SHINKANSEN: TrainType[] = [
     about: '东北新干线的“はやぶさ”，日本跑得最快的营业列车。光是鼻子就有 15 米长。',
     gap: 3.1,
     tilt: 1.5,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 10, usual: 4, runs: [{ cars: 10, note: '第 10 节是グランクラス' }] },
     liveries: [
       { id: 'hayabusa', name: 'はやぶさ', body: '#0f8c86', number: 2 },
       { id: 'h5', name: 'H5系 北海道', body: '#16857f', number: 1 },
     ],
-    units: multipleUnit(cab(165.6, 32.8), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(165.6, 32.8), MIDDLE, MIDDLES.e5, longer(cab(165.6, 32.8), 'gran')),
+    // only car 10 has a coupler behind the tip of its nose
+    couples: { with: [{ type: 'e6', cars: 7 }, { type: 'e8', cars: 7, own: ['hayabusa'] }], end: 'rear', gap: 2, nose: [5, 7.5] },
   },
   {
     id: 'e6',
@@ -205,13 +215,10 @@ export const SHINKANSEN: TrainType[] = [
     about: '开往秋田的“こまち”。最后一段走普通铁路改造的线，所以车身比别的新干线窄。茜红色盖在白色上面。',
     gap: 3.1,
     tilt: 1.5,
-    cars: { min: 2, max: 7, usual: 4 },
+    cars: { min: 2, max: 7, usual: 4, runs: [{ cars: 7, note: '到盛冈为止和 E5 系重联' }] },
     liveries: [{ id: 'komachi', name: 'こまち', body: '#cd3452', number: 12 }],
-    units: multipleUnit(
-      { model: 'cab', length: 144.2, width: 18.4, insets: [35.9, 19.8] },
-      { length: 128.1, width: 18.4, insets: [19.8, 19.8] },
-      ['motor', 'plain'],
-    ),
+    units: multipleUnit({ model: 'cab', length: 144.2, width: 18.4, insets: [35.9, 19.8] }, NARROW, MIDDLES.short),
+    couples: { with: [{ type: 'e5', cars: 10 }], end: 'front', gap: 2, nose: [4.3, 7] },
   },
   {
     id: 'e7',
@@ -222,9 +229,9 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '北陆新干线的“かがやき”。天蓝、铜色配象牙白，东日本和西日本两家公司各有一批，长得一样。',
     gap: 3.1,
-    cars: { min: 2, max: 8, usual: 4 },
+    cars: { min: 2, max: 12, usual: 4, runs: [{ cars: 12, note: '第 12 节是グランクラス' }] },
     liveries: [{ id: 'kagayaki', name: 'かがやき', body: '#2c57bd', number: 19 }],
-    units: multipleUnit(cab(162.5, 29.7), MIDDLE, ['motor', 'plain']),
+    units: multipleUnit(cab(162.5, 29.7), MIDDLE, MIDDLES.e7, longer(cab(162.5, 29.7), 'gran')),
   },
   {
     id: 'e8',
@@ -235,12 +242,9 @@ export const SHINKANSEN: TrainType[] = [
     scale: 160,
     about: '开往山形的“つばさ”。紫色取自县鸟鸳鸯，黄色取自红花，白色取自藏王的树冰。大灯长在驾驶室两边，而不在鼻子上。',
     gap: 3.1,
-    cars: { min: 2, max: 7, usual: 4 },
+    cars: { min: 2, max: 7, usual: 4, runs: [{ cars: 7, note: '到福岛为止和 E5 系重联' }] },
     liveries: [{ id: 'tsubasa', name: 'つばさ', body: '#40348f', number: 9 }],
-    units: multipleUnit(
-      { model: 'cab', length: 144.2, width: 18.44, insets: [36, 19.8] },
-      { length: 128.1, width: 18.44, insets: [19.8, 19.8] },
-      ['motor', 'plain'],
-    ),
+    units: multipleUnit({ model: 'cab', length: 144.2, width: 18.44, insets: [36, 19.8] }, { ...NARROW, width: 18.44 }, MIDDLES.short),
+    couples: { with: [{ type: 'e5', cars: 10 }], end: 'front', gap: 2, nose: [4, 6.1] },
   },
 ];

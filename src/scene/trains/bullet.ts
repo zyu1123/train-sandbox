@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { isOpen, trainType } from '../../data/trains';
 import { type Assembly, box } from '../drawing/build';
 import { paint } from '../drawing/ink';
 import { type SidePen, type Station, singleArm, slabUp, stationAt } from './kit';
@@ -14,6 +15,9 @@ export const BULLET_BOGIE = { base: PITCH, wheel: 2.69, frame: 'slim' } as const
 /** Lengths of a middle car, and of the overhang behind its last pivot. */
 export const MIDDLE = 156.2;
 const REAR = 23.4;
+
+/** How far back from its tip the nose of a driving car ends: only where another train is coupled to it, and the cover is off its coupler. */
+export const openAt = (type: string, kind: string): number | undefined => (isOpen(kind) ? trainType(type).couples?.nose?.[0] : undefined);
 
 export const st = (d: number, top: number, bottom: number, half: number, belt: number, e: number, tuck = 0.8): Station => ({
   d,
@@ -144,6 +148,46 @@ export function door(pen: SidePen, x0: number, x1: number, y0: number, y1: numbe
   const x = (x0 + x1) / 2;
   pen.seam(x0, x1, y0, y1, seam, 0.16);
   pen.pane(x - wide / 2, x + wide / 2, glass[0], glass[1], 0.8, RUBBER, 0.12);
+}
+
+/** The clover on the side of every green car, as first class is called in Japan: four leaves parted by a cross. */
+export function clover(pen: SidePen, x: number, y: number, wide = 1.7, high = wide * 1.07): void {
+  const [w, h] = [wide / 2, high / 2];
+  const green = '#46b550';
+  pen.round(x - w, x + w, y - h * 0.62, y + h * 0.62, w * 0.35, green);
+  pen.round(x - w * 0.65, x + w * 0.65, y - h, y + h, w * 0.35, green);
+  for (const s of [-1, 1]) pen.line([[x - w * 0.65, y - s * h * 0.62], [x + w * 0.65, y + s * h * 0.62]], wide * 0.07, '#f3f5ee');
+  pen.quiet(x - w - 0.1, x + w + 0.1, y - h - 0.1, y + h + 0.1);
+}
+
+/** Where the only door of a green car is, its clover, the middle of its first window, and how many rows of seats there are, each with a window. */
+interface GreenCar {
+  door: number;
+  mark: number;
+  first: number;
+  rows: number;
+  /** The sign that says where the train goes, and the window of the room for its crew. */
+  sign: number;
+  crew?: number;
+}
+
+/**
+ * The green cars in the middle of all the trains between Tokyo and Hakata, measured on photographs of a 700 and an
+ * N700. `green` is car 10, and car 8 is the same turned round: both have their door at the end next to car 9, which is
+ * `green-mid` and has it further in, before the rooms at its rear.
+ */
+export const GREEN_CARS: Record<string, GreenCar | undefined> = {
+  green: { door: 150.9, mark: 147.2, first: 20.85, rows: 17, sign: 20.8, crew: 9 },
+  'green-mid': { door: 22.6, mark: 26.7, first: 32.05, rows: 16, sign: 11.6 },
+};
+/** How far apart the rows of seats are in first class. */
+export const GREEN_PITCH = 7.25;
+
+/** The number of a car on a small plate, where it is the same in every train. */
+export function plate(pen: SidePen, x: number, y: number, text: string, colour: string, half = 0.5): void {
+  pen.fill(x - half, x + half, y - half, y + half, colour);
+  pen.text(text, x, y, half * 1.5, '#f5f4f0', half * 1.8);
+  pen.quiet(x - half - 0.1, x + half + 0.1, y - half - 0.1, y + half + 0.1);
 }
 
 /** Move something laid on a body a little further out, so that it covers what was laid there before. */

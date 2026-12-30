@@ -16,6 +16,8 @@ export interface Stack {
 /** How the vehicles of a type are built and what they run on, for each of the kinds that the type's units name. */
 export interface Stock {
   body(kind: string, livery: Livery): THREE.Group;
+  /** The kinds that have the same drawings on them as another one, which is named here: what tells them apart is on the roof, under the floor, or a lamp. */
+  alike?: Readonly<Record<string, string>>;
   /** The front bogie, the rear bogie, then any other trucks. Null where the wheels belong to the body. */
   trucks(kind: string, liveryId: string): (BogieStyle | null)[];
   /** Where a body has wheels and rods of its own: what puts them where they are after so many millimetres of travel. */
@@ -27,8 +29,9 @@ export interface Stock {
 }
 
 /** A type whose vehicles are all built by one function and run on one kind of bogie. */
-export const set = (build: (kind: string, livery: Livery) => Car, bogie: BogieStyle): Stock => ({
+export const set = (build: (kind: string, livery: Livery) => Car, bogie: BogieStyle, alike?: Stock['alike']): Stock => ({
   body: (kind, livery) => build(kind, livery).body(),
+  alike,
   trucks: () => [bogie, bogie],
 });
 

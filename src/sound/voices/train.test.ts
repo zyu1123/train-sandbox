@@ -7,7 +7,7 @@ import { TRAINS, driveOf, trainType } from '../../data/trains';
 import { Clock } from '../clock';
 import type { Mixer } from '../mixer';
 import { HORNS } from './horns';
-import { type Listener, type Seen, type Strike, TrainVoice } from './train';
+import { type Listener, type Seen, type Strike, TrainVoice, soundsOf } from './train';
 
 /** A part of the audio that is never heard, but minds what it is told as the real one does: it takes no number that is none. */
 function part(): object {
@@ -24,6 +24,7 @@ function silent() {
   const mixer = {
     now: 0,
     tunnel: part(),
+    echoes: () => undefined,
     ctx: new Proxy({}, { get: (_, name) => () => (name === 'createOscillator' && played.push('tone'), part()) }),
     bus: part,
     loop: part,
@@ -58,6 +59,7 @@ function drive(type: string, sample = 'city', aboard = false) {
   const { mixer, played } = silent();
   const clock = new Clock();
   const voice = new TrainVoice(mixer, spec, seen(), clock);
+  let heard = voice;
   const listener: Listener = { ears: { at: { x: 0, y: -500, z: 200 }, right: { x: 1, y: 0, z: 0 } }, aboard: aboard ? id : null };
 
   /** Go on like this for so many seconds. Returns all that is heard of it. */
@@ -70,11 +72,16 @@ function drive(type: string, sample = 'city', aboard = false) {
       travelled += sim.get(id)!.v * STEP;
       mixer.now += STEP;
       clock.step(STEP, mixer.now);
-      strikes.push(...voice.step(chosenTrain(s())!, seen(), listener, STEP, mixer.now));
+      strikes.push(...heard.step(chosenTrain(s())!, seen(), listener, STEP, mixer.now));
     }
     return { names: played.slice(before), strikes };
   };
-  return { run, voice, played };
+  /** Nobody wants to hear it for a moment, and then somebody does. */
+  const again = (): void => {
+    heard.close();
+    heard = new TrainVoice(mixer, spec, seen(), clock, !!sim.get(id)?.v);
+  };
+  return { run, again, voice, played };
 }
 
 /** What a steam engine puffs, the slow ones first. */
@@ -98,6 +105,9 @@ describe('every train', () => {
       expect(count(names, 'contactor') > 3, type.id).toBe(motors?.control.by === 'steps');
       expect(count(run(0, 1).names, 'breath'), type.id).toBe(1);
       voice.close();
+      // whoever makes the sounds has been told of all of them before
+      const foreseen: string[] = ['tone', 'girder', ...soundsOf(type)];
+      expect(names.filter((name) => !foreseen.includes(name)), type.id).toEqual([]);
     }
   });
 });
@@ -177,5 +187,17 @@ describe('a steam engine', () => {
     expect(count(run(0.3, 1).names, 'tone')).toBe(0);
     run(0, 7);
     expect(count(run(0.3, 1).names, 'tone')).toBe(notes);
+  });
+
+  it('goes on as it went when the sound is put on again while it runs', () => {
+    const { run, again } = drive('d51');
+    const beats = ({ names }: { names: string[] }): number => names.filter((name) => BEATS.includes(name) || name === 'rods').length;
+    run(1, 20);
+    const usual = beats(run(1, 1));
+    again();
+    const { names } = run(1, 1);
+    expect(count(names, 'tone')).toBe(0);
+    expect(beats({ names })).toBeGreaterThan(0);
+    expect(beats({ names })).toBeLessThan(1.3 * usual);
   });
 });

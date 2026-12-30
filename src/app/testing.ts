@@ -81,7 +81,7 @@ function overlap(a: [number, number][], b: [number, number][]): boolean {
 }
 
 /** No vehicle is as high as this, from the rails to its pantograph. */
-const TALLEST = 36;
+const TALLEST = 38;
 
 /** Which trains touch each other and where, or null if none do. */
 export function touching(): string | null {

@@ -1,6 +1,6 @@
 import { type Layout, type PlacedPiece, type SceneryItem, pieceTrace } from '../layout';
 import { inEachOthersWay, isInWater, sceneryHitsTrack } from '../scenery';
-import { TILE, type Terrain, WATER, keyOf, madeOn, tileAt } from './field';
+import { type Terrain, WATER, madeOn, tilesRound } from './field';
 import { Ground, groundOf } from './ground';
 import { LOW, REACH, waysOf } from './ways';
 
@@ -19,10 +19,7 @@ export function displaced({ pieces, scenery }: Pick<Layout, 'pieces' | 'scenery'
 
 /** Is any of the ground within so far of a spot higher or lower than the table? */
 function isUneven(ground: Ground, x: number, y: number, far: number): boolean {
-  for (let column = tileAt(x - far); column * TILE <= x + far; column++) {
-    for (let row = tileAt(y - far); row * TILE <= y + far; row++) if (ground.tile(keyOf(column, row))) return true;
-  }
-  return false;
+  return tilesRound(x, y, far).some((key) => ground.tile(key));
 }
 
 /**

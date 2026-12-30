@@ -1,8 +1,9 @@
 import { type Board, holds } from '../board';
+import { pieceTrace } from '../layout';
 import type { Pose } from '../math';
 import { getDef } from '../pieces';
-import { type Terrain, keyOf, madeOn, tileAt } from './field';
-import { type Line, STEP, type Stretch, along } from './lines';
+import { CELL, type Terrain, type Tile, keyOf, madeOn, tileAt, tilesRound } from './field';
+import { type Line, type Points, STEP, type Stretch, along, pointsOf } from './lines';
 import { BESIDE, type Beside, type Net, ROOF, wayOf } from './net';
 import type { Way } from './ways';
 
@@ -70,17 +71,61 @@ export interface Tunnels {
 
 const NONE: Tunnels = { bores: [], gates: [] };
 
-/** How much ground there is above a point of a line, or beside it if it is less there. None if it is less than `enough`. */
-function above(terrain: Terrain, board: Board, { x, y, z, h }: Line, at: number, enough = THIN): number {
+/** How much ground there is above a point of a track, or beside it if it is less there. None if it is not even enough for a saddle between two tunnels. */
+function above(terrain: Terrain, board: Board, { x, y, z, h }: Points, at: number): number {
   const tile = terrain.get(keyOf(tileAt(x[at]), tileAt(y[at])));
-  if (!tile || tile.top < z[at] + enough) return 0;
+  if (!tile || tile.top < z[at] + SADDLE) return 0;
   let least = Infinity;
   for (const off of [0, BESIDE, -BESIDE, BESIDE / 2, -BESIDE / 2]) {
     const [px, py] = [x[at] - Math.sin(h[at]) * off, y[at] + Math.cos(h[at]) * off];
     least = Math.min(least, holds(board, px, py) ? madeOn(terrain, px, py) - z[at] : 0);
-    if (least < enough) return 0;
+    if (least < SADDLE) return 0;
   }
   return least;
+}
+
+/** What there is above the points of a way, null if that is nothing, and the ground it was found on: the tiles round about. */
+interface Roof {
+  keys: readonly number[];
+  tiles: readonly (Tile | undefined)[];
+  board: Board;
+  over: Float32Array | null;
+}
+
+const roofs = new WeakMap<Way, Roof>();
+
+/** The same for all points of a way, looked for again only when the ground there is another one. */
+function roofOver(way: Way, terrain: Terrain, board: Board): Float32Array | null {
+  const known = roofs.get(way);
+  if (known?.board === board && known.keys.every((key, i) => known.tiles[i] === terrain.get(key))) return known.over;
+  const { cx, cy, radius } = pieceTrace(way.piece);
+  const keys = known?.keys ?? tilesRound(cx, cy, radius + BESIDE + CELL);
+  const tiles = keys.map((key) => terrain.get(key));
+  let over: Float32Array | null = null;
+  if (tiles.some(Boolean)) {
+    const points = pointsOf(way.piece, way.path);
+    over = points.x.map((_, at) => above(terrain, board, points, at));
+    if (!over.some((one) => one > 0)) over = null;
+  }
+  roofs.set(way, { keys, tiles, board, over });
+  return over;
+}
+
+/** The same for all points of a line. */
+function roofOf(line: Line, terrain: Terrain, board: Board): Float32Array | null {
+  let all: Float32Array | null = null;
+  for (const stretch of line.stretches) {
+    const over = roofOver(wayOf(stretch), terrain, board);
+    if (!over) continue;
+    all ??= new Float32Array(line.x.length);
+    const { back, first, steps } = stretch;
+    for (let i = 0; i <= steps; i++) {
+      const at = first + i;
+      // where two pieces meet there is one point for both of them
+      if (at < all.length) all[at] = Math.max(all[at], over[back ? steps - i : i]);
+    }
+  }
+  return all;
 }
 
 /** Calls for every run of points that are in a tunnel. On a ring `to` is more than the number of its last point if the run goes on past the first one. */
@@ -126,18 +171,16 @@ function covered(net: Net, terrain: Terrain, board: Board, cut: (x: number, y: n
   };
   const all = net.lines.map((line, n) => {
     const on = new Uint8Array(line.x.length);
+    const roof = roofOf(line, terrain, board);
+    if (!roof) return on;
     const deep = new Uint8Array(line.x.length);
     let some = false;
-    const roofed = (at: number, enough?: number): number => {
-      const over = above(terrain, board, line, at, enough);
-      return over && net.beside(n, at) && !cut(line.x[at], line.y[at], line.z[at]) ? over : 0;
-    };
+    const roofed = (at: number, enough: number): boolean => roof[at] >= enough && !!net.beside(n, at) && !cut(line.x[at], line.y[at], line.z[at]);
     for (let at = 0; at < on.length; at++) {
-      const over = roofed(at);
-      if (!over) continue;
+      if (!roofed(at, THIN)) continue;
       some = true;
       on[at] = 1;
-      if (over >= ROOF) deep[at] = 1;
+      if (roof[at] >= ROOF) deep[at] = 1;
     }
     if (some) {
       gaps(line, on, (from, to) => {

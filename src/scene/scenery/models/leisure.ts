@@ -139,9 +139,11 @@ function fountain(): Site {
     const at = (t: number): Spot => [(r0 + (r1 - r0) * t) * Math.cos(a), v0 + (v1 - v0) * t + up * 4 * t * (1 - t), (r0 + (r1 - r0) * t) * Math.sin(a)];
     for (let i = 0; i < 5; i++) b.rod(SPRAY, at(i / 5), at((i + 1) / 5), thick, { sides: 5 });
   };
-  for (let i = 0; i < 8; i++) arc((i / 8) * Math.PI * 2, 0.3, 17, 2.6, 13.4, 0.8, 0.18);
-  for (let i = 0; i < 12; i++) arc((i / 12) * Math.PI * 2 + 0.2, 6.9, 8.8, 10.4, 2.8, 1, 0.26);
-  for (let i = 0; i < 12; i++) arc((i / 12) * Math.PI * 2, 15.3, 3.5, 7.6, 2.8, 5, 0.22);
+  b.dear(3, () => {
+    for (let i = 0; i < 8; i++) arc((i / 8) * Math.PI * 2, 0.3, 17, 2.6, 13.4, 0.8, 0.18);
+    for (let i = 0; i < 12; i++) arc((i / 12) * Math.PI * 2 + 0.2, 6.9, 8.8, 10.4, 2.8, 1, 0.26);
+    for (let i = 0; i < 12; i++) arc((i / 12) * Math.PI * 2, 15.3, 3.5, 7.6, 2.8, 5, 0.22);
+  });
   // flowers in the four corners
   for (const [x, z] of [[-17.4, -17.4], [17.4, -17.4], [-17.4, 17.4], [17.4, 17.4]]) {
     b.rod(STONE, [x, 0.6, z], [x, 2.6, z], 2.6, { to: 3.4, sides: 10 });

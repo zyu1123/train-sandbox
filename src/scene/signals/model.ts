@@ -100,17 +100,18 @@ export function signal(kind: string, stand: Stand): Assembly {
   const middle = headOf(kind);
   const tall = (lamps.length - 1) * PITCH + 2 * PLATE;
   const top = middle + tall / 2;
-  const made = new Assembly()
-    .add(POST, rod(0.9, top - 1.2, 'y', 0, (top - 1.2) / 2, 0, 9, 0.75))
-    .add(BLACK, plate(tall, middle), box(1.3, tall - 2, 3, FACE - THICK - 0.65, middle, 0));
+  const made = new Assembly().add(BLACK, plate(tall, middle), box(1.3, tall - 2, 3, FACE - THICK - 0.65, middle, 0));
   lamps.forEach((lamp, i) => {
     const y = LOWEST + (lamps.length - 1 - i) * PITCH;
     made.add(paint(COLOURS[lamp].dark, 'bare'), disc(LENS, FACE + 0.06, y)).add(HOOD, ...hood(y));
   });
   // a ladder behind it for the man who changes the bulbs, and a rail to hold on to
   const [behind, up] = [-2, middle - tall / 2 + 2];
-  for (const side of [-0.9, 0.9]) made.add(IRON, bar([behind, 0, side], [behind, up, side], 0.28));
-  made.add(IRON, ...Array.from({ length: Math.floor((up - 2) / 2.4) }, (_, i) => box(0.24, 0.24, 1.8, behind, 2.4 + i * 2.4, 0)));
+  made.afar(2, () => {
+    made.add(POST, rod(0.9, top - 1.2, 'y', 0, (top - 1.2) / 2, 0, 9, 0.75));
+    for (const side of [-0.9, 0.9]) made.add(IRON, bar([behind, 0, side], [behind, up, side], 0.28));
+    made.add(IRON, ...Array.from({ length: Math.floor((up - 2) / 2.4) }, (_, i) => box(0.24, 0.24, 1.8, behind, 2.4 + i * 2.4, 0)));
+  }, () => made.add(POST, box(2.6, up, 1.9, -0.6, up / 2, 0)));
   made.add(IRON, box(2.4, 0.3, 4.4, behind + 0.4, up, 0), bar([behind - 0.8, up, -2.1], [behind - 0.8, up + 5, -2.1], 0.24), bar([behind - 0.8, up, 2.1], [behind - 0.8, up + 5, 2.1], 0.24), bar([behind - 0.8, up + 5, -2.1], [behind - 0.8, up + 5, 2.1], 0.24));
   STANDS[stand](made);
   return made;

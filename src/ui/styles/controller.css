@@ -255,6 +255,11 @@
   text-align: right;
 }
 
+/* where a curve is too sharp for more */
+.speed-most.slow {
+  color: var(--ink);
+}
+
 .drive .segmented {
   margin-top: 5px;
 }

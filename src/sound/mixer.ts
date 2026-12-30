@@ -1,7 +1,9 @@
 import type { Heard } from './hearing';
-import type { LoopName, SoundName } from './recipes';
-import { Shelf } from './shelf';
+import { Places } from './places';
+import { LOOPS, type LoopName, type SoundName } from './recipes';
+import type { Shelf } from './shelf';
 import { HALL, takeOf, takesOf } from './sounds';
+import { Valve } from './valve';
 
 /** The groups of sounds that have a volume of their own. */
 export const SECTIONS = ['trains', 'world', 'desk'] as const;
@@ -25,18 +27,24 @@ function softTop(): Float32Array<ArrayBuffer> {
   return curve;
 }
 
+/** A sound that has to be made first is still played if it comes no more than so many seconds late. */
+const LATE = 0.2;
+
 /** How a sound is to be played that is over by itself. */
 export interface Play {
   /** When, on the clock of the audio. Now, unless given. */
   at?: number;
-  /** How it reaches the listener. Without this it is right in front of them. */
+  /** How it reaches the listener, if it goes into one of the groups. Without this it is right in front of them. */
   heard?: Heard;
   gain?: number;
   /** How much faster it runs, and higher it sounds. */
   rate?: number;
-  /** How much of it goes round in a tunnel, from 0 to 1. */
+  /** How much of what is heard goes round in a tunnel as well, from 0 to 1. */
   echo?: number;
 }
+
+/** Something that goes on until it is told to stop, at once or at some time later. */
+export type Endless = Pick<AudioScheduledSourceNode, 'stop'>;
 
 /** A value that is turned slowly to where it should be, or it would crackle. It leaves the audio alone while nothing changes. */
 export class Knob {
@@ -47,6 +55,11 @@ export class Knob {
     /** Seconds in which it gets most of the way. */
     private readonly ease = 0.03,
   ) {}
+
+  /** What comes next is not turned to but there at once. */
+  forget(): void {
+    this.last = NaN;
+  }
 
   turn(value: number, now: number): void {
     const change = Math.abs(value - this.last);
@@ -61,14 +74,18 @@ export class Knob {
 export class Mixer {
   private readonly master: GainNode;
   private readonly sections: Record<Section, GainNode>;
+  private readonly places: Record<Section, Places>;
   /** What goes in here comes back as it does from the walls of a tunnel. */
   readonly tunnel: GainNode;
+  /** Those walls are a great deal of work, so nothing gets there as long as nothing is in a tunnel. */
+  private readonly walls: ConvolverNode;
+  private readonly inside: Valve;
   private readonly last = new Map<SoundName, number>();
 
   /** The context has to go at the rate at which the sounds are made. */
   constructor(
     readonly ctx: BaseAudioContext,
-    private readonly shelf = new Shelf(),
+    private readonly shelf: Pick<Shelf, 'take'>,
   ) {
     this.master = ctx.createGain();
     const squeeze = ctx.createGain();
@@ -86,9 +103,10 @@ export class Mixer {
     ) as Record<Section, GainNode>;
 
     this.tunnel = ctx.createGain();
-    const walls = ctx.createConvolver();
-    walls.buffer = shelf.take(HALL);
-    this.tunnel.connect(walls).connect(this.sections.trains);
+    this.walls = ctx.createConvolver();
+    this.walls.connect(this.sections.trains);
+    this.inside = new Valve(this.tunnel, this.walls);
+    this.places = Object.fromEntries(SECTIONS.map((name) => [name, new Places(this.sections[name], this.tunnel)])) as Record<Section, Places>;
   }
 
   get now(): number {
@@ -99,47 +117,72 @@ export class Mixer {
     return this.sections[section];
   }
 
+  /** Something in a tunnel sounds. */
+  echoes(now: number): void {
+    const { walls } = this;
+    if (!walls.buffer) {
+      const hall = this.shelf.take(HALL, (made) => (walls.buffer ??= made));
+      if (hall) walls.buffer = hall;
+    }
+    this.inside.let(true, now);
+  }
+
+  /** Time goes by. */
+  step(now: number): void {
+    this.inside.let(false, now);
+    for (const name of SECTIONS) this.places[name].step(now);
+  }
+
   /** How loud everything is, and each of the groups. */
   setVolume(all: number, each: Readonly<Record<Section, number>>, ease = 0.05): void {
     this.master.gain.setTargetAtTime(all, this.now, ease);
     for (const name of SECTIONS) this.sections[name].gain.setTargetAtTime(each[name], this.now, ease);
   }
 
-  /** Something that goes on for as long as it is wanted. It begins anywhere, so that two of a kind do not go together. */
-  loop(name: LoopName): AudioBufferSourceNode {
+  /** Something that goes on until it is told to stop. It begins as soon as it has been made, and anywhere in it, so that two of a kind do not go together. */
+  loop(name: LoopName, to: AudioNode): Endless {
     const source = this.ctx.createBufferSource();
-    source.buffer = this.shelf.take(name);
     source.loop = true;
-    source.start(0, Math.random() * source.buffer.duration);
-    return source;
+    source.connect(to);
+    let isWanted = true;
+    // it would stay silent for ever if it were started before there is anything in it
+    const begin = (made: AudioBuffer | null): void => {
+      if (!made || !isWanted) return;
+      source.buffer = made;
+      source.start(0, Math.random() * LOOPS[name].seconds);
+    };
+    begin(this.shelf.take(name, begin));
+    return {
+      stop: (at) => {
+        isWanted = false;
+        if (source.buffer) source.stop(at);
+      },
+    };
   }
 
   /** Play a sound that is over by itself, into one of the groups or wherever else it goes on from. Where there are several of its kind it is never the same one twice in a row. */
-  play(name: SoundName, to: Section | AudioNode, { at = this.now, heard, gain = 1, rate = 1, echo = 0 }: Play = {}): void {
+  play(name: SoundName, to: Section | AudioNode, how: Play = {}): void {
     const takes = takesOf(name);
     const take = takes < 2 ? 0 : ((this.last.get(name) ?? 0) + 1 + Math.floor(Math.random() * (takes - 1))) % takes;
     this.last.set(name, take);
+    const { at = this.now } = how;
+    const made = this.shelf.take(takeOf(name, take), (made) => this.now < at + LATE && this.sound(made, to, { ...how, at }));
+    if (made) this.sound(made, to, how);
+  }
+
+  private sound(buffer: AudioBuffer, to: Section | AudioNode, { at = this.now, heard, gain = 1, rate = 1, echo = 0 }: Play): void {
     const { ctx } = this;
     const source = ctx.createBufferSource();
-    source.buffer = this.shelf.take(takeOf(name, take));
+    source.buffer = buffer;
     source.playbackRate.value = rate;
     const loud = ctx.createGain();
     loud.gain.value = gain * (heard?.gain ?? 1);
-    let last: AudioNode = source.connect(loud);
-    if (heard) {
-      const dull = ctx.createBiquadFilter();
-      dull.type = 'lowpass';
-      dull.frequency.value = heard.dull;
-      dull.Q.value = 0.5;
-      const side = ctx.createStereoPanner();
-      side.pan.value = heard.pan;
-      last = last.connect(dull).connect(side);
-    }
-    last.connect(typeof to === 'string' ? this.sections[to] : to);
-    if (echo > 0.01) {
-      const send = ctx.createGain();
-      send.gain.value = echo;
-      last.connect(send).connect(this.tunnel);
+    source.connect(loud);
+    if (typeof to !== 'string') loud.connect(to);
+    else if (!heard) loud.connect(this.sections[to]);
+    else {
+      loud.connect(this.places[to].at(heard, echo, at + buffer.duration / rate));
+      if (echo) this.echoes(this.now);
     }
     source.start(at);
   }

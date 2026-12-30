@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tableOf } from './board';
+import { BOARD, tableOf } from './board';
 import { insideBoard, overlapsAny } from './conflict';
 import { type Pose, compose, normAngle, pose } from './math';
 import { pathPoseAt } from './path';
@@ -54,6 +54,20 @@ describe('joining pieces', () => {
     expect(topo.freePorts.map((p) => `${p.ref.piece}:${p.ref.port}`).sort()).toEqual(['c0:0', 'c2:1']);
     expect(topo.joints.get('c0:1')).toEqual({ piece: 'c1', port: 0 });
     expect(topo.joints.get('c1:0')).toEqual({ piece: 'c0', port: 1 });
+  });
+
+  it('what is joined stays the same as long as only scenery is put down, and with it all that was found out by it', () => {
+    const at = pose(0, 200);
+    const layout = { board: BOARD, pieces: chain(['S280', 'S140']), scenery: [{ id: 'a', kind: 'signal', pose: at, variant: 0 }] };
+    const topo = buildTopology(layout);
+    const tree = { ...layout, scenery: [...layout.scenery, { id: 'b', kind: 'tree', pose: at, variant: 0 }] };
+    expect(buildTopology(tree, { layout, topo })).toBe(topo);
+    const signal = { ...tree, scenery: [...tree.scenery, { id: 'c', kind: 'signal', pose: at, variant: 0 }] };
+    const more = buildTopology(signal, { layout: tree, topo });
+    expect(more.signals.map(({ id }) => id)).toEqual(['a', 'c']);
+    expect(more.pieces).toBe(topo.pieces);
+    const track = { ...tree, pieces: [...tree.pieces, join('d', 'S70', 0, portPose(tree.pieces[1], 1))] };
+    expect(buildTopology(track, { layout: tree, topo })).toEqual(buildTopology(track));
   });
 
   it('pieces that merely lie near each other are not joined', () => {

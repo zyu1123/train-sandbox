@@ -25,6 +25,7 @@ export const CHINA_DIESEL: TrainType[] = [
     ...hauling([DF4B], 3.6, CHINA_WAGONS, mixed([
       ['boxcar', 2], ['boxcar', 7], ['tank', 1], ['tank-black', 3], ['tank', 8], ['flat-2', 4], ['timber', 5], ['machines', 6], ['hopper-blue', 9], ['gondola', 10], ['gondola', 11],
     ])),
+    pairs: { engine: 1, gap: 3.6 },
   },
   {
     id: 'df4bk',

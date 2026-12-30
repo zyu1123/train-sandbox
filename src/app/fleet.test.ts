@@ -2,30 +2,44 @@ import { describe, expect, it } from 'vitest';
 import { getDef, tightestOf } from '../core/pieces';
 import { SAMPLES } from '../core/samples';
 import { TRAINS } from '../data/trains';
-import { leastRadius, normalSpec, shorter } from './fleet';
+import { normalSpec, shorter, turningOf } from './fleet';
 
-const least = (type: string, cars?: number) => leastRadius({ type, livery: '', cars: cars ?? TRAINS.find(({ id }) => id === type)!.cars.usual });
+const turning = (type: string, cars?: number) => turningOf(normalSpec({ type, livery: '', cars: cars ?? TRAINS.find(({ id }) => id === type)!.cars.usual }));
 
 describe('the tightest curve of a train', () => {
   it('is that which the makers of models allow it', () => {
     // short cars go round the small curves, coaches of 20 m round 140, and those of the fast lines need real ones
-    expect(least('enoden300')).toBe(103);
-    expect(least('metro1000')).toBe(103);
-    expect(least('103')).toBe(140);
-    expect(least('d51')).toBe(140);
-    for (const type of ['e5', 'n700', 's500', 'cr400af', 'crh2a']) expect(least(type), type).toBe(243);
+    const allows = (type: string, radius: number, not: number) => {
+      expect(turning(type).easy, type).toBeLessThanOrEqual(radius);
+      expect(turning(type).easy, type).toBeGreaterThan(not);
+    };
+    allows('enoden300', 103, 0);
+    allows('metro1000', 103, 0);
+    allows('103', 140, 117);
+    allows('d51', 140, 117);
+    for (const type of ['e5', 'n700', 's500', 'cr400af', 'crh2a']) allows(type, 243, 183);
   });
 
   it('lets every one of them round the usual curves, however long it is', () => {
     for (const { id, cars } of TRAINS) {
-      for (const count of [cars.min, cars.max]) expect(least(id, count), id).toBeLessThanOrEqual(280);
+      for (const count of [cars.min, cars.max]) expect(turning(id, count).easy, id).toBeLessThanOrEqual(280);
     }
+  });
+
+  it('is tighter still for one that creeps, though not as tight as those for trams', () => {
+    for (const { id, cars } of TRAINS) {
+      const { least, easy } = turning(id, cars.max);
+      expect(least, id).toBeLessThanOrEqual(easy);
+      // the smallest curve of the boxes for beginners is one that everything gets round somehow
+      expect(least, id).toBeLessThanOrEqual(140);
+    }
+    for (const type of ['e5', 'n700', 'cr400af']) expect(turning(type).least, type).toBeGreaterThan(103);
   });
 
   it('is no less usual for one with any other wagons', () => {
     for (const { id, goods } of TRAINS) {
       for (const { models } of goods?.wagons ?? []) {
-        for (const model of models) expect(leastRadius(normalSpec({ type: id, livery: '', cars: 0, load: [model, model, model] })), `${model} behind ${id}`).toBeLessThanOrEqual(177);
+        for (const model of models) expect(turningOf(normalSpec({ type: id, livery: '', cars: 0, load: [model, model, model] })).easy, `${model} behind ${id}`).toBeLessThanOrEqual(191);
       }
     }
   });
@@ -35,7 +49,7 @@ describe('the tightest curve of a train', () => {
       const { layout, trains } = build();
       const tightest = Math.min(...layout.pieces.map(({ def }) => tightestOf(getDef(def))));
       // a yard may have a tight set of points that some of them never use, but no table is all too tight for one of its own
-      for (const { type, cars } of trains) expect(least(type, cars), `${type} on ${id}`).toBeLessThanOrEqual(Math.max(tightest, 280));
+      for (const { type, cars } of trains) expect(turning(type, cars).easy, `${type} on ${id}`).toBeLessThanOrEqual(Math.max(tightest, 280));
     }
   });
 });

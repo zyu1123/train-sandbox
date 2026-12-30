@@ -25,11 +25,11 @@ interface Place {
 /** What there is to say about a layout. The key tells one from another for as long as nothing has been done about it. */
 export type Finding = { key: string } & Place &
   (
-    | ({ kind: 'gap' } & Pick<Gap, 'misfit' | 'mend' | 'track'>)
+    | ({ kind: 'gap' } & Pick<Gap, 'misfit' | 'mend' | 'track' | 'instead'>)
     /** The end of so many lines side by side. */
     | ({ kind: 'dead'; lines: number } & Pick<DeadEnd, 'mend'>)
     | { kind: 'loose' }
-    | ({ kind: 'tight' } & Pick<Tight, 'trains' | 'least' | 'radii'>)
+    | ({ kind: 'tight' } & Pick<Tight, 'trains' | 'slowly' | 'least' | 'radii'>)
     | ({ kind: 'jam' } & Pick<Jam, 'signals' | 'trains'>)
     | { kind: 'dark'; signal: string }
     /** On a real layout: a stretch that turns trains round, and lines that have nothing to do with each other. */
@@ -62,7 +62,7 @@ export function inspect(layout: Layout, topo: Topology, switches: Switches, runn
     ...gaps.map(({ ends, ...rest }): Finding => ({ kind: 'gap', key: `gap:${ends.map(nameOf).join()}`, pieces: ends.map(({ ref }) => ref.piece), spot: middleOf(ends), ...rest })),
     ...dead.map(({ ends, mend }): Finding => ({ kind: 'dead', key: `dead:${nameOf(ends[0])}`, pieces: [ends[0].ref.piece], spot: middleOf(ends), lines: ends.length, mend })),
     ...loose.map((id): Finding => ({ kind: 'loose', ...along('loose', [id]) })),
-    ...tightFor(topo, runners).map(({ pieces, ...rest }): Finding => ({ kind: 'tight', ...along(`tight-${rest.least}`, pieces), ...rest })),
+    ...tightFor(topo, runners).map(({ pieces, ...rest }): Finding => ({ kind: 'tight', ...along(`${rest.slowly ? 'sharp' : 'tight'}-${rest.least}`, pieces), ...rest })),
     ...jamsIn(topo, switches, runners).map(({ pieces, ...rest }): Finding => ({ kind: 'jam', ...along('jam', pieces), ...rest })),
     ...topo.signals.filter(({ id }) => !hasTrack(topo, id)).map(({ id, pose: spot }): Finding => ({ kind: 'dark', key: `dark:${id}`, pieces: [], spot, signal: id })),
   ];

@@ -1,7 +1,7 @@
 import type { Livery } from '../../../data/trains';
 import { type Assembly, box } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { MIDDLE, RUBBER, SEAM, belly, door, over, row, skirted, st, walled } from '../bullet';
+import { GREEN_CARS, GREEN_PITCH, MIDDLE, RUBBER, SEAM, belly, clover, door, over, plate, row, skirted, st, walled } from '../bullet';
 import { type Car, type Hull, type SidePen, type Station, buildStreamliner, mirrored, slab, twin } from '../kit';
 
 /**
@@ -42,7 +42,7 @@ const [ROOF, WINDOWS] = [21.4, [12.9, 16.7]] as const;
 interface Scheme {
   body: string;
   roof: string;
-  side(pen: SidePen, livery: Livery, cab: boolean): void;
+  side(pen: SidePen, livery: Livery, kind: string): void;
   /** What is on the front besides the glass: `hull` is what to lay it on. */
   front?(kit: Car, hull: Hull): void;
   /** Half the width, inner and outer, of each block of lamps, and how many there are in it. */
@@ -69,9 +69,12 @@ const ORIGINAL: Scheme = {
   roof: '#dddcd6',
   lamps: [1.2, 5.1, 2],
   walls: '#d3d3cd',
-  side: (pen, { body: blue }, cab) => {
+  side: (pen, { body: blue }, kind) => {
+    const cab = kind === 'cab';
+    const green = GREEN_CARS[kind];
     lines(pen, blue, cab, 47.4);
     if (cab) row(pen, at(66.6 + 12 * 6.4 + 3.7), 13, 6.4, 3.7, ...WINDOWS, 1.2);
+    else if (green) row(pen, green.first - 2.1, green.rows, GREEN_PITCH, 4.2, ...WINDOWS, 1.3);
     else row(pen, 15.4, 20, 6.62, 3.7, ...WINDOWS, 1.2);
   },
   plates: () => undefined,
@@ -82,8 +85,9 @@ const RAIL_STAR: Scheme = {
   roof: '#a9adac',
   lamps: [1.2, 5.1, 2],
   walls: '#c3c6c6',
-  side: (pen, { body: dark }, cab) => {
+  side: (pen, { body: dark }, kind) => {
     const L = pen.width;
+    const cab = kind === 'cab';
     pen.fill(0, cab ? at(62) : L, 12.6, 17.4, dark);
     pen.fill(0, cab ? at(62) : L, 10.9, 12.6, '#e8a33c');
     if (cab) {
@@ -109,7 +113,8 @@ const INSPECTION: Scheme = {
   roof: '#cdbf86',
   lamps: [1.2, 5.6, 3],
   walls: '#a9adb0',
-  side: (pen, { body: blue }, cab) => {
+  side: (pen, { body: blue }, kind) => {
+    const cab = kind === 'cab';
     lines(pen, blue, cab, 40);
     if (cab) {
       for (let i = 0; i < 7; i++) pen.pane(at(70 + i * 11.6), at(66.6 + i * 11.6), 13, 16.6, 1.1, RUBBER, 0.14);
@@ -130,8 +135,10 @@ const INSPECTION: Scheme = {
 
 const SCHEMES: Record<string, Scheme> = { c: ORIGINAL, railstar: RAIL_STAR, doctor: INSPECTION };
 
-function side700(pen: SidePen, livery: Livery, scheme: Scheme, cab: boolean): void {
+function side700(pen: SidePen, livery: Livery, scheme: Scheme, kind: string): void {
   const L = pen.width;
+  const cab = kind === 'cab';
+  const green = GREEN_CARS[kind];
   pen.fill(0, L, pen.low, pen.high, scheme.body);
   pen.fill(0, cab ? at(58) : L, ROOF, pen.high, scheme.roof);
   if (cab) {
@@ -139,9 +146,10 @@ function side700(pen: SidePen, livery: Livery, scheme: Scheme, cab: boolean): vo
   } else {
     pen.fill(0, L, pen.low, 5.5, BELLY);
   }
-  scheme.side(pen, livery, cab);
+  scheme.side(pen, livery, kind);
 
-  const square = (x: number): void => pen.fill(x - 0.5, x + 0.5, 18.9, 20.1, '#2b4290');
+  const NUMBER = '#2b4290';
+  const square = (x: number): void => pen.fill(x - 0.5, x + 0.5, 18.9, 20.1, NUMBER);
   if (cab) {
     pen.line([[at(13.8), 2], [at(13.1), 6], [at(13.9), 10.9]], 0.12, '#c4c5c0'); // where the cover over the coupler ends
     // glass at the side of the cab: the rest of it is laid on from above
@@ -151,6 +159,18 @@ function side700(pen: SidePen, livery: Livery, scheme: Scheme, cab: boolean): vo
     door(pen, at(61.2), at(56.3), 7.7, 20.5, [15.2, 19.2]);
     square(at(63));
     door(pen, at(156.4), at(151.6), 7.7, 20.5, [15.2, 19.2]);
+  } else if (green) {
+    door(pen, green.door - 2.4, green.door + 2.4, 7.7, 20.5, [15.2, 19.2]);
+    clover(pen, green.mark, 14.8, 2.5, 2.7);
+    pen.text('GREEN CAR', green.mark, 13.05, 0.45, '#46b550', 2.6);
+    pen.quiet(green.mark - 1.5, green.mark + 1.5, 12.75, 13.4);
+    if (kind === 'green-mid') plate(pen, green.mark - 0.2, 19.4, '9', NUMBER, 0.6);
+    else square(green.mark - 0.4);
+    // the sign rolls behind its glass: red for what the train is, white for where it goes
+    const { sign } = green;
+    pen.round(sign - 2, sign + 2, 19.7, 21.1, 0.3, '#dfe2df');
+    pen.round(sign + 0.2, sign + 2, 19.7, 21.1, 0.3, '#b8404a');
+    if (green.crew) pen.pane(green.crew - 1.5, green.crew + 1.5, 13.1, 18.3, 0.8, '#666b70', 0.3);
   } else {
     door(pen, 1.4, 6.2, 7.7, 20.5, [15.2, 19.2]);
     door(pen, L - 6.2, L - 1.4, 7.7, 20.5, [15.2, 19.2]);
@@ -166,7 +186,7 @@ export function s700(kind: string, livery: Livery): Car {
   return buildStreamliner({
     length: L,
     stations: cab ? NOSE : [{ ...FULL, d: 0 }],
-    side: (pen) => side700(pen, livery, scheme, cab),
+    side: (pen) => side700(pen, livery, scheme, kind),
     fit: (kit, hull) => {
       belly(kit, { colour: BELLY, length: L, half: 10.56, front: cab ? FRONT : undefined });
       if (!cab) scheme.plates(kit);

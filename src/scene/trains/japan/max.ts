@@ -1,6 +1,6 @@
-import type { Livery } from '../../../data/trains';
+import { type Livery, plainModel } from '../../../data/trains';
 import { paint } from '../../drawing/ink';
-import { GLASS, MIDDLE, PANE, RUBBER, SEAM, belly, curve, door, over, skirted, st, walled } from '../bullet';
+import { GLASS, MIDDLE, PANE, RUBBER, SEAM, belly, curve, door, openAt, over, skirted, st, walled } from '../bullet';
 import { type Car, type SidePen, type Station, buildStreamliner, oval, twin } from '../kit';
 
 /**
@@ -84,17 +84,19 @@ function side(pen: SidePen, livery: Livery, cab: boolean): void {
 }
 
 export function e4(kind: string, livery: Livery): Car {
-  const cab = kind === 'cab';
+  const cab = plainModel(kind) === 'cab';
   const L = cab ? CAB : MIDDLE;
+  const open = openAt('e4', kind);
   return buildStreamliner({
     length: L,
+    open,
     stations: cab ? NOSE : [{ ...FULL, d: 0 }],
     side: (pen) => side(pen, livery, cab),
     fit: (kit, hull) => {
       belly(kit, { colour: BLUE, length: L, half: 10.56, front: cab ? 27.8 : undefined, low: 1.6, over: 3 });
       if (kind === 'motor') walled(kit, WHITE, -40, 27.7, [[-15, 27.2], [-11, 29.6], [11, 29.6], [15, 27.2]], 6.3, 4.6);
       if (!cab) return;
-      kit.add(paint('#33353a', 'bare'), hull.seam(curve([[-6.4, 5.4], [-6.5, 6.8], [-5.9, 8.4], [-3.6, 9.8], [0, 10.3], [3.6, 9.8], [5.9, 8.4], [6.5, 6.8], [6.4, 5.4]])));
+      if (!open) kit.add(paint('#33353a', 'bare'), hull.seam(curve([[-6.4, 5.4], [-6.5, 6.8], [-5.9, 8.4], [-3.6, 9.8], [0, 10.3], [3.6, 9.8], [5.9, 8.4], [6.5, 6.8], [6.4, 5.4]])));
       // the edges of the hump, from the corners of the windscreen up to where they meet on the roof
       for (const s of [-1, 1]) {
         const edge = curve([[35.6, 5.5], [42, 4.1], [50, 2.1], [57, 0.5]]);
