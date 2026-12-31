@@ -2,17 +2,18 @@ import { type CSSProperties, useMemo } from 'react';
 import { useStore } from '../app/store';
 import { type Board, LEAST, MOST, depthOf, widthOf } from '../core/board';
 import { type Edge, contentsOf, resized } from '../core/resize';
+import { t, together } from '../lang';
 import { measures } from '../scene/SizeHandles';
 import { CloseButton } from './Drawer';
 
 /** Tables that people have: from one that fits on a shelf to one that fills a room of six mats. */
 const TABLES: { name: string; width: number; depth: number }[] = [
-  { name: '迷你', width: 600, depth: 450 },
-  { name: '小桌', width: 900, depth: 600 },
-  { name: '一张榻榻米', width: 1800, depth: 900 },
-  { name: '标准', width: 2400, depth: 1200 },
-  { name: '大桌', width: 3600, depth: 1800 },
-  { name: '六叠房间', width: 3600, depth: 2700 },
+  { name: t('迷你'), width: 600, depth: 450 },
+  { name: t('小桌'), width: 900, depth: 600 },
+  { name: t('一张榻榻米'), width: 1800, depth: 900 },
+  { name: t('标准'), width: 2400, depth: 1200 },
+  { name: t('大桌'), width: 3600, depth: 1800 },
+  { name: t('六叠房间'), width: 3600, depth: 2700 },
 ];
 
 /** Pixels per millimetre in the pictures of them, all to one scale. */
@@ -20,8 +21,8 @@ const SCALE = 0.0165;
 
 /** Two ways across the table, and what they are called. */
 const SIDES = [
-  { side: 'width', name: '宽' },
-  { side: 'depth', name: '深' },
+  { side: 'width', name: t('宽') },
+  { side: 'depth', name: t('深') },
 ] as const;
 
 /** N gauge is 1:150, so that a millimetre stands for 15 centimetres. */
@@ -48,14 +49,14 @@ export function TableSize() {
   const settle = (): void => make(sizeOf(useStore.getState().layout.board), true);
 
   return (
-    <section className="panel size-slip" aria-label="桌面大小">
+    <section className="panel size-slip" aria-label={t('桌面大小')}>
       <header className="drawer-head">
-        <h2>桌面大小</h2>
+        <h2>{t('桌面大小')}</h2>
         <CloseButton />
       </header>
-      <div className="tables" role="group" aria-label="现成的大小">
+      <div className="tables" role="group" aria-label={t('现成的大小')}>
         {TABLES.map(({ name, width, depth }) => (
-          <button key={name} className="table-card" aria-pressed={now.width === width && now.depth === depth} onClick={() => make({ width, depth }, true)}>
+          <button key={`${width}×${depth}`} className="table-card" aria-pressed={now.width === width && now.depth === depth} onClick={() => make({ width, depth }, true)}>
             <span className="table-plan">
               <i style={{ width: width * SCALE, height: depth * SCALE }} />
             </span>
@@ -83,13 +84,15 @@ export function TableSize() {
             }}
             onKeyUp={settle}
           />
-          <output>{now[side]} mm</output>
+          <output>{t('{mm} mm', { mm: now[side] })}</output>
         </label>
       ))}
       <p className="sub">
-        相当于实地 {metres(now.width)} × {metres(now.depth)} 米。
-        {least ? `桌上的东西占了 ${least.width} × ${least.depth}，再小就放不下了。` : '桌上还没放东西，多大都行。'}
-        {layout.terrain && '山和河到桌边为止，桌子放大了就接着露出来。'}
+        {together(
+          t('相当于实地 {width} × {depth} 米。', { width: metres(now.width), depth: metres(now.depth) }),
+          least ? t('桌上的东西占了 {width} × {depth}，再小就放不下了。', { width: least.width, depth: least.depth }) : t('桌上还没放东西，多大都行。'),
+          layout.terrain && t('山和河到桌边为止，桌子放大了就接着露出来。'),
+        )}
       </p>
     </section>
   );
@@ -99,7 +102,7 @@ export function TableSize() {
 export function Measures() {
   const board = useStore((s) => s.layout.board);
   const { width, depth } = sizeOf(board);
-  const shown: [edge: Edge, text: string][] = [['south', `宽 ${width} mm`], ['east', `深 ${depth} mm`]];
+  const shown: [edge: Edge, text: string][] = [['south', t('宽 {mm} mm', { mm: width })], ['east', t('深 {mm} mm', { mm: depth })]];
   return (
     <div className="measures" aria-hidden>
       {shown.map(([edge, text]) => (

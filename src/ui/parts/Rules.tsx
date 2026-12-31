@@ -2,8 +2,8 @@
 export function Rules({ rules }: { rules: readonly (readonly string[])[] }) {
   return (
     <dl className="rules">
-      {rules.map(([name, text]) => (
-        <div key={name}>
+      {rules.map(([name, text], i) => (
+        <div key={i}>
           <dt>{name}</dt>
           <dd>{text}</dd>
         </div>

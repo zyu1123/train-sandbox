@@ -72,15 +72,18 @@ const DAMPING = 0.14;
 const IN_ROW = 972;
 const WITH_HINTS = IN_ROW + 12 + 600;
 
+/** Where the bar along the top ends, which has two rows if its words are long. */
+const barEnds = (): number => Math.round(document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 71);
+
 /** The parts of the window that the panels leave free, as the style sheet lays them out. */
 function openAreas(width: number, height: number, { mode, drawer, admiring }: State): Area[] {
   if (admiring) return [{ left: 14, top: 14, right: width - 14, bottom: height - 14 }];
   // the slip for the size of the table is in the corner on the right, and there is no box of parts then
-  if (drawer === 'size') return [{ left: 60, top: 100, right: Math.max(width - 500, width / 2), bottom: Math.max(height - 250, height / 2) }];
+  if (drawer === 'size') return [{ left: 60, top: barEnds() + 29, right: Math.max(width - 500, width / 2), bottom: Math.max(height - 250, height / 2) }];
   // beside the list, beside the box of parts, or from the edge on
   const from = drawer === 'list' || drawer === 'check' ? 452 : mode === 'build' ? 290 : 14;
   const desk = width - 14 - from;
-  const [left, top, right] = [from + 6, 84, width - 22];
+  const [left, top, right] = [from + 6, barEnds() + 13, width - 22];
   const areas =
     desk >= IN_ROW
       ? // a desk along the bottom, with the two lines of hints above it if there is no room beside it. An open drawer has none

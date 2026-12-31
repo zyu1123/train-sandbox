@@ -1,7 +1,9 @@
 import { PIECES, type PieceDef, type System, getDef, isStreet } from '../../core/pieces';
 import { PIERS, inBox } from '../../data/boxes';
 import type { Line, Order } from '../../data/boxes/order';
-import { OWN, SIGNALS, SYSTEMS, TINTS, describePiece, isBridge } from '../labels';
+import { listed, t } from '../../lang';
+import { OWN, SIGNALS, SYSTEMS, TINTS, describePiece } from '../labels';
+import { isBridge } from '../trackNames';
 
 /** The list of parts in words, for the drawer and for whoever takes it to the shop. */
 
@@ -14,11 +16,17 @@ export interface Item {
   def?: PieceDef;
 }
 
+/** So many of a sort. In Chinese what they are counted by depends on what they are. */
+export type Counted = (n: number) => string;
+const PIECE: Counted = (n) => t('{n} 块|轨道', { n });
+const BUILDING: Counted = (n) => t('{n} 座|桥、转车台、机车库', { n });
+const PIER: Counted = (n) => t('{n} 个|桥墩', { n });
+const SIGNAL: Counted = (n) => t('{n} 架|信号机', { n });
+
 export interface Row {
   line: Line;
   items: Item[];
-  /** What they are counted by. */
-  unit: string;
+  counted: Counted;
   /** What there is in a box. */
   box: string;
   /** Which of them need not be bought, because they come with something else. */
@@ -44,26 +52,26 @@ const PIER_NAMES: Readonly<Record<string, Label>> = Object.fromEntries([
   ...named(
     't',
     [
-      { name: '坡脚垫块', model: 'ステップ', box: '2 个一盒' },
-      { name: '坡道桥墩', model: 'P1–P10', box: '一盒两套，一套从矮到高 10 个' },
-      { name: '高架桥墩', model: 'P10', box: '8 个一盒，高 55 mm' },
+      { name: t('坡脚垫块'), model: 'ステップ', box: t('2 个一盒') },
+      { name: t('坡道桥墩'), model: 'P1–P10', box: t('一盒两套，一套从矮到高 10 个') },
+      { name: t('高架桥墩'), model: 'P10', box: t('8 个一盒，高 55 mm') },
     ],
     [
-      { name: '复线坡道桥墩', model: 'DS–D9', box: '一盒一套，从矮到高 10 个' },
-      { name: '复线高架桥墩', model: '複線PC橋脚', box: '4 个一盒，高 55 mm' },
+      { name: t('复线坡道桥墩'), model: 'DS–D9', box: t('一盒一套，从矮到高 10 个') },
+      { name: t('复线高架桥墩'), model: '複線PC橋脚', box: t('4 个一盒，高 55 mm') },
     ],
   ),
   ...named(
     'k',
     [
-      { name: '坡道桥墩', model: 'No.1–5', box: '一盒 5 种各 2 个，每 10 mm 一种' },
-      { name: '坡道半档桥墩', model: 'No.0.5–4.5', box: '一盒 5 种各 2 个，夹在整档之间' },
-      { name: '高架桥墩', model: 'No.5', box: '5 个一盒，高 50 mm' },
+      { name: t('坡道桥墩'), model: 'No.1–5', box: t('一盒 5 种各 2 个，每 10 mm 一种') },
+      { name: t('坡道半档桥墩'), model: 'No.0.5–4.5', box: t('一盒 5 种各 2 个，夹在整档之间') },
+      { name: t('高架桥墩'), model: 'No.5', box: t('5 个一盒，高 50 mm') },
     ],
     [
-      { name: '复线坡道桥墩', model: 'A1–A4', box: '一盒 4 种各 2 个，另有 2 个高架桥墩' },
-      { name: '复线坡道半档桥墩', model: 'B1–B4.5', box: '一盒 5 种各 2 个，夹在整档之间' },
-      { name: '复线高架桥墩', model: '複線橋脚 No.5', box: '6 个一盒，高 50 mm' },
+      { name: t('复线坡道桥墩'), model: 'A1–A4', box: t('一盒 4 种各 2 个，另有 2 个高架桥墩') },
+      { name: t('复线坡道半档桥墩'), model: 'B1–B4.5', box: t('一盒 5 种各 2 个，夹在整档之间') },
+      { name: t('复线高架桥墩'), model: '複線橋脚 No.5', box: t('6 个一盒，高 50 mm') },
     ],
   ),
 ]);
@@ -71,46 +79,60 @@ const PIER_NAMES: Readonly<Record<string, Label>> = Object.fromEntries([
 /** The parts that lie in the box with a number, or in one of several such boxes. */
 const sortsIn = (no: string): string[] => PIECES.filter(({ model, takes }) => model?.no === no && !takes).map(({ id }) => id);
 
-const DIGITS = ['', '一', '两', '三', '四'];
+const SORTS = ['', '', t('两|几种零件在一盒里'), t('三|几种零件在一盒里'), t('四|几种零件在一盒里')];
 
-function boxOf(no: string, unit: string): string {
+function boxOf(no: string, counted: Counted): string {
   const counts = sortsIn(no).map((part) => inBox(no, part));
-  if (counts.length < 2) return `${inBox(no, no)} ${unit}一盒`;
-  const alike = counts.every((count) => count === counts[0]);
-  return `${DIGITS[counts.length]}种在一盒里，${alike ? `各 ${counts[0]} ${unit}` : `一共 ${counts.reduce((a, b) => a + b, 0)} ${unit}`}`;
+  if (counts.length < 2) return t('{count}一盒', { count: counted(inBox(no, no)) });
+  const sorts = SORTS[counts.length];
+  if (counts.every((count) => count === counts[0])) return t('{sorts}种在一盒里，各 {count}', { sorts, count: counted(counts[0]) });
+  return t('{sorts}种在一盒里，一共 {count}', { sorts, count: counted(counts.reduce((a, b) => a + b, 0)) });
 }
 
-/** Under which heading a part of the track is listed. */
-function titleOf(def: PieceDef): string {
-  if (isBridge(def.frame)) return '桥';
-  if (def.frame === 'viaduct') return '高架';
-  if (isStreet(def.bed)) return '街道';
-  if (def.places || def.pit) return '机务';
+/** The headings, in their order. */
+const TITLES = {
+  straight: t('直线和车挡'),
+  curve: t('曲线'),
+  turnout: t('道岔和交叉'),
+  double: t('复线'),
+  street: t('街道'),
+  viaduct: t('高架'),
+  bridge: t('桥'),
+  pier: t('桥墩'),
+  depot: t('机务'),
+  signal: t('信号机'),
+  own: OWN,
+} as const;
+type Title = keyof typeof TITLES;
+
+/** Under which of them a part of the track is listed. */
+function titleOf(def: PieceDef): Title {
+  if (isBridge(def.frame)) return 'bridge';
+  if (def.frame === 'viaduct') return 'viaduct';
+  if (isStreet(def.bed)) return 'street';
+  if (def.places || def.pit) return 'depot';
   switch (def.kind) {
     case 'double':
-      return '复线';
     case 'curve':
-      return '曲线';
     case 'turnout':
+      return def.kind;
     case 'crossing':
-      return '道岔和交叉';
+      return 'turnout';
     default:
-      return '直线和车挡';
+      return 'straight';
   }
 }
-const TITLES = ['直线和车挡', '曲线', '道岔和交叉', '复线', '街道', '高架', '桥', '桥墩', '机务', '信号机', OWN];
 
 function trackItem({ part, count }: Line['wanted'][number]): Item {
   const def = getDef(part);
   const { name, model } = describePiece(def);
-  return { def, count, name: def.tint ? `${name}（${TINTS[def.tint]}）` : name, model: isBridge(def.frame) || def.places ? undefined : model };
+  return { def, count, name: def.tint ? t('{name}（{note}）', { name, note: TINTS[def.tint] }) : name, model: isBridge(def.frame) || def.places ? undefined : model };
 }
 
-/** What they are counted by. */
-const unitOf = ({ frame, places, shed }: PieceDef): string => (isBridge(frame) || places || shed ? '座' : '块');
+const countedOf = ({ frame, places, shed }: PieceDef): Counted => (isBridge(frame) || places || shed ? BUILDING : PIECE);
 
-const row = (line: Line, items: Item[], unit: string, box: string): Row => ({
-  line, items, unit, box, ...(line.given && { given: `${line.given} ${unit}随 ${line.from.join('、')} 附送` }),
+const row = (line: Line, items: Item[], counted: Counted, box: string): Row => ({
+  line, items, counted, box, ...(line.given && { given: t('{count}随 {boxes} 附送', { count: counted(line.given), boxes: listed(line.from) }) }),
 });
 
 const MAKERS = [SYSTEMS.t.maker, SYSTEMS.k.maker, OWN];
@@ -118,24 +140,24 @@ const isOfK = (no: string): boolean => Object.values(PIERS.k).some(({ slopes, to
 
 /** The whole order under its headings, a maker at a time, those left out that have nothing under them. */
 export function groupsOf({ track, own, piers, signals }: Order): Group[] {
-  const rows = [
+  const rows: { maker: string; title: Title; row: Row }[] = [
     ...track.map((line) => {
       const def = getDef(line.wanted[0].part);
-      const unit = unitOf(def);
-      return { maker: SYSTEMS[def.system].maker, title: titleOf(def), row: row(line, line.wanted.map(trackItem), unit, boxOf(line.no, unit)) };
+      const counted = countedOf(def);
+      return { maker: SYSTEMS[def.system].maker, title: titleOf(def), row: row(line, line.wanted.map(trackItem), counted, boxOf(line.no, counted)) };
     }),
     ...piers.map((line) => {
       const { box, ...label } = PIER_NAMES[line.no];
-      return { maker: SYSTEMS[isOfK(line.no) ? 'k' : 't'].maker, title: '桥墩', row: row(line, [{ ...label, count: line.wanted[0].count }], '个', box) };
+      return { maker: SYSTEMS[isOfK(line.no) ? 'k' : 't'].maker, title: 'pier' as const, row: row(line, [{ ...label, count: line.wanted[0].count }], PIER, box) };
     }),
     ...signals.map((line) => {
       const { name } = SIGNALS.find(({ model }) => model === line.no)!;
-      return { maker: SYSTEMS.t.maker, title: '信号机', row: row(line, [{ name, count: line.wanted[0].count }], '架', boxOf(line.no, '架')) };
+      return { maker: SYSTEMS.t.maker, title: 'signal' as const, row: row(line, [{ name, count: line.wanted[0].count }], SIGNAL, boxOf(line.no, SIGNAL)) };
     }),
-    ...own.map((line) => ({ maker: OWN, title: OWN, row: row(line, line.wanted.map(trackItem), unitOf(getDef(line.wanted[0].part)), '没有卖的，要自己动手做') })),
+    ...own.map((line) => ({ maker: OWN, title: 'own' as const, row: row(line, line.wanted.map(trackItem), countedOf(getDef(line.wanted[0].part)), t('没有卖的，要自己动手做')) })),
   ];
   return MAKERS.flatMap((maker) =>
-    TITLES.map((title) => ({ title, maker, rows: rows.filter((one) => one.maker === maker && one.title === title).map((one) => one.row) })),
+    (Object.keys(TITLES) as Title[]).map((title) => ({ title: TITLES[title], maker, rows: rows.filter((one) => one.maker === maker && one.title === title).map((one) => one.row) })),
   ).filter((group) => group.rows.length);
 }
 
@@ -153,26 +175,29 @@ const countOf = ({ items }: Row): number => items.reduce((sum, { count }) => sum
 
 /** What is wanted out of one box, in one line. Where that is more than one sort it says how many of each. */
 const inWords = ({ items }: Row): string =>
-  items.map(({ name, model, count }) => `${name}${model ? `（${model}）` : ' '}${items.length > 1 ? `×${count}` : ''}`.trim()).join('、');
+  listed(items.map(({ name, model, count }) => `${model ? t('{name}（{note}）', { name, note: model }) : `${name} `}${items.length > 1 ? `×${count}` : ''}`.trim()));
 
 /** Where the numbers come from, and what they leave out. */
-export const SOURCE = '每盒几件照厂家网站 2026 年 12 月的资料，停产、改版的以店里为准。';
-export const LEFT_OUT = '电源、接线、扳道岔的开关，还有房子和树，都没算在里面。';
+export const SOURCE = t('每盒几件照厂家网站 2026 年 12 月的资料，停产、改版的以店里为准。');
+export const LEFT_OUT = t('电源、接线、扳道岔的开关，还有房子和树，都没算在里面。');
+
+/** How many boxes of it have to be bought. */
+export const boughtIn = ({ no, boxes }: Line): string => (boxes ? t('{n} 盒', { n: boxes }) : no ? t('不用买') : t('自己做'));
 
 /** The list as a few lines of text, to be sent to somebody. */
 export function asText(groups: readonly Group[], title: string, boxes: number): string {
   const makers = makersOf(groups);
-  const boughtIn = ({ line: { no, boxes: count } }: Row): string => (no ? `：${count ? `${count} 盒` : '不用买'}` : '：自己做');
-  const lines = groups.flatMap((group) => [
-    '', `【${headingOf(group, makers)}】`,
-    ...group.rows.map((r) => `${r.line.no} ${inWords(r)}${boughtIn(r)}（用 ${countOf(r)} ${r.unit}${r.given ? `，${r.given}` : ''}）`.trim()),
-  ]);
-  return [`${title}：照着搭要买的 ${makers.join('、')} 零件，共 ${boxes} 盒`, ...lines, '', SOURCE, LEFT_OUT].join('\n');
+  const lineOf = (r: Row): string => {
+    const [part, bought, count] = [`${r.line.no} ${inWords(r)}`.trim(), boughtIn(r.line), r.counted(countOf(r))];
+    return r.given ? t('{part}：{bought}（用 {count}，{given}）', { part, bought, count, given: r.given }) : t('{part}：{bought}（用 {count}）', { part, bought, count });
+  };
+  const lines = groups.flatMap((group) => ['', `【${headingOf(group, makers)}】`, ...group.rows.map(lineOf)]);
+  return [t('{title}：照着搭要买的 {makers} 零件，共 {n} 盒', { title, makers: listed(makers), n: boxes }), ...lines, '', SOURCE, LEFT_OUT].join('\n');
 }
 
 /** The list as a table that other programs open. */
 export function asTable(groups: readonly Group[]): string {
   const cell = (text: string | number): string => (/[",\n]/.test(`${text}`) ? `"${`${text}`.replaceAll('"', '""')}"` : `${text}`);
   const rows = groups.flatMap(({ title, maker, rows: those }) => those.map((r) => [maker, title, r.line.no, inWords(r), countOf(r), r.line.given, r.box, r.line.boxes]));
-  return [['厂家', '类别', '品番', '零件', '用到', '其中附送', '每盒', '要买几盒'], ...rows].map((line) => line.map(cell).join(',')).join('\r\n');
+  return [[t('厂家'), t('类别'), t('品番'), t('零件'), t('用到'), t('其中附送'), t('每盒'), t('要买几盒')], ...rows].map((line) => line.map(cell).join(',')).join('\r\n');
 }

@@ -1,4 +1,5 @@
 import { Menu, app } from 'electron';
+import { t } from './words.ts';
 
 /**
  * The menu bar of a Mac; on Windows there is none. Without the part for editing nothing could be
@@ -6,37 +7,38 @@ import { Menu, app } from 'electron';
  * for itself, and the page would never hear of it.
  */
 export function macMenu(): Menu {
+  const name = t('火车沙盘');
   return Menu.buildFromTemplate([
     {
       label: app.name,
       submenu: [
-        { role: 'about', label: `关于${app.name}` },
+        { role: 'about', label: t('关于{name}', { name }) },
         { type: 'separator' },
-        { role: 'hide', label: `隐藏${app.name}` },
-        { role: 'hideOthers', label: '隐藏其他' },
-        { role: 'unhide', label: '全部显示' },
+        { role: 'hide', label: t('隐藏{name}', { name }) },
+        { role: 'hideOthers', label: t('隐藏其他') },
+        { role: 'unhide', label: t('全部显示') },
         { type: 'separator' },
-        { role: 'quit', label: `退出${app.name}` },
+        { role: 'quit', label: t('退出{name}', { name }) },
       ],
     },
     {
-      label: '编辑',
+      label: t('编辑'),
       submenu: [
-        { role: 'cut', label: '剪切' },
-        { role: 'copy', label: '拷贝' },
-        { role: 'paste', label: '粘贴' },
-        { role: 'selectAll', label: '全选' },
+        { role: 'cut', label: t('剪切') },
+        { role: 'copy', label: t('拷贝') },
+        { role: 'paste', label: t('粘贴') },
+        { role: 'selectAll', label: t('全选') },
       ],
     },
     {
-      label: '窗口',
+      label: t('窗口'),
       role: 'window',
       submenu: [
-        { role: 'minimize', label: '最小化' },
-        { role: 'zoom', label: '缩放' },
-        { role: 'togglefullscreen', label: '全屏' },
+        { role: 'minimize', label: t('最小化') },
+        { role: 'zoom', label: t('缩放') },
+        { role: 'togglefullscreen', label: t('全屏') },
         { type: 'separator' },
-        { role: 'close', label: '关闭窗口' },
+        { role: 'close', label: t('关闭窗口') },
       ],
     },
   ]);

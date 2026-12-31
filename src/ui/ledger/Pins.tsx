@@ -3,6 +3,7 @@ import { reportOn } from '../../app/inspect';
 import { shownNow, useStore } from '../../app/store';
 import { midOf } from '../../core/layout';
 import type { Pose } from '../../core/math';
+import { t } from '../../lang';
 import { pins } from '../../scene/shown/pins';
 import { pointAt } from './CheckList';
 
@@ -30,7 +31,7 @@ function Found() {
       className="pin"
       data-real={i >= faults.length || undefined}
       aria-pressed={shown === finding.key}
-      aria-label={`第 ${i + 1} 条`}
+      aria-label={t('第 {i} 条', { i: i + 1 })}
       onClick={() => pointAt(finding)}
     >
       <Drop />

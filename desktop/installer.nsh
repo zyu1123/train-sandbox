@@ -51,7 +51,11 @@
     CreateDirectory "$folder"
     GetTempFileName $0 "$folder"
     ${If} ${Errors}
-      MessageBox MB_OK|MB_ICONEXCLAMATION "$(cannotWrite)"
+      StrCpy $0 "$(cannotWrite)"
+      ${If} $0 == ""
+        StrCpy $0 "${CANNOT_WRITE}"
+      ${EndIf}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$0"
       Abort
     ${EndIf}
     Delete $0
@@ -73,11 +77,15 @@
   ClearErrors
 !macroend
 
+; for the languages that are not at the end of this file
+!define CANNOT_WRITE "Nothing can be written there. Please choose another folder:$\r$\n$folder"
+
 !macro customHeader
   !ifndef BUILD_UNINSTALLER
+    !pragma warning disable 6040
     LangString cannotWrite ${LANG_SIMPCHINESE} "这个位置写不进去，请换一个文件夹：$\r$\n$folder"
     LangString cannotWrite ${LANG_TRADCHINESE} "這個位置無法寫入，請換一個資料夾：$\r$\n$folder"
     LangString cannotWrite ${LANG_JAPANESE} "この場所には書き込めません。別のフォルダーを選んでください：$\r$\n$folder"
-    LangString cannotWrite ${LANG_ENGLISH} "Nothing can be written there. Please choose another folder:$\r$\n$folder"
+    LangString cannotWrite ${LANG_ENGLISH} "${CANNOT_WRITE}"
   !endif
 !macroend

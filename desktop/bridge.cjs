@@ -11,6 +11,12 @@ contextBridge.exposeInMainWorld('layoutFolder', {
   show: () => ipcRenderer.send('layouts:show'),
 });
 
+contextBridge.exposeInMainWorld('languages', {
+  // it has to know before it says anything
+  system: ipcRenderer.sendSync('languages:system'),
+  speak: (language) => ipcRenderer.send('languages:speak', language),
+});
+
 contextBridge.exposeInMainWorld('memoryUse', {
   scripts: () => process.getHeapStatistics().usedHeapSize * 1024,
   processes: () => ipcRenderer.invoke('memory:processes'),

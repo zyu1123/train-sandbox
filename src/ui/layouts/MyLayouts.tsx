@@ -4,6 +4,7 @@ import type { Kept } from '../../app/store/kept';
 import { isBare } from '../../core/layout';
 import { sampleById } from '../../core/samples';
 import { LONGEST_NAME } from '../../core/save';
+import { language, t } from '../../lang';
 import { LayoutMap } from './LayoutMap';
 import { sendOut, takeIn } from './files';
 import { usePlan } from './plans';
@@ -11,19 +12,19 @@ import { usePlan } from './plans';
 const when = (time: number): string => {
   const then = new Date(time);
   const year = then.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-  return then.toLocaleString('zh-CN', { year, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return then.toLocaleString(language, { year, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 };
 
 /** What is on the table, and whether it has been put away. */
 function useTableNote(): string {
   return useStore((s) => {
-    if (isBare(s.layout)) return '桌面还空着';
+    if (isBare(s.layout)) return t('桌面还空着');
     const same = s.origin?.layout === s.layout;
     const home = homeOf(s);
-    if (home?.spare) return same ? '桌上这张是自动留下的，还没取名' : '桌上这张还没存过';
-    if (home) return `桌上是“${home.name}”，${same ? '和存的一样' : '存过以后又改了'}`;
+    if (home?.spare) return same ? t('桌上这张是自动留下的，还没取名') : t('桌上这张还没存过');
+    if (home) return same ? t('桌上是“{name}”，和存的一样', { name: home.name }) : t('桌上是“{name}”，存过以后又改了', { name: home.name });
     const sample = same && s.origin && sampleById(s.origin.id);
-    return sample ? `桌上是示例“${sample.name}”，还没动过` : '桌上这张还没存过';
+    return sample ? t('桌上是示例“{name}”，还没动过', { name: t(sample.name) }) : t('桌上这张还没存过');
   });
 }
 
@@ -37,17 +38,17 @@ function Bar() {
   return (
     <div className="shelf-bar">
       <p>{note}</p>
-      <button className="btn small primary" onClick={() => keep()} disabled={bare} title={again ? '盖掉上次存的那一张' : undefined}>
-        存下
+      <button className="btn small primary" onClick={() => keep()} disabled={bare} title={again ? t('盖掉上次存的那一张') : undefined}>
+        {t('存下')}
       </button>
       {again && (
-        <button className="btn small quiet" onClick={() => keep(true)} disabled={bare} title="上次存的那一张不动，另外再存一张">
-          另存一张
+        <button className="btn small quiet" onClick={() => keep(true)} disabled={bare} title={t('上次存的那一张不动，另外再存一张')}>
+          {t('另存一张')}
         </button>
       )}
       <span className="divider" />
-      <button className="btn small quiet" onClick={() => picker.current?.click()} title="也可以把文件直接拖到窗口里">
-        导入文件
+      <button className="btn small quiet" onClick={() => picker.current?.click()} title={t('也可以把文件直接拖到窗口里')}>
+        {t('导入文件')}
       </button>
       <input
         ref={picker}
@@ -79,20 +80,20 @@ function Place() {
   return (
     <div className="shelf-place" data-shut={shut || undefined}>
       <p title={path}>
-        {shut ? '存布局的文件夹打不开：' : '每张一个文件，存放在：'}
+        {shut ? t('存布局的文件夹打不开：') : t('每张一个文件，存放在：')}
         {path}
       </p>
       {shut ? (
         <button className="btn small quiet" onClick={() => void lookAgain()}>
-          再看看
+          {t('再看看')}
         </button>
       ) : (
         <button className="btn small quiet" onClick={() => globalThis.layoutFolder?.show()}>
-          打开文件夹
+          {t('打开文件夹')}
         </button>
       )}
-      <button className="btn small quiet" onClick={() => void movePlace()} title={shut ? '换一个文件夹来存' : '换一个文件夹来存，现有的一起搬过去'}>
-        更改位置
+      <button className="btn small quiet" onClick={() => void movePlace()} title={shut ? t('换一个文件夹来存') : t('换一个文件夹来存，现有的一起搬过去')}>
+        {t('更改位置')}
       </button>
     </div>
   );
@@ -115,7 +116,7 @@ function NameField({ kept: { id, name } }: { kept: Kept }) {
     <input
       className="card-name"
       type="text"
-      aria-label="名字"
+      aria-label={t('名字')}
       defaultValue={name}
       maxLength={LONGEST_NAME}
       autoFocus
@@ -136,7 +137,7 @@ function Card({ kept }: { kept: Kept }) {
   const { board, pieces, trains } = kept.data;
   return (
     <article className="card kept" data-on-table={onTable || undefined}>
-      <button className="card-open" onClick={() => openKept(kept.id)} title="铺到桌上">
+      <button className="card-open" onClick={() => openKept(kept.id)} title={t('铺到桌上')}>
         <LayoutMap map={plan?.map ?? { board, paths: [] }} trains={plan?.trains} />
         {!naming && <span className="card-name">{kept.name}</span>}
       </button>
@@ -145,29 +146,30 @@ function Card({ kept }: { kept: Kept }) {
         {/* one without a name goes by that already */}
         {!kept.spare && <span className="card-train">{when(kept.time)}</span>}
         <span className="card-train">
-          轨道 {pieces.length} 块{trains.length > 0 && ` · ${trains.length} 列车`}
+          {t('轨道 {n} 块', { n: pieces.length })}
+          {trains.length > 0 && ` · ${t('{n} 列车', { n: trains.length })}`}
         </span>
       </span>
       {sure ? (
         <span className="card-tools">
-          <span>删了就找不回来：</span>
+          <span>{t('删了就找不回来：')}</span>
           <button className="btn danger" onClick={() => discard(kept.id)}>
-            删掉
+            {t('删掉')}
           </button>
           <button className="btn small" onClick={() => setSure(false)}>
-            留着
+            {t('留着')}
           </button>
         </span>
       ) : (
         <span className="card-tools">
           <button className="btn small" onClick={() => setNaming(kept.id)}>
-            {kept.spare ? '取名留下' : '改名'}
+            {kept.spare ? t('取名留下') : t('改名')}
           </button>
-          <button className="btn small" onClick={() => sendOut(kept)} title="存成文件，可以发给别人">
-            导出
+          <button className="btn small" onClick={() => sendOut(kept)} title={t('存成文件，可以发给别人')}>
+            {t('导出')}
           </button>
           <button className="btn small" onClick={() => setSure(true)}>
-            删除
+            {t('删除')}
           </button>
         </span>
       )}
@@ -192,17 +194,17 @@ export function MyLayouts() {
     <>
       <Bar />
       <Place />
-      {shut && <p className="nothing-kept">可能是移动硬盘没插上，或者文件夹被挪走、改名了。布局都还在那个文件夹里：接好以后点“再看看”；要是文件夹搬了家，点“更改位置”重新选它。</p>}
+      {shut && <p className="nothing-kept">{t('可能是移动硬盘没插上，或者文件夹被挪走、改名了。布局都还在那个文件夹里：接好以后点“再看看”；要是文件夹搬了家，点“更改位置”重新选它。')}</p>}
       {own.length > 0 && cards(own)}
-      {!own.length && !shut && <p className="nothing-kept">还没有存过。搭好一张就点“存下”，取个名字，以后随时能换回来；别人发来的布局文件，拖进窗口就能打开。</p>}
+      {!own.length && !shut && <p className="nothing-kept">{t('还没有存过。搭好一张就点“存下”，取个名字，以后随时能换回来；别人发来的布局文件，拖进窗口就能打开。')}</p>}
       {spares.length > 0 && (
         <>
-          <h3 className="shelf-name">没存过就换下来的</h3>
-          <p className="sub">自动替你留着最近几张，不要的可以删掉</p>
+          <h3 className="shelf-name">{t('没存过就换下来的')}</h3>
+          <p className="sub">{t('自动替你留着最近几张，不要的可以删掉')}</p>
           {cards(spares)}
         </>
       )}
-      {sealed > 0 && <p className="nothing-kept">另有 {sealed} 张这一版读不出来，多半是更新的版本存的。都还留着，更新火车沙盘以后再来看。</p>}
+      {sealed > 0 && <p className="nothing-kept">{t('另有 {n} 张这一版读不出来，多半是更新的版本存的。都还留着，更新火车沙盘以后再来看。', { n: sealed })}</p>}
     </>
   );
 }

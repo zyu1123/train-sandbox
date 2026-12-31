@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../app/store';
+import { t } from '../lang';
 import { CLICK_SLOP } from '../scene/crowds';
 
 /** Milliseconds that the word about how to get back stays, and after which a mouse at rest is no longer to be seen. */
@@ -54,10 +55,10 @@ export function Admiring() {
     <div className="admiring" data-still={isStill || undefined}>
       {isSaid && (
         <p ref={word} className="toast" role="status">
-          观景模式 · 镜头照常能动
+          {t('观景模式 · 镜头照常能动')}
           <span className="press">
             <button className="btn small quiet" onClick={() => admire(false)}>
-              回来
+              {t('回来')}
             </button>
             <kbd>Esc</kbd>
           </span>

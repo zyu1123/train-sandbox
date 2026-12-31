@@ -1,4 +1,5 @@
 import { japaneseOf, plainKind } from '../../core/scenery';
+import { t } from '../../lang';
 import { SIGNALS } from '../labels';
 import { CHINESE } from './chinese';
 import { CIVIC, COUNTRY, HILLS_AND_WATER, HOUSES, PLANTS, RAILWAY, ROADS, SHOPS, SMALL_THINGS, STATION, TOWERS, VEHICLES, WORKS } from './things';
@@ -43,5 +44,5 @@ const ALL: readonly SceneryLabel[] = [...SHELVES.flatMap(({ parts }) => parts), 
 export function sceneryName(kind: string, look: string): string {
   const plain = plainKind(kind);
   const of = [plain, japaneseOf(plain)].map((one) => ALL.filter((part) => part.kind === one)).find((parts) => parts.length) ?? [];
-  return (of.find(({ looks }) => looks?.includes(look)) ?? of[0])?.name ?? kind;
+  return t((of.find(({ looks }) => looks?.includes(look)) ?? of[0])?.name ?? kind);
 }

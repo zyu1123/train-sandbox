@@ -1,6 +1,7 @@
 import type { Train } from '../app/fleet';
 import { useStore } from '../app/store';
 import { liveryOf, trainType } from '../data/trains';
+import { t } from '../lang';
 import { tags } from '../scene/fleet/tags';
 
 /** The number of a train in a ring of its colour, like the letter of a line on the signs of a Japanese station. */
@@ -33,7 +34,7 @@ export function TrainNumbers() {
             }}
             className="number"
             aria-pressed={id === chosen}
-            aria-label={`${id} 号车`}
+            aria-label={t('{id} 号车', { id })}
             onClick={() => useStore.getState().chooseTrain(id)}
           >
             <svg aria-hidden>

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { reportOn } from '../../app/inspect';
 import { type State, shownNow, useStore } from '../../app/store';
 import type { Finding } from '../../core/check';
+import { t } from '../../lang';
 import { trainName } from '../labels';
 import { say } from './wording';
 
@@ -9,7 +10,7 @@ import { say } from './wording';
 const calledIn = ({ trains }: Pick<State, 'trains'>) => (id: number): string => {
   const train = trains.find((t) => t.id === id);
   const name = train ? trainName(train.spec, true) : '';
-  return trains.length > 1 ? `${id} 号车（${name}）` : name;
+  return trains.length > 1 ? t('{id} 号车（{name}）', { id, name }) : name;
 };
 
 /** These are about whole curves or lines, and the others about a single spot. */
@@ -34,7 +35,7 @@ function Entry({ finding, number, real }: { finding: Finding; number: number; re
   }, [shown]);
   return (
     <article ref={entry} className="finding" data-shown={shown || undefined}>
-      <button className="finding-place" aria-pressed={shown} onClick={() => pointAt(finding)} title="在桌上指出来">
+      <button className="finding-place" aria-pressed={shown} onClick={() => pointAt(finding)} title={t('在桌上指出来')}>
         <span className="finding-number" data-real={real}>
           {number}
         </span>
@@ -57,23 +58,23 @@ export function CheckList() {
   const { faults, real } = useStore(reportOn);
   const bare = useStore((s) => !s.layout.pieces.length);
   const trains = useStore((s) => s.trains.length);
-  if (bare) return <p className="nothing-kept">桌面上还没有轨道，没有什么可查的。</p>;
+  if (bare) return <p className="nothing-kept">{t('桌面上还没有轨道，没有什么可查的。')}</p>;
   return (
     <>
       {faults.length ? (
-        <p className="check-sum">有 {faults.length} 处要看看。点一条，桌上就指给你看。</p>
+        <p className="check-sum">{t('有 {n} 处要看看。点一条，桌上就指给你看。', { n: faults.length })}</p>
       ) : (
         <div className="check-passed">
           <span className="seal" aria-hidden>
-            合格
+            {t('合格')}
           </span>
-          <p>轨道都接好了{trains ? '，桌上的车哪里都过得去' : ''}。</p>
+          <p>{trains ? t('轨道都接好了，桌上的车哪里都过得去。') : t('轨道都接好了。')}</p>
         </div>
       )}
       {faults.map((finding, i) => (
         <Entry key={finding.key} finding={finding} number={i + 1} />
       ))}
-      {real.length > 0 && <h3 className="group-title">搭成实物时要留意</h3>}
+      {real.length > 0 && <h3 className="group-title">{t('搭成实物时要留意')}</h3>}
       {real.map((finding, i) => (
         <Entry key={finding.key} finding={finding} number={faults.length + i + 1} real />
       ))}

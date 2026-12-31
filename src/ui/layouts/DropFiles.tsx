@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../../lang';
 import { takeIn } from './files';
 
 const holdsFiles = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes('Files');
@@ -35,7 +36,7 @@ export function DropFiles() {
 
   return over ? (
     <div className="drop-here">
-      <p className="panel">松手，把这张布局铺到桌上</p>
+      <p className="panel">{t('松手，把这张布局铺到桌上')}</p>
     </div>
   ) : null;
 }

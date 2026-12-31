@@ -49,7 +49,14 @@ export interface ProcessUse {
   bytes: number;
 }
 
+/** The languages that the computer speaks, the best known first. The page tells which one it has taken, and the menus say the same. */
+export interface Languages {
+  system: readonly string[];
+  speak(language: string): void;
+}
+
 declare global {
   var layoutFolder: LayoutFolder | undefined;
+  var languages: Languages | undefined;
   var memoryUse: MemoryUse | undefined;
 }

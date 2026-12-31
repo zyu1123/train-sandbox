@@ -11,7 +11,7 @@ import { type Row, asTable, asText, groupsOf, headingOf, makersOf } from './rows
 const listOf = (id: string) => groupsOf(orderFor(sampleById(id)!.build().layout));
 const inGroups = (groups: ReturnType<typeof groupsOf>) => groups.map(({ title, rows }) => [title, rows.map(({ line }) => line.no)]);
 /** What a line of the list says, without the thing it says it about. */
-const wordsOf = ({ items, unit, box, given }: Row) => [...items.map(({ name, model, count }) => `${name}|${model ?? ''}|${count}${unit}`), box, ...(given ? [given] : [])];
+const wordsOf = ({ items, counted, box, given }: Row) => [...items.map(({ name, model, count }) => `${name}|${model ?? ''}|${counted(count)}`), box, ...(given ? [given] : [])];
 
 describe('the list of parts', () => {
   it('goes under headings, and leaves out those with nothing under them', () => {
@@ -26,11 +26,11 @@ describe('the list of parts', () => {
 
   it('says what each part is called, what else is in its box, and what comes with it', () => {
     const curves = listOf('tram').find(({ title }) => title === '曲线')!.rows[0];
-    expect(wordsOf(curves)).toEqual(['曲线 R140 60°|C140-60|3块', '曲线 R140 30°|C140-30|5块', '两种在一盒里，各 2 块', '4 块随 1232、1231 附送']);
+    expect(wordsOf(curves)).toEqual(['曲线 R140 60°|C140-60|3 块', '曲线 R140 30°|C140-30|5 块', '两种在一盒里，各 2 块', '4 块随 1232、1231 附送']);
     const piers = listOf('pass').find(({ title }) => title === '桥墩')!.rows;
     expect(piers.map(wordsOf)).toEqual([
-      ['坡道桥墩|P1–P10|8个', '一盒两套，一套从矮到高 10 个'],
-      ['高架桥墩|P10|10个', '8 个一盒，高 55 mm', '6 个随 3031、3266、3234 附送'],
+      ['坡道桥墩|P1–P10|8 个', '一盒两套，一套从矮到高 10 个'],
+      ['高架桥墩|P10|10 个', '8 个一盒，高 55 mm', '6 个随 3031、3266、3234 附送'],
     ]);
   });
 
@@ -58,8 +58,8 @@ describe('the list of parts', () => {
     const order = orderFor({ pieces, scenery: [] });
     const groups = groupsOf(order);
     expect(groups.map(({ title, maker, rows }) => [title, maker, rows.map(wordsOf)])).toEqual([
-      ['直线和车挡', 'TOMIX', [['直线 280|S280|1块', '4 块一盒']]],
-      ['自制', '自制', [['自制曲线 R300 10°||2块', '没有卖的，要自己动手做'], ['自制直线 55||1块', '没有卖的，要自己动手做']]],
+      ['直线和车挡', 'TOMIX', [['直线 280|S280|1 块', '4 块一盒']]],
+      ['自制', '自制', [['自制曲线 R300 10°||2 块', '没有卖的，要自己动手做'], ['自制直线 55||1 块', '没有卖的，要自己动手做']]],
     ]);
     const lines = asText(groups, '小桌', boxesOf(order)).split('\n');
     expect(lines[0]).toBe('小桌：照着搭要买的 TOMIX 零件，共 1 盒');

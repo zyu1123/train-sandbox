@@ -1,0 +1,122 @@
+/*
+ * What Chinese says in two characters is a long word in most other languages. The rest of the
+ * style sheet is laid out for Chinese; this is what gives way for the others: rows go on in
+ * another one, and a column is as wide as the longest word in it.
+ */
+:root:not(:lang(zh), :lang(ja), :lang(ko)) {
+  /* the bar along the top may take two rows, and what hangs below begins where it ends */
+  .topbar {
+    anchor-name: --bar;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+    column-gap: 1px;
+  }
+
+  .actions .btn {
+    padding: 0 3px;
+  }
+
+  .actions .divider {
+    margin: 0 3px;
+  }
+
+  @media (min-width: 1600px) {
+    .actions .btn {
+      padding: 0 7px;
+    }
+  }
+
+  :is(.parts, .drawer, .size-slip, .monitor) {
+    top: calc(anchor(--bar bottom) + 7px);
+  }
+
+  :is(.parts, .drawer) {
+    max-height: calc(100% - anchor-size(--bar height) - 35px);
+  }
+
+  .toast {
+    top: calc(anchor(--bar bottom) + 9px);
+  }
+
+  .slip {
+    width: 316px;
+  }
+
+  :is(.segmented.wide, .shelves, .shelf-bar, .card-tools, .handling, .train-setup, .stops, .formation-line, .make-up-line) {
+    flex-wrap: wrap;
+  }
+
+  :is(.segmented.wide button, .stops .btn) {
+    flex-grow: 1;
+    padding-inline: 5px;
+  }
+
+  .train-setup {
+    row-gap: 7px;
+  }
+
+  .train-name {
+    line-height: 1.2;
+  }
+
+  :is(.train-name, .card-train) {
+    white-space: normal;
+  }
+
+  .card-train {
+    display: inline-block;
+  }
+
+  /* dials below each other, and figures to be written, have their names in one column */
+  :is(.slip, .size-slip, .own-track) {
+    display: grid;
+    grid-template-columns: fit-content(50%) 1fr auto;
+  }
+
+  .own-track {
+    grid-template-columns: auto 26px 1fr 26px auto;
+  }
+
+  :is(.slip, .size-slip, .own-track) > * {
+    grid-column: 1 / -1;
+  }
+
+  :is(.volume, .volume.length, .figure) {
+    grid-template-columns: subgrid;
+  }
+
+  .shelf-names {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .shelf-names button {
+    flex: 1 1 auto;
+    padding: 2px 4px;
+  }
+
+  .stamp-name {
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .order-line {
+    grid-template-columns: 62px 1fr auto;
+  }
+
+  /* all of it still stands above the controller in the smallest window, and beside the hints */
+  .size-slip {
+    row-gap: 5px;
+  }
+
+  .tables {
+    row-gap: 0;
+  }
+
+  .app[data-drawer='size'] .hint {
+    margin-left: 0;
+  }
+}

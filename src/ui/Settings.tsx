@@ -1,14 +1,15 @@
 import { useTaste } from '../app/taste';
+import { LANGUAGES, language, nameOfLanguage, setLanguage, t, translator } from '../lang';
 import { usePace } from '../scene/drawing/pacing';
 import { CHOICES, type Choice } from '../scene/drawing/quality';
 import { Slip } from './Slip';
 import { QUALITIES } from './labels';
 
 const ABOUT: Record<Choice, string> = {
-  auto: '按电脑快慢自己调',
-  smooth: '每秒 30 帧，画得粗一点，电脑省力',
-  balanced: '每秒 60 帧，线条和阴影稍微粗一点',
-  fine: '线条阴影都最细，吃力时先减帧数',
+  auto: t('按电脑快慢自己调'),
+  smooth: t('每秒 30 帧，画得粗一点，电脑省力'),
+  balanced: t('每秒 60 帧，线条和阴影稍微粗一点'),
+  fine: t('线条阴影都最细，吃力时先减帧数'),
 };
 
 /** How finely everything is drawn: as whoever plays wants it, or as the computer can do it. */
@@ -18,18 +19,15 @@ function Quality() {
   const choose = usePace((s) => s.choose);
   return (
     <section className="setting">
-      <h3>画质</h3>
-      <div className="segmented wide" role="group" aria-label="画质">
+      <h3>{t('画质')}</h3>
+      <div className="segmented wide" role="group" aria-label={t('画质')}>
         {CHOICES.map((one) => (
           <button key={one} aria-pressed={one === choice} title={ABOUT[one]} onClick={() => one === choice || choose(one)}>
             {QUALITIES[one]}
           </button>
         ))}
       </div>
-      <p>
-        {ABOUT[choice]}
-        {choice === 'auto' && `，现在是${QUALITIES[grade]}`}
-      </p>
+      <p>{choice === 'auto' ? t('按电脑快慢自己调，现在是{grade}', { grade: QUALITIES[grade] }) : ABOUT[choice]}</p>
     </section>
   );
 }
@@ -40,16 +38,37 @@ function Points() {
   const setBold = useTaste((s) => s.setBoldPoints);
   return (
     <section className="setting">
-      <h3>醒目的道岔指示</h3>
-      <div className="segmented wide" role="group" aria-label="醒目的道岔指示">
+      <h3>{t('醒目的道岔指示')}</h3>
+      <div className="segmented wide" role="group" aria-label={t('醒目的道岔指示')}>
         <button aria-pressed={bold} onClick={() => setBold(true)}>
-          打开
+          {t('打开')}
         </button>
         <button aria-pressed={!bold} onClick={() => setBold(false)}>
-          关闭
+          {t('关闭')}
         </button>
       </div>
-      <p>{bold ? '粗线是道岔现在通的方向，绿色直行，黄色拐弯，缩远了也看得清' : '铁轨中间只留一条细线，走近了才看得清'}</p>
+      <p>{bold ? t('粗线是道岔现在通的方向，绿色直行，黄色拐弯，缩远了也看得清') : t('铁轨中间只留一条细线，走近了才看得清')}</p>
+    </section>
+  );
+}
+
+/** In what language everything is said, if there is any besides Chinese. Its heading can be read by those who do not know the one that is spoken now. */
+function Language() {
+  if (LANGUAGES.length < 2) return null;
+  return (
+    <section className="setting">
+      <h3>{[...new Set([t('语言'), 'Language'])].join(' · ')}</h3>
+      <div className="chips" role="group" aria-label={t('语言')}>
+        {LANGUAGES.map((one) => (
+          <button key={one} className="chip" lang={one} aria-pressed={one === language} onClick={() => one === language || setLanguage(one)}>
+            {nameOfLanguage(one)}
+          </button>
+        ))}
+      </div>
+      <p>
+        {t('换了会重新打开，桌上的东西都还在')}
+        {translator && ` · ${t('翻译：{name}', { name: translator })}`}
+      </p>
     </section>
   );
 }
@@ -57,9 +76,10 @@ function Points() {
 /** What can be had another way, and is kept for the next time. */
 export function Settings() {
   return (
-    <Slip name="设置" title="画质、道岔指示">
+    <Slip name={t('设置')} title={LANGUAGES.length > 1 ? t('画质、道岔指示、语言') : t('画质、道岔指示')}>
       <Quality />
       <Points />
+      <Language />
     </Slip>
   );
 }

@@ -3,6 +3,7 @@ import { type Sample, laidOut } from '../../core/samples';
 import { hasTrack } from '../../core/signals';
 import { clearWay, inTheWay, trackBeyond } from '../../core/traffic';
 import { type TrainState, type TurnoutThrow, placeTrain, trainFits } from '../../core/train';
+import { listed, t } from '../../lang';
 import { type Train, holdFor, normalSpec, othersThan, sim, standing, trackOf, trainLength } from '../fleet';
 import { ghosts } from './cursor';
 import { type State, type Step, chosenTrain } from './state';
@@ -23,7 +24,11 @@ export function withThrows(switches: Record<string, number>, throws: TurnoutThro
 }
 
 /** What to call a train in a message. It takes a number to tell it from others, and none if it is alone. */
-export const called = (id: number, { trains }: Pick<State, 'trains'>): string => (trains.length > 1 ? `${id} 号车` : '列车');
+export const called = (id: number, { trains }: Pick<State, 'trains'>): string => (trains.length > 1 ? t('{id} 号车', { id }) : t('列车|桌上只有一列时，消息里这样叫它'));
+
+/** What has become of a train. If it is alone, nobody asks which one that is. */
+export const byName = (id: number, what: string, s: Pick<State, 'trains'>): string =>
+  s.trains.length > 1 ? t('{train}{what}|2 号车 + 前面没有轨道了，已自动停车', { train: called(id, s), what }) : what;
 
 type Fleet = Pick<State, 'trains' | 'chosen' | 'boxed' | 'waiting' | 'seat'>;
 
@@ -61,8 +66,8 @@ export function withLayout(wanted: Layout, s: State): Partial<State> {
   if (s.selected && !stillThere(s.selected)) next.selected = null;
   const stranded = s.trains.map(({ id }) => id).filter((id) => !trainFits(topo, sim.get(id)!.at));
   if (stranded.length) {
-    const who = s.trains.length > 1 ? `${stranded.join('、')} 号车` : '列车';
-    Object.assign(next, takeOff(stranded, s), { toast: toast(`脚下的轨道变了，${who}已收回盒子`) });
+    const told = s.trains.length > 1 ? t('脚下的轨道变了，{ids} 号车已收回盒子', { ids: listed(stranded) }) : t('脚下的轨道变了，列车已收回盒子');
+    Object.assign(next, takeOff(stranded, s), { toast: toast(told) });
   }
   return { ...next, ...ghosts({ ...s, ...next }) };
 }

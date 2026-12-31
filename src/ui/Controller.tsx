@@ -4,6 +4,7 @@ import { follow } from '../app/sim';
 import { chosenTrain, specAtHand, useStore } from '../app/store';
 import { DEG, clamp } from '../core/math';
 import { type Goods, liveryOf, modelSpeedToKmh, partnersOf, trainType } from '../data/trains';
+import { t } from '../lang';
 import { CarsStepper } from './CarsStepper';
 import { honk } from './horn';
 import { describeLoad, shortName, trainName } from './labels';
@@ -53,7 +54,7 @@ function Dial({ value, onChange, disabled }: { value: number; onChange(value: nu
       className="dial"
       viewBox="0 0 148 148"
       role="slider"
-      aria-label="速度"
+      aria-label={t('速度')}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(value * 100)}
@@ -98,19 +99,19 @@ function TrainCard({ train, chosen }: { train: Train; chosen: boolean }) {
   const waitsFor = useStore((s) => s.waiting[id]);
   const waits = waitsFor !== undefined;
   // nobody has the number 0: that is a signal which somebody keeps at red
-  const doing = waitsFor ? `${speed ? '让' : '等'} ${waitsFor} 号` : waits ? (speed ? '见红灯' : '等红灯') : speed ? `${speed} km/h` : '停着';
+  const doing = waitsFor ? (speed ? t('让 {id} 号', { id: waitsFor }) : t('等 {id} 号', { id: waitsFor })) : waits ? (speed ? t('见红灯') : t('等红灯')) : speed ? t('{speed} km/h', { speed }) : t('停着');
   return (
     <button
       className="train-card"
       aria-pressed={chosen}
       data-held={waits || undefined}
-      title={`开 ${id} 号车：${trainName(train.spec)}（按 ${id}）`}
+      title={t('开 {id} 号车：{name}（按 {id}）', { id, name: trainName(train.spec) })}
       onClick={() => useStore.getState().chooseTrain(id)}
     >
       <span className="train-card-name">{trainName(train.spec, true)}</span>
       <span className="train-card-doing">
         <NumberRing train={train} />
-        {doing}
+        <span>{doing}</span>
       </span>
     </button>
   );
@@ -124,7 +125,7 @@ function HornButton({ disabled }: { disabled: boolean }) {
       className="btn quiet"
       data-sounds
       disabled={disabled}
-      title="按住鸣笛（H）"
+      title={t('按住鸣笛（H）')}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         honk(true);
@@ -135,7 +136,7 @@ function HornButton({ disabled }: { disabled: boolean }) {
       onKeyUp={letGo}
       onBlur={letGo}
     >
-      鸣笛
+      {t('鸣笛')}
     </button>
   );
 }
@@ -145,7 +146,7 @@ function LoadButton({ goods, load, open }: { goods: Goods; load: readonly string
   return (
     <button
       className="btn quiet small"
-      title="选车厢"
+      title={t('选车厢')}
       onClick={() => {
         if (!open) useStore.getState().toggleDrawer('shed', false);
         requestAnimationFrame(() => document.getElementById(MAKE_UP)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
@@ -161,15 +162,15 @@ function Speedometer({ id, spec }: { id: number | undefined; spec: TrainSpec }) 
   const speed = useSpeed(id, trainType(spec.type).scale);
   const creeps = useSyncExternalStore(follow, () => id !== undefined && !!sim.get(id)?.creeps);
   return (
-    <div className="speed" title="换算成实车的速度">
+    <div className="speed" title={t('换算成实车的速度')}>
       <span className="speed-value">{id === undefined ? '–' : speed}</span>
-      <span className="speed-unit">km/h</span>
+      <span className="speed-unit">{t('km/h')}</span>
       {creeps && speed ? (
-        <span className="speed-most slow" title="弯急的地方和转车台上，车会自己慢下来">
-          慢行通过
+        <span className="speed-most slow" title={t('弯急的地方和转车台上，车会自己慢下来')}>
+          {t('慢行通过')}
         </span>
       ) : (
-        <span className="speed-most">最高 {topSpeedOf(spec)}</span>
+        <span className="speed-most">{t('最高 {speed}', { speed: topSpeedOf(spec) })}</span>
       )}
     </div>
   );
@@ -191,14 +192,14 @@ export function Controller() {
   const direction = own?.direction ?? 1;
 
   return (
-    <section className="panel controller" aria-label="控制器">
-      <div className="train-cards" role="group" aria-label="桌上的列车">
+    <section className="panel controller" aria-label={t('控制器')}>
+      <div className="train-cards" role="group" aria-label={t('桌上的列车')}>
         {trains.map((t) => (
           <TrainCard key={t.id} train={t} chosen={t === own} />
         ))}
         {trains.length < MOST_TRAINS && (
           <button className="train-card add" aria-expanded={shed === 'adding'} onClick={() => toggleDrawer('shed', true)}>
-            ＋ 加一列
+            {t('＋ 加一列')}
           </button>
         )}
       </div>
@@ -206,32 +207,32 @@ export function Controller() {
       <div className="at-hand">
         <div className="train-name">
           {own ? <NumberRing train={own} /> : <i className="swatch" style={{ background: livery.body }} />}
-          {choice && (spec.behind?.type ?? type.id) === type.id ? `${trainName(spec)} · ${livery.name}` : trainName(spec)}
+          {choice && (spec.behind?.type ?? type.id) === type.id ? `${trainName(spec)} · ${t(livery.name)}` : trainName(spec)}
         </div>
         <div className="handling">
           <button className="btn quiet small" aria-expanded={shed === 'changing'} onClick={() => toggleDrawer('shed', false)}>
-            换车
+            {t('换车')}
           </button>
           {placing ? (
             <button className="btn quiet small" onClick={cancel}>
-              取消
+              {t('取消')}
             </button>
           ) : own ? (
-            <button className="btn quiet small" onClick={beginPlacingTrain} title="把它放到轨道的别处">
-              挪车
+            <button className="btn quiet small" onClick={beginPlacingTrain} title={t('把它放到轨道的别处')}>
+              {t('挪车')}
             </button>
           ) : (
             <button className="btn primary small" onClick={beginPlacingTrain}>
-              放上轨道
+              {t('放上轨道')}
             </button>
           )}
           {own && (
             <>
-              <button className="btn quiet small" onClick={turnTrain} title="车头朝另一边">
-                调头
+              <button className="btn quiet small" onClick={turnTrain} title={t('车头朝另一边')}>
+                {t('调头')}
               </button>
-              <button className="btn quiet small" onClick={() => removeTrain()} title="从桌上收回盒子">
-                收回
+              <button className="btn quiet small" onClick={() => removeTrain()} title={t('从桌上收回盒子')}>
+                {t('收回')}
               </button>
             </>
           )}
@@ -240,23 +241,23 @@ export function Controller() {
               className="btn quiet small"
               aria-pressed={!!spec.behind}
               onClick={() => couple(spec.behind ? null : partner.id)}
-              title={spec.behind ? '解开后面的一列' : `后面再挂一列 ${shortName(partner)}，连在一起开`}
+              title={spec.behind ? t('解开后面的一列') : t('后面再挂一列 {name}，连在一起开', { name: shortName(partner) })}
             >
-              重联
+              {t('重联')}
             </button>
           )}
           {type.pairs && (
-            <button className="btn quiet small" aria-pressed={!!spec.double} onClick={() => setDouble(!spec.double)} title={spec.double ? '只留一台机车' : '前面再加一台机车，两台一起拉'}>
-              双机
+            <button className="btn quiet small" aria-pressed={!!spec.double} onClick={() => setDouble(!spec.double)} title={spec.double ? t('只留一台机车') : t('前面再加一台机车，两台一起拉')}>
+              {t('双机')}
             </button>
           )}
         </div>
         <div className="train-setup">
-          {choice && <Swatches label="涂装" liveries={type.liveries} worn={livery.id} onPick={setLivery} />}
+          {choice && <Swatches label={t('涂装')} liveries={type.liveries} worn={livery.id} onPick={setLivery} />}
           {type.goods && spec.load ? (
             <LoadButton goods={type.goods} load={spec.load} open={shed === 'changing'} />
           ) : (
-            !choice && <span className="only-livery">{livery.name}</span>
+            !choice && <span className="only-livery">{t(livery.name)}</span>
           )}
           <CarsStepper />
         </div>
@@ -266,21 +267,21 @@ export function Controller() {
         <Dial value={throttle} onChange={setThrottle} disabled={!own} />
         <div>
           <Speedometer id={own?.id} spec={spec} />
-          <div className="segmented wide" role="group" aria-label="行驶方向">
+          <div className="segmented wide" role="group" aria-label={t('行驶方向')}>
             <button aria-pressed={direction < 0} onClick={() => setDirection(-1)} disabled={!own}>
-              ◀ 后退
+              {t('◀ 后退')}
             </button>
             <button aria-pressed={direction > 0} onClick={() => setDirection(1)} disabled={!own}>
-              前进 ▶
+              {t('前进 ▶')}
             </button>
           </div>
           <div className="stops">
             <button className="btn stop" onClick={() => setThrottle(0)} disabled={throttle === 0}>
-              停车
+              {t('停车')}
             </button>
             {trains.length > 1 && (
-              <button className="btn stop" onClick={stopAll} disabled={!trains.some((t) => t.throttle)} title="桌上的车全部停下（Shift+空格）">
-                全停
+              <button className="btn stop" onClick={stopAll} disabled={!trains.some((t) => t.throttle)} title={t('桌上的车全部停下（Shift+空格）')}>
+                {t('全停')}
               </button>
             )}
             <HornButton disabled={!own} />

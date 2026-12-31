@@ -8,6 +8,7 @@ import { type Seg, frontPoint, neighbour, placeTrain, turnedRound } from '../../
 import { carried, isOnBridge, isTurning, nearestPlace, ontoBridge, placeAfter, standsOnBridge, stepsTo } from '../../../core/turntable';
 import { wayAhead } from '../../../core/way';
 import { canCouple, lengthsOf, trainType } from '../../../data/trains';
+import { t } from '../../../lang';
 import {
   MOST_TRAINS, type Moving, type Train, type TrainSpec, coupledTo, freeNumber, normalSpec, othersThan, resized, shorter, sim, standing, trackOf, trainLength, turningOf, withLoad,
 } from '../../fleet';
@@ -15,7 +16,7 @@ import { dropCursor } from '../cursor';
 import { isNews, letOnePast, tooLateToStop } from '../../signalman';
 import { turning } from '../../turner';
 import { type Slice, chosenTrain, specAtHand } from '../state';
-import { EMPTY_HANDS, called, takeOff, toast, tooLateFor, trainsOver, withThrows } from '../table';
+import { EMPTY_HANDS, byName, called, takeOff, toast, tooLateFor, trainsOver, withThrows } from '../table';
 
 /** What is done with the trains and the points. */
 
@@ -28,7 +29,9 @@ function atRim({ pieces, joints }: Topology, { piece, path, dir }: Seg, forwards
 
 /** Why a type of train cannot be where there is nothing but curves too tight for it. */
 const tooTightFor = (spec: TrainSpec): string =>
-  `这里的弯太急，${spec.behind ? '重联以后' : trainType(spec.type).name}再慢也要半径 ${turningOf(spec).least} mm 以上的弯才过得去`;
+  spec.behind
+    ? t('这里的弯太急，重联以后再慢也要半径 {mm} mm 以上的弯才过得去', { mm: turningOf(spec).least })
+    : t('这里的弯太急，{train}再慢也要半径 {mm} mm 以上的弯才过得去', { train: t(trainType(spec.type).name), mm: turningOf(spec).least });
 /** Does the one need wider curves than the other? */
 const needsWider = (spec: TrainSpec, than: TrainSpec): boolean => turningOf(spec).least > turningOf(than).least;
 
@@ -58,8 +61,8 @@ export const driving: Slice<
     const track = trackOf(s.topo, spec);
     const [front, length] = [frontPoint(s.topo, moving.at), trainLength(spec)];
     const joins = spec.behind && !own.spec.behind;
-    const metres = Math.ceil(length / 100) / 10;
-    const short = joins ? `轨道不够长：重联以后整列至少 ${metres} 米，把线路接长再挂` : `轨道不够长，挂不上更多车厢：这样整列有 ${metres} 米`;
+    const m = Math.ceil(length / 100) / 10;
+    const short = joins ? t('轨道不够长：重联以后整列至少 {m} 米，把线路接长再挂', { m }) : t('轨道不够长，挂不上更多车厢：这样整列有 {m} 米', { m });
     const placed = placeTrain(track, s.switches, front, length);
     if (!placed) return needsWider(spec, own.spec) && placeTrain(s.topo, s.switches, front, length) ? tooTightFor(spec) : short;
     const others = othersThan(own.id, s).map((o) => o.hold);
@@ -69,10 +72,11 @@ export const driving: Slice<
     const way = needed ? wayAhead(track, s.switches, placed.train, -1, needed, others) : null;
     if (by !== null || (way && way.room < needed)) {
       const near = by ?? way?.by;
-      return near ? `${near} 号车离得太近，${joins ? '重联不下' : '挂不上更多车厢'}` : short;
+      if (near) return joins ? t('{id} 号车离得太近，重联不下', { id: near }) : t('{id} 号车离得太近，挂不上更多车厢', { id: near });
+      return short;
     }
     // one that lies across itself already may at least become shorter
-    if (length > moving.at.length && isOverItself(s.topo, placed.train)) return '这一圈太短，再挂就碰到自己的车头了';
+    if (length > moving.at.length && isOverItself(s.topo, placed.train)) return t('这一圈太短，再挂就碰到自己的车头了');
     return placed;
   };
 
@@ -115,13 +119,13 @@ export const driving: Slice<
       if (!states) return;
       const [over] = trainsOver(id);
       if (over) {
-        s.notify(`${called(over, s)}正压在这组道岔上，等它过去再扳`);
+        s.notify(t('{train}正压在这组道岔上，等它过去再扳', { train: called(over, s) }));
         return;
       }
       const switches = { ...s.switches, [id]: ((s.switches[id] ?? 0) + 1) % states.length };
       const late = tooLateFor({ ...s, switches });
       if (late) {
-        s.notify(`${called(late, s)}正往这里开，来不及停，等它过去再扳`);
+        s.notify(t('{train}正往这里开，来不及停，等它过去再扳', { train: called(late, s) }));
         return;
       }
       set({ switches });
@@ -136,7 +140,7 @@ export const driving: Slice<
       if (!places) return;
       const state = s.switches[id] ?? 0;
       if (isTurning(state)) {
-        s.notify('转车台正在转，等它停下');
+        s.notify(t('转车台正在转，等它停下'));
         return;
       }
       const at = seenFrom(piece.pose, x, y);
@@ -145,18 +149,18 @@ export const driving: Slice<
       const wanted = [0, 1, -1, 2, -2].map((beside) => (near + beside + places) % places).find((place) => s.topo.joints.has(portKey(id, place))) ?? near;
       const steps = isOnBridge(def, state, at.x, at.y) ? places / 2 : stepsTo(places, state, wanted);
       if (!steps) {
-        s.notify('桥已经对着这条股道了。点桥本身，就原地掉头');
+        s.notify(t('桥已经对着这条股道了。点桥本身，就原地掉头'));
         return;
       }
       const over = trainsOver(id);
       const runs = over.find((one) => sim.get(one)!.v);
       if (runs) {
-        s.notify(`${called(runs, s)}还在转车台上开着，等它停稳再转`);
+        s.notify(t('{train}还在转车台上开着，等它停稳再转', { train: called(runs, s) }));
         return;
       }
       const hangs = over.find((one) => !standsOnBridge(def, id, sim.get(one)!.at));
       if (hangs) {
-        s.notify(`${called(hangs, s)}没有整列停在桥上，转不动：桥长 ${bridge} mm，一次只载得下一台机车或一节车`);
+        s.notify(t('{train}没有整列停在桥上，转不动：桥长 {mm} mm，一次只载得下一台机车或一节车', { train: called(hangs, s), mm: bridge! }));
         return;
       }
       const late = s.trains.find((train) => {
@@ -164,7 +168,7 @@ export const driving: Slice<
         return !!claim && [...trackBeyond(s.topo, s.switches, there, claim > 0 ? 1 : -1, Math.abs(claim))].some((here) => here.piece.id === id);
       });
       if (late) {
-        s.notify(`${called(late.id, s)}正往转车台上开，来不及停，等它停稳再转`);
+        s.notify(t('{train}正往转车台上开，来不及停，等它停稳再转', { train: called(late.id, s) }));
         return;
       }
       const to = placeAfter(places, state, steps);
@@ -182,13 +186,13 @@ export const driving: Slice<
     toggleSignal: (id) => {
       const s = get();
       if (!hasTrack(s.topo, id)) {
-        s.notify('这架信号机旁边没有轨道了，不起作用');
+        s.notify(t('这架信号机旁边没有轨道了，不起作用'));
         return;
       }
       const released = s.held.includes(id);
       set({ held: released ? s.held.filter((other) => other !== id) : [...s.held, id] });
       const late = released ? undefined : tooLateToStop(s, id);
-      if (late) s.notify(`${called(late, s)}已经来不及停了，放它过去，后面来的车再停`);
+      if (late) s.notify(t('{train}已经来不及停了，放它过去，后面来的车再停', { train: called(late, s) }));
     },
 
     chooseTrain: (id) => {
@@ -256,7 +260,7 @@ export const driving: Slice<
       const { goods, cars } = trainType(spec.type);
       if (!goods || load.join() === spec.load?.join()) return;
       const next = withLoad(spec, load);
-      if (next.cars > cars.max) s.notify(`一列最多 ${cars.max} 节，挂不下了`);
+      if (next.cars > cars.max) s.notify(t('一列最多 {n} 节，挂不下了', { n: cars.max }));
       else reform(next);
     },
 
@@ -292,13 +296,13 @@ export const driving: Slice<
       const best = clear ?? fitting[0];
       if (best) putDown({ ...own, spec: best.spec }, best.placed);
       else if (needsWider(usual, own.spec) && placeTrain(s.topo, s.switches, at, trainLength(usual))) s.notify(tooTightFor(usual));
-      else s.notify('这里的地方不够，换不成这种车');
+      else s.notify(t('这里的地方不够，换不成这种车'));
     },
 
     beginPlacingTrain: () => {
       dropCursor();
       if (!get().layout.pieces.length) {
-        get().notify('桌面上还没有轨道，先铺一段再放车');
+        get().notify(t('桌面上还没有轨道，先铺一段再放车'));
         return;
       }
       // the drawer would be in the way of the track that has to be clicked, and so would the view from the train
@@ -311,8 +315,8 @@ export const driving: Slice<
       const near = ontoBridge(at, getDef(s.topo.pieces.get(at.piece)!.def), s.switches[at.piece]);
       const berth = findBerth(trackOf(s.topo, own.spec), s.switches, trainLength(own.spec), othersThan(own.id, s), { near });
       if (berth === 'tight') s.notify(tooTightFor(own.spec));
-      else if (berth === 'short') s.notify('这里的轨道不够长，放不下整列车');
-      else if (berth === 'taken') s.notify('这里有别的车，放不下');
+      else if (berth === 'short') s.notify(t('这里的轨道不够长，放不下整列车'));
+      else if (berth === 'taken') s.notify(t('这里有别的车，放不下'));
       else putDown(own, berth);
     },
 
@@ -341,11 +345,11 @@ export const driving: Slice<
       const s = get();
       const id = freeNumber(s.trains);
       if (id === null) {
-        s.notify(`桌上最多放 ${MOST_TRAINS} 列车，先收回一列再加`);
+        s.notify(t('桌上最多放 {n} 列车，先收回一列再加', { n: MOST_TRAINS }));
         return;
       }
       if (!s.layout.pieces.length) {
-        s.notify('桌面上还没有轨道，先铺一段再放车');
+        s.notify(t('桌面上还没有轨道，先铺一段再放车'));
         return;
       }
       // another one of a type that is there already comes in other colours, if it has any
@@ -365,7 +369,7 @@ export const driving: Slice<
         break;
       }
       if (!second) {
-        s.notify(tight ? tooTightFor(normalSpec({ type, livery, cars: 0 })) : s.trains.length ? '轨道上腾不出地方了，先收回一列再加' : '轨道太短，放不下这种车');
+        s.notify(tight ? tooTightFor(normalSpec({ type, livery, cars: 0 })) : s.trains.length ? t('轨道上腾不出地方了，先收回一列再加') : t('轨道太短，放不下这种车'));
         return;
       }
       putDown({ id, spec: second.spec, throttle: 0, direction: 1 }, second.berth);
@@ -381,15 +385,14 @@ export const driving: Slice<
         const last = at && (forwards ? at.route[at.route.length - 1] : at.route[0]);
         // if the track does go on there, it is a curve that the train cannot take
         const more = last && neighbour(s.topo, s.switches, last, forwards ? 'front' : 'rear');
-        const who = s.trains.length > 1 ? `${id} 号车` : '';
-        const why = self ? '再往前就碰到自己的车尾了：减几节车厢，或者把这一圈接长' : more ? '前面的弯太急，过不去，已自动停车' : last && atRim(s.topo, last, forwards) ? '停在转车台边上了：点一下这条股道，桥就转过来接' : '前面没有轨道了，已自动停车';
-        return { trains: s.trains.map((t) => (t.id === id ? { ...t, throttle: 0 } : t)), toast: toast(`${who}${why}`) };
+        const why = self ? t('再往前就碰到自己的车尾了：减几节车厢，或者把这一圈接长') : more ? t('前面的弯太急，过不去，已自动停车') : last && atRim(s.topo, last, forwards) ? t('停在转车台边上了：点一下这条股道，桥就转过来接') : t('前面没有轨道了，已自动停车');
+        return { trains: s.trains.map((t) => (t.id === id ? { ...t, throttle: 0 } : t)), toast: toast(byName(id, why, s)) };
       }),
 
     reachedBridge: (id) =>
       set((s) => ({
         trains: s.trains.map((t) => (t.id === id ? { ...t, throttle: 0 } : t)),
-        toast: toast(`${s.trains.length > 1 ? `${id} 号车` : ''}停在转车台上了：点一条股道，桥就带它转过去；点桥，原地掉头`, true),
+        toast: toast(byName(id, t('停在转车台上了：点一条股道，桥就带它转过去；点桥，原地掉头'), s), true),
       })),
 
     setWaiting: (id, by) => {
@@ -404,10 +407,10 @@ export const driving: Slice<
       const s = get();
       const past = letOnePast(circle, s);
       if (past === null) {
-        const who = circle.length === 2 ? `${Math.min(id, by)} 号车和 ${Math.max(id, by)} 号车` : '这几列车';
-        s.notify(`${who}互相挡住了，让其中一列后退`);
+        if (circle.length > 2) s.notify(t('这几列车互相挡住了，让其中一列后退'));
+        else s.notify(t('{one} 号车和 {other} 号车互相挡住了，让其中一列后退', { one: Math.min(id, by), other: Math.max(id, by) }));
       } else if (isNews(s)) {
-        s.notify(`信号机太少，几列车都在等红灯：让 ${past} 号车慢慢越过去。再加几架就不用等了`, true);
+        s.notify(t('信号机太少，几列车都在等红灯：让 {id} 号车慢慢越过去。再加几架就不用等了', { id: past }), true);
       }
     },
   };

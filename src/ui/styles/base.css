@@ -22,13 +22,43 @@
   --line: 1.4px solid var(--ink);
   --rule: 1.3px solid var(--ink);
   --corner: 5px;
-  --hand: Yozai, 'Kaiti SC', KaiTi, cursive;
+  --hand: Cyrillic, Yozai, 'Kaiti SC', KaiTi, cursive;
   --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%2330271e'%3E%3Crect x='2' y='2' width='92' height='92' stroke-width='4'/%3E%3Crect x='10.5' y='10.5' width='75' height='75' stroke-width='1.7'/%3E%3C/g%3E%3C/svg%3E");
   /* the fibres in the paper, tiled */
   --flecks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42  0 0 0 0 0.34  0 0 0 0 0.22  0 0 0 0.42 -0.13'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
   --stains:
     radial-gradient(55% 45% at 88% 8%, rgba(140, 118, 82, 0.2), transparent 72%),
     radial-gradient(50% 40% at 6% 94%, rgba(140, 118, 82, 0.16), transparent 70%);
+}
+
+/*
+ * The hand that writes the Chinese makes the letters of Russian as wide as a Chinese character, and
+ * so it does with some of the marks between the words. For them there is a second one, Neucha.
+ */
+@font-face {
+  font-family: Cyrillic;
+  src: url('@fontsource/neucha/files/neucha-cyrillic-400-normal.woff2') format('woff2');
+  unicode-range: U+400-4FF, U+2116;
+}
+
+@font-face {
+  font-family: Latin;
+  src: url('@fontsource/neucha/files/neucha-latin-400-normal.woff2') format('woff2');
+}
+
+/* the Latin letters of the first one go well with the rest */
+@font-face {
+  font-family: Marks;
+  src: url('@fontsource/neucha/files/neucha-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+AB, U+B0, U+BB, U+2010-2026;
+}
+
+:root[data-script='Latn'] {
+  --hand: Cyrillic, Marks, Yozai, 'Kaiti SC', KaiTi, cursive;
+}
+
+:root[data-script='Cyrl'] {
+  --hand: Cyrillic, Latin, Yozai, 'Kaiti SC', KaiTi, cursive;
 }
 
 * {

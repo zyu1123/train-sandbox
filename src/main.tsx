@@ -5,10 +5,17 @@ import { expose } from './app/debug';
 import { sim } from './app/fleet';
 import { useStore } from './app/store';
 import { startAutosave } from './app/store/autosave';
+import { language, t } from './lang';
 import { startSound } from './sound';
 import { App } from './ui/App';
 import { NoPicture } from './ui/NoPicture';
 import './ui/styles/index.css';
+
+document.documentElement.lang = language;
+// it decides by whose hand the letters are, see base.css
+document.documentElement.dataset.script = new Intl.Locale(language).maximize().script;
+document.title = t('火车沙盘');
+globalThis.languages?.speak(language);
 
 const show = (what: ReactNode): void => createRoot(document.getElementById('root')!).render(<StrictMode>{what}</StrictMode>);
 

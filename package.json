@@ -13,9 +13,11 @@
     "dev": "vite",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p desktop",
+    "lang": "node tools/lang.ts",
     "pack": "npm run typecheck && vite build && node tools/pack.ts"
   },
   "dependencies": {
+    "@fontsource/neucha": "^6.0.0",
     "@react-three/fiber": "^9.8.2",
     "cn-fontsource-yozai-regular": "^1.0.9",
     "react": "^19.3.1",

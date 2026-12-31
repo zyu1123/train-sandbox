@@ -4,6 +4,7 @@ import { SAMPLES } from '../../core/samples';
 import { type SaveData, type Unreadable, parseFile, parseSave } from '../../core/save';
 import { standBack } from '../../core/scenery';
 import { placeOf } from '../../core/turntable';
+import { t } from '../../lang';
 import { MOST_TRAINS, normalSpec, sim, trainLength } from '../fleet';
 import { seal } from './shelf';
 import type { Mode, Origin, State } from './state';
@@ -80,15 +81,15 @@ function restore(text: string): Restored | null {
 }
 
 const UNREAD: Record<Unreadable, string> = {
-  newer: '上次的桌面是更新的版本存的，这一版打不开。没有丢，更新以后就在“我的布局”里',
-  broken: '上次的桌面打不开，存的内容损坏了。原样留着一份，没有删掉',
+  newer: t('上次的桌面是更新的版本存的，这一版打不开。没有丢，更新以后就在“我的布局”里'),
+  broken: t('上次的桌面打不开，存的内容损坏了。原样留着一份，没有删掉'),
 };
 
 /** Put such a table with the layouts, or the next one would be written over it. Returns what there is to say about that. */
 function setAside(text: string): string {
   // first out of its place: there may be no room for it twice
   localStorage.removeItem(STORAGE_KEY);
-  seal(text, '上次的桌面');
+  seal(text, t('上次的桌面'));
   const file = parseFile(text);
   return UNREAD[typeof file === 'string' ? file : 'broken'];
 }

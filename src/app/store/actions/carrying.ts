@@ -1,5 +1,6 @@
 import { carriedOver, NOWHERE, slidUnder, wayFor, wayToMiddle } from '../../../core/carry';
 import { isBare } from '../../../core/layout';
+import { t } from '../../../lang';
 import { type Slice, carryingNow } from '../state';
 import { withLayout, withPast } from '../table';
 
@@ -8,7 +9,7 @@ export const carrying: Slice<'takeAll' | 'carry' | 'setDown' | 'centre'> = (set,
   takeAll: () => {
     const { layout, tool, setMode, notify } = get();
     if (tool.type !== 'all' && isBare(layout)) {
-      notify('桌上还没有东西可以搬');
+      notify(t('桌上还没有东西可以搬'));
       return;
     }
     // with nothing else in hand, and no drawer open

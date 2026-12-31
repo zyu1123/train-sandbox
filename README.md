@@ -140,7 +140,7 @@ N 比例的铁道模型沙盘：自己铺轨道、摆房子，挑几列火车放
 ## 授权和声明
 
 - 代码、模型和图片用 [PolyForm Noncommercial 1.0.0 授权](LICENSE)：只要不用于商业，可以自由使用、修改和转发，转发时请带上这份授权。
-- 界面里的手写字体是[悠哉字体](https://github.com/lxgw/yozai-font)，用 [SIL Open Font License 1.1](desktop/licenses/Yozai-OFL.txt)。窗口和画面靠 [Electron](https://www.electronjs.org/) 和 [three.js](https://threejs.org/)，用到的开源库和它们的授权都附在程序里。
+- 界面里的手写字体是[悠哉字体](https://github.com/lxgw/yozai-font)，俄文字母是 [Neucha](https://fontsource.org/fonts/neucha)，都用 SIL Open Font License 1.1（[悠哉](desktop/licenses/Yozai-OFL.txt)、[Neucha](desktop/licenses/Neucha-OFL.txt)）。窗口和画面靠 [Electron](https://www.electronjs.org/) 和 [three.js](https://threejs.org/)，用到的开源库和它们的授权都附在程序里。
 - 这是个人做的非官方作品，和各铁路公司、车辆厂、模型厂都没有关系。车身上的公司标志、车名和涂装归各自的权利人所有，这里只用来还原车辆的样子，不在上面那份授权的范围内。如果你是权利人，觉得哪里不合适，请在 Issues 里告诉我。
 - 轨道零件的尺寸和型号参照 TOMIX Fine Track 和 KATO ユニトラック绘制，非官方提供模型，清单里每盒几件照两家的公开资料。TOMIX 是株式会社トミーテック的商标，KATO 是株式会社関水金属的商标，这里只用来说明沙盘里的零件和哪一种实物尺寸相同；标着“自制”的零件是自己设计的，和两家都没有关系。购买请到 [TOMIX](https://www.tomytec.co.jp/tomix/)、[KATO](https://www.katomodels.com/) 官方正版渠道。
 - 画车和调声音时参考了[维基共享资源](https://commons.wikimedia.org/)上的实车照片和录音，项目里不包含它们：所有声音都是程序自己合成的。

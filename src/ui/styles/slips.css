@@ -36,6 +36,12 @@
   font-size: 13.5px;
 }
 
+.setting .chips {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* ---- the sound: its mark, and a dial for each kind ---- */
 
 .speaker {

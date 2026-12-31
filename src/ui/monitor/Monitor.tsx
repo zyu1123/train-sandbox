@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { gauges } from '../../app/gauges';
 import { useStore } from '../../app/store';
+import { t } from '../../lang';
 import { CloseButton } from '../Drawer';
 import { Frames } from './frames';
 import { type Line, readings, report } from './readings';
@@ -46,21 +47,21 @@ function Readings({ onClose }: { onClose: () => void }) {
   }, []);
 
   const copy = (): void => {
-    void navigator.clipboard.writeText(report(lines)).then(() => useStore.getState().notify('性能数据复制好了，可以粘贴给别人看', true));
+    void navigator.clipboard.writeText(report(lines)).then(() => useStore.getState().notify(t('性能数据复制好了，可以粘贴给别人看'), true));
   };
 
   return (
-    <section className="panel monitor" aria-label="性能监控">
+    <section className="panel monitor" aria-label={t('性能监控')}>
       <header className="drawer-head">
-        <h2>性能监控</h2>
+        <h2>{t('性能监控')}</h2>
         <button className="btn" onClick={copy}>
-          复制
+          {t('复制')}
         </button>
         <CloseButton keyName={KEY} onClose={onClose} />
       </header>
       <dl>
-        {lines.map(([name, reading]) => (
-          <div key={name}>
+        {lines.map(([name, reading], i) => (
+          <div key={i}>
             <dt>{name}</dt>
             <dd>{reading}</dd>
           </div>

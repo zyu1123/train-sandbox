@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { Arch, type Configuration, Platform, build } from 'electron-builder';
 
 /**
@@ -17,6 +17,15 @@ const PACKAGES = [
   { name: 'TrainSandbox-Mac-Intel.dmg', targets: Platform.MAC.createTarget('dmg', Arch.x64) },
 ];
 
+/** The languages besides Chinese that it speaks, each of them a file in src/lang. */
+const SPOKEN = readdirSync('src/lang').flatMap((name) => (name.endsWith('.json') && name !== 'template.json' ? [name.slice(0, -5)] : []));
+
+/** A language with its country, as the installer wants it: `ru` is ru_RU. */
+function withCountry(code: string): string {
+  const { language, region } = new Intl.Locale(code).maximize();
+  return `${language}_${region}`;
+}
+
 /** A new one for every package, since electron-builder writes into it. */
 const config = (artifactName: string): Configuration => ({
   artifactName,
@@ -25,7 +34,7 @@ const config = (artifactName: string): Configuration => ({
   copyright: 'Copyright © 2026 zyu1123',
   directories: { output: WORK },
   // the page has the code of its libraries in it already
-  files: ['desktop/*.{ts,cjs}', '!desktop/*.test.ts', 'dist', '!node_modules'],
+  files: ['desktop/*.{ts,cjs}', '!desktop/*.test.ts', 'src/lang/{words.ts,*.json}', '!src/lang/template.json', 'dist', '!node_modules'],
   extraResources: [
     { from: 'LICENSE', to: 'licenses/LICENSE.txt' },
     { from: 'dist/licenses.md', to: 'licenses/libraries.md' },
@@ -37,7 +46,7 @@ const config = (artifactName: string): Configuration => ({
   win: {
     icon: 'desktop/images/windows.ico',
     executableName: 'TrainSandbox',
-    electronLanguages: ['zh-CN', 'zh-TW', 'ja', 'en-US'],
+    electronLanguages: ['zh-CN', 'zh-TW', 'ja', 'en-US', ...SPOKEN],
   },
   // asks where to put it, and installs it for this user, without asking for a password
   nsis: {
@@ -46,7 +55,7 @@ const config = (artifactName: string): Configuration => ({
     // beside the words on its last page
     installerSidebar: 'desktop/images/installer.bmp',
     // the first one is for whoever has none of them: it is the language of the application
-    installerLanguages: ['zh_CN', 'zh_TW', 'ja_JP', 'en_US'],
+    installerLanguages: [...new Set(['zh_CN', 'zh_TW', 'ja_JP', 'en_US', ...SPOKEN.map(withCountry)])],
     differentialPackage: false,
     packElevateHelper: false,
   },
@@ -54,7 +63,7 @@ const config = (artifactName: string): Configuration => ({
     // has no pictures of its own for 16 and 32 pixels, which macOS 26 and later put on a grey plate
     icon: 'desktop/images/mac.icns',
     category: 'public.app-category.simulation-games',
-    electronLanguages: ['zh_CN', 'zh_TW', 'ja', 'en'],
+    electronLanguages: ['zh_CN', 'zh_TW', 'ja', 'en', ...SPOKEN],
     // Signed by nobody in particular: a signature that a Mac trusts at once costs money every year,
     // and without any it would call the application damaged.
     identity: '-',

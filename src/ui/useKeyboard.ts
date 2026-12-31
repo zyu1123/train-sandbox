@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { SEATS, chosenTrain, useStore } from '../app/store';
+import { t } from '../lang';
 import { useSettings } from '../sound';
 import { honk } from './horn';
 
@@ -67,7 +68,7 @@ export function useKeyboard(): void {
         case 'm':
         case 'M':
           useSettings.getState().toggle();
-          s.notify(useSettings.getState().on ? '声音打开了' : '静音了，再按一次 M 打开', true);
+          s.notify(useSettings.getState().on ? t('声音打开了') : t('静音了，再按一次 M 打开'), true);
           break;
         case 'Delete':
         case 'Backspace':

@@ -1,4 +1,5 @@
 import { useStore } from '../../app/store';
+import { t } from '../../lang';
 import { LayoutMap } from './LayoutMap';
 import { useSamples } from './plans';
 
@@ -10,7 +11,7 @@ export function Samples() {
       {useSamples().map(({ sample, plan: { map, pieces, trains } }) => (
         <button key={sample.id} className="card" onClick={() => loadSample(sample.id)}>
           <LayoutMap map={map} trains={trains} />
-          <span className="card-name">{sample.name}</span>
+          <span className="card-name">{t(sample.name)}</span>
           <span className="card-line">
             {trains.map(({ name, colour }, i) => (
               <span key={i} className="card-train">
@@ -18,9 +19,9 @@ export function Samples() {
                 {name}
               </span>
             ))}
-            <span className="card-train">轨道 {pieces} 块</span>
+            <span className="card-train">{t('轨道 {n} 块', { n: pieces })}</span>
           </span>
-          <span className="card-about">{sample.about}</span>
+          <span className="card-about">{t(sample.about)}</span>
         </button>
       ))}
     </div>

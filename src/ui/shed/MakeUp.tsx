@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../../app/store';
 import { type Goods, SIDINGS, type Siding, type TrainType, type Wagon, exchanged, makeUpOf, wagonOf, withWagon } from '../../data/trains';
+import { t } from '../../lang';
 import { RAKE, useWagonPortrait } from '../../scene/portraits/trains';
 
 /** The id of the part of the page that all this is on. */
@@ -42,8 +43,8 @@ export function MakeUp({ type, goods, livery, load, double }: { type: TrainType;
   };
 
   return (
-    <section id={MAKE_UP} className="make-up" aria-label="编组">
-      <div className="chips" role="group" aria-label="整列编组">
+    <section id={MAKE_UP} className="make-up" aria-label={t('编组')}>
+      <div className="chips" role="group" aria-label={t('整列编组')}>
         {goods.makeUps.map((one) => (
           <button
             key={one.name}
@@ -54,12 +55,12 @@ export function MakeUp({ type, goods, livery, load, double }: { type: TrainType;
               setLoad(one.load(load.length || type.cars.usual - goods.engine.length));
             }}
           >
-            {one.name}
+            {t(one.name)}
           </button>
         ))}
       </div>
 
-      <div className="rake" role="group" aria-label="这列车的车厢">
+      <div className="rake" role="group" aria-label={t('这列车的车厢')}>
         {(double ? [1, 2] : [1]).map((n) => (
           <span key={n} className="rake-engine">
             <InTheRake type={type.id} livery={livery} model="engine" length={engine} />
@@ -69,7 +70,7 @@ export function MakeUp({ type, goods, livery, load, double }: { type: TrainType;
           const wagon = wagonOf(goods, model);
           if (!wagon) return null;
           return (
-            <button key={i} aria-pressed={i === at} title={`第 ${i + 1} 节：${wagon.name}`} onClick={() => setPicked(i === at ? null : i)}>
+            <button key={i} aria-pressed={i === at} title={t('第 {i} 节：{name}', { i: i + 1, name: t(wagon.name) })} onClick={() => setPicked(i === at ? null : i)}>
               <InTheRake type={type.id} livery={livery} model={model} length={wagon.shape.length} />
             </button>
           );
@@ -78,27 +79,25 @@ export function MakeUp({ type, goods, livery, load, double }: { type: TrainType;
 
       <div className="make-up-line">
         {at === null ? (
-          <p>点下面的车厢，挂到车尾；点挂好的一节，可以换掉或拿掉它。</p>
+          <p>{t('点下面的车厢，挂到车尾；点挂好的一节，可以换掉或拿掉它。')}</p>
         ) : (
           <>
-            <p>
-              第 {at + 1} 节：{wagonOf(goods, load[at])?.name}。点下面的车厢，换掉它
-            </p>
+            <p>{t('第 {i} 节：{name}。点下面的车厢，换掉它', { i: at + 1, name: t(wagonOf(goods, load[at])?.name ?? '') })}</p>
             <button className="btn quiet small" disabled={at === 0} onClick={() => shift(-1)}>
-              往前
+              {t('往前')}
             </button>
             <button className="btn quiet small" disabled={at === load.length - 1} onClick={() => shift(1)}>
-              往后
+              {t('往后')}
             </button>
             <button className="btn quiet small" onClick={takeOff}>
-              拿掉
+              {t('拿掉')}
             </button>
           </>
         )}
-        <div className="segmented" role="group" aria-label="哪些车厢">
+        <div className="segmented" role="group" aria-label={t('哪些车厢')}>
           {SIDINGS.map((s) => (
             <button key={s} aria-pressed={s === siding} onClick={() => setSiding(s)}>
-              {s}
+              {t(s)}
             </button>
           ))}
         </div>
@@ -110,8 +109,8 @@ export function MakeUp({ type, goods, livery, load, double }: { type: TrainType;
           .map((wagon) => (
             <button key={wagon.name} className="card" onClick={() => take(wagon)}>
               <OnTheShelf type={type.id} livery={livery} wagon={wagon} />
-              <span className="card-name">{wagon.name}</span>
-              <span className="card-line">{wagon.detail}</span>
+              <span className="card-name">{t(wagon.name)}</span>
+              <span className="card-line">{t(wagon.detail)}</span>
             </button>
           ))}
       </div>

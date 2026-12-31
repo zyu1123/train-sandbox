@@ -1,5 +1,6 @@
 import type { Moved } from '../../../desktop/bridge';
 import { type LayoutFile, type Unreadable, fileNameOf, parseFile, serializeFile, tidyName } from '../../core/save';
+import { t } from '../../lang';
 import { type Kept, freshName } from './kept';
 
 /**
@@ -52,7 +53,7 @@ export async function readFolder(): Promise<(Place & { kept: Kept[]; sealed: num
   for (const { file, stem, layout, called } of all) {
     // it may have a number to tell it from another one. Any other name has been given to it by somebody, and that counts
     const own = alike(stem, called) || alike(stem.replace(/ \d+$/, ''), called);
-    const name = freshName((own && layout.name) || tidyName(stem) || '布局', kept);
+    const name = freshName((own && layout.name) || tidyName(stem) || t('布局'), kept);
     const id = [layout.id, `file:${stem}`, `file:${file}`].find((one) => one && !kept.some((k) => k.id === one)) ?? file;
     kept.push({ id, name, time: layout.time, data: layout.data, file });
   }

@@ -1,13 +1,14 @@
 import type { CSSProperties } from 'react';
+import { t } from '../lang';
 import { type Volume, useSettings } from '../sound';
 import { Slip } from './Slip';
 
 /** What there is to turn up and down, from all of it to the smallest part. */
 const DIALS: { which: Volume; name: string; about: string }[] = [
-  { which: 'all', name: '总音量', about: '所有的声音' },
-  { which: 'trains', name: '列车', about: '电机、柴油机、蒸汽、轮轨、车门和汽笛' },
-  { which: 'world', name: '环境', about: '鸟叫、蛙鸣、风和街上的声音' },
-  { which: 'desk', name: '操作', about: '拿起、放下、扳道岔和按钮' },
+  { which: 'all', name: t('总音量'), about: t('所有的声音') },
+  { which: 'trains', name: t('列车'), about: t('电机、柴油机、蒸汽、轮轨、车门和汽笛') },
+  { which: 'world', name: t('环境'), about: t('鸟叫、蛙鸣、风和街上的声音') },
+  { which: 'desk', name: t('操作'), about: t('拿起、放下、扳道岔和按钮') },
 ];
 
 /** A loudspeaker, with waves in front of it or crossed out. */
@@ -25,13 +26,13 @@ export function Sound() {
   const settings = useSettings();
   const { on, toggle, setVolume } = settings;
   return (
-    <Slip name="声音" title={on ? '调音量（M 静音）' : '已经静音（M 打开）'} mark={<Speaker on={on} />}>
-      <div className="segmented wide" role="group" aria-label="开关">
+    <Slip name={t('声音')} title={on ? t('调音量（M 静音）') : t('已经静音（M 打开）')} mark={<Speaker on={on} />}>
+      <div className="segmented wide" role="group" aria-label={t('开关')}>
         <button aria-pressed={on} onClick={() => on || toggle()}>
-          打开
+          {t('打开')}
         </button>
         <button aria-pressed={!on} onClick={() => on && toggle()}>
-          静音
+          {t('静音')}
         </button>
       </div>
       {DIALS.map(({ which, name, about }) => (

@@ -2,6 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useState } from 'react';
 import { expose } from '../app/debug';
 import { useStore } from '../app/store';
+import { t } from '../lang';
 import { CameraRig, LENS, VIEWS } from './camera/CameraRig';
 import { CarryLayer } from './carry/CarryLayer';
 import { Clockwork } from './Clockwork';
@@ -116,7 +117,7 @@ export function Scene() {
           <InkPass onDrawn={() => setDrawn(true)} />
         </Clockwork>
       </Canvas>
-      {!drawn && <p className="laying">正在摆桌子……</p>}
+      {!drawn && <p className="laying">{t('正在摆桌子……')}</p>}
     </>
   );
 }

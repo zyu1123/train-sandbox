@@ -110,6 +110,11 @@
   white-space: nowrap;
 }
 
+.train-card-doing > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .train-card[data-held] .train-card-doing {
   color: var(--warn);
 }

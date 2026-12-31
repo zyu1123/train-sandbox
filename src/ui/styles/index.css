@@ -16,3 +16,4 @@
 @import './size.css';       /* the slip for the size of the table */
 @import './monitor.css';    /* what the computer has to do at the moment, for whoever knows the key */
 @import './hints.css';      /* what the mouse and keys do, short messages, and the one instead of a picture */
+@import './longer.css';     /* what is laid out in another way for languages with longer words than Chinese */

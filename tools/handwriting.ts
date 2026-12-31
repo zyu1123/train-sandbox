@@ -15,6 +15,8 @@ const hex = (point: number): string => `U+${point.toString(16)}`;
  */
 const COMMON = /^L[12]_/;
 const LETTERS: [from: number, to: number][] = [[0x20, 0x7e], [0x3041, 0x30fe]];
+/** Another font has these, see base.css. */
+const isCyrillic = (point: number): boolean => point >= 0x400 && point <= 0x52f;
 
 /**
  * The handwriting font has twenty thousand characters in 258 files, 7 MB of them. The app shows about a thousand. Those are packed
@@ -29,7 +31,7 @@ export function handwriting(family: string): Plugin {
     enforce: 'post',
     async generateBundle(_, bundle) {
       const parts = Object.values(bundle);
-      const written = new Set(parts.flatMap((part) => (part.type === 'chunk' ? [...writtenIn(part.code)] : [])));
+      const written = new Set(parts.flatMap((part) => (part.type === 'chunk' ? [...writtenIn(part.code)] : [])).filter((point) => !isCyrillic(point)));
       const fonts = new Map(parts.flatMap((part) => (part.type === 'asset' && part.fileName.endsWith('.woff2') ? [[part.fileName.split('/').pop()!, part]] : [])));
 
       for (const sheet of parts) {

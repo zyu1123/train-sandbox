@@ -3,6 +3,7 @@ import { settled } from '../../../core/scenery';
 import { touched } from '../../../core/terrain/brush';
 import { damming, displaced } from '../../../core/terrain/changes';
 import { type Ground, groundOf } from '../../../core/terrain/ground';
+import { t } from '../../../lang';
 import { dropCursor } from '../cursor';
 import type { Slice, State, Tool } from '../state';
 import { remember, toast, withLayout, withPast } from '../table';
@@ -15,8 +16,8 @@ interface Stroke {
   start: number;
 }
 
-const DAMMED = '河遇到了普通轨道，先留着一段路堤：把那一段换成铁路桥，河就通了';
-const putAway = (count: number): string => `有 ${count} 样场景没地方站了，先收起来了：撤销就回来`;
+const DAMMED = t('河遇到了普通轨道，先留着一段路堤：把那一段换成铁路桥，河就通了');
+const putAway = (n: number): string => t('有 {n} 样场景没地方站了，先收起来了：撤销就回来', { n });
 
 /** What a hand does to the ground of the table. */
 export const shaping: Slice<'pickBrush' | 'setBrushSize' | 'stroke' | 'endStroke' | 'levelAll'> = (set, get) => {

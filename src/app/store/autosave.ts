@@ -1,4 +1,5 @@
 import { serializeSave } from '../../core/save';
+import { t } from '../../lang';
 import { useStore } from './index';
 import { MODE_KEY, ORIGIN_KEY, STORAGE_KEY, saveOf, writeOrigin } from './saved';
 
@@ -15,7 +16,7 @@ function save(): void {
     localStorage.setItem(MODE_KEY, s.mode);
     full = false;
   } catch {
-    if (!full) s.notify('桌面没能自动存下来，存满了：先到“我的布局”里删掉几张，或者导出成文件以后再删');
+    if (!full) s.notify(t('桌面没能自动存下来，存满了：先到“我的布局”里删掉几张，或者导出成文件以后再删'));
     full = true;
   }
 }

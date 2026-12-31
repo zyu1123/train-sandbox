@@ -5,6 +5,7 @@ import { serveMemoryUse } from './memory.ts';
 import { macMenu } from './menu.ts';
 import { PAGE, servePage } from './page.ts';
 import { choosePlace, placeFor } from './places.ts';
+import { serveWords, t } from './words.ts';
 
 /**
  * The application: one window, and the sandbox in it. Electron brings the browser that draws it,
@@ -70,9 +71,9 @@ function openWindow(): void {
 async function leavesWrongVersion(): Promise<boolean> {
   if (!mac || !app.runningUnderARM64Translation) return false;
   const { response } = await dialog.showMessageBox({
-    message: '这一份是给 Intel 芯片的 Mac 用的',
-    detail: '你的 Mac 是苹果芯片，用这一份会慢很多。请换成文件名里有 AppleSilicon 的那一份，搭好的沙盘会留着。',
-    buttons: ['退出', '仍然打开'],
+    message: t('这一份是给 Intel 芯片的 Mac 用的'),
+    detail: t('你的 Mac 是苹果芯片，用这一份会慢很多。请换成文件名里有 AppleSilicon 的那一份，搭好的沙盘会留着。'),
+    buttons: [t('退出'), t('仍然打开')],
     cancelId: 0,
   });
   return response === 0;
@@ -82,7 +83,7 @@ async function leavesWrongVersion(): Promise<boolean> {
 const writeDown = (): void => session.defaultSession.flushStorageData();
 
 /** The files that the page makes, by how their names end. */
-const FILES: Record<string, string> = { json: '火车沙盘的布局', csv: '零件清单（表格）' };
+const FILES: Record<string, () => string> = { json: () => t('火车沙盘的布局'), csv: () => t('零件清单（表格）') };
 
 /** A layout that is sent out becomes a file, and so does the list of its parts. Whoever sends it says where, beginning with where the last one went. */
 function askWhere(): void {
@@ -90,7 +91,7 @@ function askWhere(): void {
     const name = item.getFilename();
     const ending = extname(name).slice(1);
     const folder = placeFor('files') ?? app.getPath('documents');
-    item.setSaveDialogOptions({ defaultPath: join(folder, name), filters: [{ name: FILES[ending] ?? ending, extensions: [ending] }] });
+    item.setSaveDialogOptions({ defaultPath: join(folder, name), filters: [{ name: FILES[ending]?.() ?? ending, extensions: [ending] }] });
     item.once('done', (_, how) => {
       if (how === 'completed') choosePlace('files', dirname(item.getSavePath())).catch(() => undefined);
     });
@@ -107,7 +108,9 @@ function showWindow(): void {
 async function start(): Promise<void> {
   // the frame of the window too: nothing here is dark
   nativeTheme.themeSource = 'light';
-  Menu.setApplicationMenu(mac ? macMenu() : null);
+  const showMenu = (): void => Menu.setApplicationMenu(mac ? macMenu() : null);
+  serveWords(showMenu);
+  showMenu();
   if (await leavesWrongVersion()) return app.quit();
   servePage();
   serveLayouts();
