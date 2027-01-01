@@ -67,6 +67,8 @@ export const JAPANESE_DRIVES: Record<string, Drive> = {
   hankyu1000: cars(SIC, 18, 96, ['power'], 'chord'),
   keikyu2100: cars(KEIKYU, 14, 83, ['cab'], 'chord'),
   enoden300: cars(STEPS, 13, 82, undefined, 'tram'), // no page gives its gears: these are usual ones for 45 km/h
+  // ex-Nankai 22000 series, 1M1T: resistor control on 860 mm wheels; only the motor car MoHa 2275 pulls
+  tama: cars(STEPS, 12, 83, ['cab'], 'national', 860),
 
   kiha40: railcar(6, 1, [600, 1800]),
   kiha58: railcar(8, 2, [550, 1500], { on: ['58'] }),

@@ -182,4 +182,21 @@ export const COMMUTER: TrainType[] = [
         turnRound({ model: 'plain', length: 76, width: 16, insets: [20, -2.1] }),
       ]).flat(),
   },
+  {
+    id: 'tama',
+    name: '2270系 小玉电车',
+    family: '通勤近郊',
+    since: 1969,
+    maxSpeedKmh: 60,
+    scale: 150,
+    about: '和歌山电铁贵志川线上的两节小电车，前身是南海的 22000 系。2009 年 3 月，白色车身上画了一百零一只三花猫站长“小玉”，车门边还有一串串猫爪印。',
+    gap: 3.33,
+    cars: { min: 2, max: 2, usual: 2, runs: [{ cars: 2 }] },
+    liveries: [{ id: 'tama', name: '小玉电车', body: '#f4f0e4', blind: '貴志', number: 2275 }],
+    // both cars carry a cab at the outer end; the rear one is the same car turned round
+    units: () => [
+      { model: 'cab', length: 118.17, width: 18.13, insets: [20.75, 20.75] },
+      turnRound({ model: 'rear', length: 118.17, width: 18.13, insets: [20.75, 20.75] }),
+    ],
+  },
 ];

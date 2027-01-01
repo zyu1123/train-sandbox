@@ -24,6 +24,7 @@ import { e233, jnr115 } from './suburban';
 import { n700s } from './supreme';
 import { e5, e6, e7 } from './tohoku';
 import { n700, s100, s500 } from './tokaido';
+import { tama } from './tama';
 import { wagon, wagonBogie } from './wagons';
 
 const CAST: BogieStyle = { base: 14, wheel: 2.87, frame: 'cast' };
@@ -98,6 +99,7 @@ export const JAPANESE: Record<string, Stock> = {
   hankyu1000: set(hankyu1000, SLIM, { power: 'plain' }),
   // the bogie between the two bodies is drawn with the first of them
   enoden300: { ...set(enoden300, TRAM), trucks: (kind) => [kind === 'pan' ? TRAM : null, TRAM] },
+  tama: set(tama, CAST),
 
   kiha40: { ...set((_kind, livery) => kiha40(livery), CAST), stacks: fumes(() => [[8, 25.4, 5.6]]) },
   kiha58: { ...set(kiha58, CAST), stacks: fumes(stacks58) },
