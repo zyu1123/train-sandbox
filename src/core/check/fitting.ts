@@ -1,7 +1,7 @@
 import { type FreePort, type Layout, type Topology, endsOf, portKey } from '../layout';
 import { DEG, normAngle, seenFrom } from '../math';
 import { type Part, layPath, pathPoseAt } from '../path';
-import { GRADE, LIMITS, MADE_BEDS, type MadeBed, type PieceDef, type System, canSlope, getDef, isPieceId, madeId, tightestOf } from '../pieces';
+import { GRADE, LIMITS, MADE_BEDS, type MadeBed, type PieceDef, type System, canSlope, getDef, isPieceId, madeId, steepnessOf, tightestOf } from '../pieces';
 import { type Link, type Wanted, chainOf, goIn, lay } from './chains';
 
 /**
@@ -61,12 +61,18 @@ function bedLike({ bed }: PieceDef, system: System): MadeBed {
   return MADE_BEDS[system].includes(bed) ? bed : 'pc';
 }
 
-/** Track made to measure from one open end to another, or null if there can be none: then there is no room between them, or they lie too much askew. */
-export function fitted(topo: Pick<Topology, 'pieces'>, a: FreePort, b: FreePort): Wanted[] | null {
+/**
+ * Track made to measure from one open end to another, or null if there can be
+ * none: then there is no room between them, or they lie too much askew. It is
+ * no steeper than any slope is as a rule, or than the line on either side of
+ * it, unless something is said to be `steep` already.
+ */
+export function fitted(topo: Pick<Topology, 'pieces'>, a: FreePort, b: FreePort, steep = GRADE): Wanted[] | null {
   if (a.joint !== b.joint) return null;
   const [from, to] = [a, b].map(({ ref }) => getDef(topo.pieces.get(ref.piece)!.def));
   const bed = bedLike(from.made || from.kind === 'straight' || from.kind === 'curve' ? from : to, a.joint);
   const least = Math.min(EASY, tightestOf(from), tightestOf(to));
+  const steepest = Math.max(GRADE, steep, steepnessOf(from), steepnessOf(to));
   const { x, y } = seenFrom(a.pose, b.pose.x, b.pose.y);
   const turn = normAngle(b.pose.h + Math.PI - a.pose.h);
   const gain = Math.abs(b.pose.z - a.pose.z) < CLOSE ? 0 : b.pose.z - a.pose.z;
@@ -76,7 +82,7 @@ export function fitted(topo: Pick<Topology, 'pieces'>, a: FreePort, b: FreePort)
     const path = layPath(0, 1, parts);
     const end = pathPoseAt(path, path.len);
     const misses = Math.hypot(end.x - x, end.y - y) > CLOSE || Math.abs(normAngle(end.h - turn)) > STRAIGHT;
-    return misses || Math.abs(gain) > GRADE * path.len + CLOSE ? [] : [parts];
+    return misses || Math.abs(gain) > steepest * path.len + CLOSE ? [] : [parts];
   });
   // as few parts as can be, and the widest curves
   for (const parts of good.sort((p, q) => p.length - q.length || radiusOf(q) - radiusOf(p))) {

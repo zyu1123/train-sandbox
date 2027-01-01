@@ -41,21 +41,22 @@ export function segLength(topo: Topology, seg: Seg): number {
   return segPath(topo, seg).len;
 }
 
-/** The radii of two curves: the tightest that a train gets round at all, and the tightest that it need not slow down for. */
+/** The radii of two curves: the tightest that a train gets round at all, and the tightest that it need not slow down for. And how much room it takes up to either side of a straight line. */
 export interface Turning {
   least: number;
   easy: number;
+  elbow?: number;
 }
 
 const views = new WeakMap<Topology, Map<string, Topology>>();
 
 /** The track as it is for a certain train: a curve too tight for it is like the end of the line to it, and a sharp one has to be taken slowly. */
-export function trackFor(topo: Topology, { least, easy }: Turning): Topology {
+export function trackFor(topo: Topology, { least, easy, elbow }: Turning): Topology {
   let known = views.get(topo);
   if (!known) views.set(topo, (known = new Map()));
-  const key = `${least}:${easy}`;
+  const key = `${least}:${easy}:${elbow}`;
   let view = known.get(key);
-  if (!view) known.set(key, (view = { ...topo, least, easy }));
+  if (!view) known.set(key, (view = { ...topo, least, easy, elbow }));
   return view;
 }
 
@@ -248,7 +249,7 @@ export interface CarPose {
   slopes: number[];
 }
 
-export function consistLength(cars: CarSpec[], gap: number): number {
+export function consistLength(cars: readonly CarSpec[], gap: number): number {
   return cars.reduce((sum, car, i) => sum + car.length + (i ? (cars[i - 1].gap ?? gap) : 0), 0);
 }
 
@@ -283,14 +284,15 @@ export function carPoses(topo: Topology, train: TrainState, cars: CarSpec[], gap
 /**
  * Put a train on the track with its front at `at`, facing along the path
  * (or against it when `dir` is -1). If there is not enough track behind, the
- * train slides forward until its rear is on. Null if it cannot fit at all.
+ * train slides forward until its rear is on: `slid` is how far that is. Null if
+ * it cannot fit at all.
  */
 export function placeTrain(
   topo: Topology,
   switches: Switches,
   at: TrackPoint & { dir?: 1 | -1 },
   length: number,
-): { train: TrainState; throws: TurnoutThrow[] } | null {
+): { train: TrainState; throws: TurnoutThrow[]; slid: number } | null {
   const piece = topo.pieces.get(at.piece);
   const def = piece && getDef(piece.def);
   const path = def?.paths[at.path];
@@ -313,11 +315,11 @@ export function placeTrain(
     route = [prev.seg, ...route];
     front += segLength(topo, prev.seg);
   }
-  if (front >= length) return { train: { route, front, length }, throws };
+  if (front >= length) return { train: { route, front, length }, throws, slid: 0 };
 
-  const slid = advance(topo, switches, { route, front, length }, length - front);
-  if (slid.blocked) return null;
-  return { train: slid.train, throws: [...throws, ...slid.throws] };
+  const slid = length - front;
+  const moved = advance(topo, switches, { route, front, length }, slid);
+  return moved.blocked ? null : { train: moved.train, throws: [...throws, ...moved.throws], slid };
 }
 
 /** Is every piece under the train still there and still joined the same way? */

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FOR_MANY, inked } from '../../drawing/ink';
 import { Pass } from '../../drawing/pass';
 import { type Place, Room } from '../../drawing/room';
-import { dependsOnCountry, here } from './country';
+import { dependsOnRegion, here } from './country';
 import { SignPen } from './pen';
 
 /**
@@ -74,8 +74,8 @@ class StreetSheet {
   constructor(private readonly height: number) {
     this.uFull = { value: height / this.sheet.height };
     this.room = new Room(WIDTH, height);
-    this.material = inked(this.sheet.texture, this.uFull);
-    this.forMany = inked(this.sheet.texture, this.uFull);
+    this.material = inked(this.sheet.texture, this.uFull, true);
+    this.forMany = inked(this.sheet.texture, this.uFull, true);
     FOR_MANY.set(this.material, this.forMany);
     this.material.onBeforeRender = this.forMany.onBeforeRender = (gl) => this.print(gl);
     this.drawBlank();
@@ -84,14 +84,14 @@ class StreetSheet {
   /** The drawing of this name, `width` by `height` millimetres, made by `draw` if it is not there yet. */
   drawing(name: string, width: number, height: number, draw: (pen: SignPen) => void, pxPerMm: number): Drawing {
     const { drawings } = this;
-    const own = here(name, `${name} in China`);
+    const own = here(name, `${name} in China`, `${name} in the West`);
     const there = drawings.get(own);
     if (there) return there;
     const { board, from } = this.onBoard(Math.round(width * pxPerMm), Math.round(height * pxPerMm));
     const pen = new SignPen(board.ctx, from, width, height, pxPerMm);
-    const local = dependsOnCountry(() => draw(pen));
+    const local = dependsOnRegion(() => draw(pen));
     pen.layDown();
-    // what is alike in both countries is on the sheet only once
+    // what is alike everywhere is on the sheet only once
     const result = (!local && drawings.get(name)) || { at: this.put(board, from) ?? drawings.get('blank')!.at, width, height };
     drawings.set(own, result);
     if (!local) drawings.set(name, result);
@@ -195,7 +195,7 @@ class StreetSheet {
 }
 
 /** The one for everything on the table. Every look there is fits on it, in whatever order they are asked for. */
-const table = new StreetSheet(6656);
+const table = new StreetSheet(8192);
 /** And one for things that are only made to have their picture taken, of which nothing stays. */
 let scratch: StreetSheet | null = null;
 /** Which of them the drawings go on of what is being made just now. */

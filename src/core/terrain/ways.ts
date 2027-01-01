@@ -1,7 +1,7 @@
 import { type PlacedPiece, pieceTrace } from '../layout';
 import { clamp, compose, seenFrom } from '../math';
 import { type PathDef, nearestOnPath, pathPoseAt } from '../path';
-import { BUFFER_DEPTH, type PieceDef, getDef } from '../pieces';
+import { BUFFER_DEPTH, type PieceDef, getDef, staysDown } from '../pieces';
 import { CELL, HIGHEST } from './field';
 
 /**
@@ -45,8 +45,29 @@ export interface Way {
   level: number;
   /** What carries it reaches so far down below it. Zero for track that can lie on the ground. */
   under: number;
+  /** It cannot lie anywhere else, and has that brought up to it however high it is. */
+  rests: boolean;
   /** Its bed runs on so far beyond the end of the path. */
   beyond: number;
+  /** The rectangle round all the track of the piece. */
+  round: Rectangle;
+}
+
+export type Rectangle = readonly [west: number, south: number, east: number, north: number];
+
+/** What lies between two spots of the track bulges out of the rectangle round these by less than this. */
+const BULGE = 0.5;
+
+function roundOf(piece: PlacedPiece): Rectangle {
+  let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+  const { points } = pieceTrace(piece);
+  for (let i = 0; i < points.length; i += 2) {
+    west = Math.min(west, points[i]);
+    east = Math.max(east, points[i]);
+    south = Math.min(south, points[i + 1]);
+    north = Math.max(north, points[i + 1]);
+  }
+  return [west - BULGE, south - BULGE, east + BULGE, north + BULGE];
 }
 
 /** How deep each sort of bridge is, from the bed of its track down to its underside, and a little air. */
@@ -66,11 +87,13 @@ const known = new WeakMap<PlacedPiece, readonly Way[]>();
 export function waysOf(piece: PlacedPiece): readonly Way[] {
   let ways = known.get(piece);
   if (!ways) {
-    const { paths, half = 0, frame, kind, places, shed } = getDef(piece.def);
+    const def = getDef(piece.def);
+    const { paths, half = 0, frame, kind, places, shed } = def;
     const under = (frame && DEPTH[frame]) ?? 0;
     // the ways out of a turntable, and those into a shed, lead away from each other, and the ground between them belongs to them
     const apart = places ? paths[0].len / 2 * Math.tan(Math.PI / places) : shed ? shed.back * Math.tan(shed.step / 2) : 0;
-    ways = paths.map((path) => ({ piece, path, line: lineOf(piece, path), level: Math.max(BED, half, apart) + MARGIN, under, beyond: kind === 'stop' ? BUFFER_DEPTH : 0 }));
+    const round = roundOf(piece);
+    ways = paths.map((path) => ({ piece, path, line: lineOf(piece, path), level: Math.max(BED, half, apart) + MARGIN, under, rests: staysDown(def), beyond: kind === 'stop' ? BUFFER_DEPTH : 0, round }));
     known.set(piece, ways);
   }
   return ways;
@@ -125,10 +148,42 @@ export const mostBeside = (way: Way, { dist, z }: Foot, steep = CUTTING): number
 /** A track no higher than this lies on the ground even if there is a hollow under it. Whatever is higher stands on piers. */
 export const LOW = 2;
 /** Ground that is nearly as high as a track on piers is made as high: it would look as if it had been left out. */
-const NEARLY = 8;
+export const NEARLY = 8;
+
+/** All of a way, or a part of it. */
+interface Section {
+  way: Way;
+  from: number;
+  to: number;
+}
+
+/** How high the lower end of such a stretch is, and the higher one. */
+function endsOf({ way: { piece: { pose }, path }, from, to }: Section): [low: number, high: number] {
+  const [a, b] = [pose.z + path.grade * from, pose.z + path.grade * to];
+  return a < b ? [a, b] : [b, a];
+}
 
 /** Can a part of a track stand on piers that are so low that the ground nearly reaches it? */
-export const isRaised = ({ way: { piece, path, under }, from, to }: { way: Way; from: number; to: number }): boolean => !under && piece.pose.z + path.grade * (path.grade > 0 ? to : from) > LOW;
+export const isRaised = (part: Section): boolean => !part.way.under && !part.way.rests && endsOf(part)[1] > LOW;
+
+/** Ground that is no higher than `top` is raised no further than that to a part of a track on piers. */
+export function raisedTo(part: Section, top: number): number {
+  const [low, high] = endsOf(part);
+  return top > 0 && undersideOf(part.way, low) - top < 2 * NEARLY ? Math.max(top, undersideOf(part.way, high)) : top;
+}
+
+/** Further away from a track on piers than this no ground is raised to it. */
+export const raisesBeside = ({ level }: Way): number => level + NEARLY / FALL;
+
+/** A part of a track has a say no further away than this in ground that is nowhere higher than `top` nor lower than `low`: in how high that may be, and in how low. Less than nothing if it has none. */
+export function saysWithin(part: Section, top: number, low: number): [most: number, least: number] {
+  const { way } = part;
+  const { level, under, rests, beyond } = way;
+  const [down, up] = endsOf(part);
+  const roof = undersideOf(way, down);
+  const foot = under ? -Infinity : rests && up > LOW ? up : down > LOW ? -Infinity : 0;
+  return [roof < top ? level + (top - roof) / CUTTING : -1, foot > low ? level + ONWARD + beyond + (foot - low) * (1 / BANK + 1 / FALL) : -1];
+}
 
 /** Ground of a height beside such a track, raised to it if it is not far below. */
 export function filled(way: Way, { dist, z }: Foot, h: number): number {
@@ -138,14 +193,16 @@ export function filled(way: Way, { dist, z }: Foot, h: number): number {
   return h + Math.min(missing, 2 * NEARLY - missing) * Math.min(h / 4, 1) - Math.max(dist - level, 0) * FALL;
 }
 
-/** No lower than this may the ground be there: plain track on the table needs something to lie on. */
+/** No lower than this may the ground be there: plain track on the table needs something to lie on, and what is for the ground only does so anywhere. */
 export function leastBeside(way: Way, { s, dist, z }: Foot, x: number, y: number): number {
-  if (way.under || z > LOW) return -Infinity;
-  if (s > 0 && s < way.path.len) return Math.min(way.level - dist, 0) * BANK;
+  const isHigh = z > LOW;
+  if (way.under || (isHigh && !way.rests)) return -Infinity;
+  const [foot, bank] = isHigh ? [z, FALL] : [0, BANK];
+  if (s > 0 && s < way.path.len) return foot + Math.min(way.level - dist, 0) * bank;
   // past an end of the track
   const end = compose(way.piece.pose, pathPoseAt(way.path, s));
   const [dx, dy] = [x - end.x, y - end.y];
   const on = Math.abs(dx * Math.cos(end.h) + dy * Math.sin(end.h)) - ONWARD - (s ? way.beyond : 0);
   const aside = Math.abs(dy * Math.cos(end.h) - dx * Math.sin(end.h)) - way.level;
-  return -Math.hypot(Math.max(on, 0) * FALL, Math.max(aside, 0) * BANK);
+  return foot - Math.hypot(Math.max(on, 0) * FALL, Math.max(aside, 0) * bank);
 }

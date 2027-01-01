@@ -125,6 +125,16 @@ describe('standing things beside the track', () => {
     expect(sceneryConflict({ ...item('m', 'pole', 0, 0), pose: at }, [curve], [], board)).toBeNull();
   });
 
+  it('masts and signs hang on the side of a viaduct, but not on a bridge', () => {
+    const on = (def: string, kind: string, z: number) => tracksidePose([{ id: 'v', def, pose: pose(0, 0, 0, z) }], 60, 15, getSceneryDef(kind), 40);
+    for (const kind of ['pole', 'line-sign', 'signal']) {
+      for (const def of ['S280', 'HS280', 'S280^20']) expect(on(def, kind, 55)?.z, `${kind} on ${def}`).toBeGreaterThanOrEqual(55);
+      for (const def of ['TB280', 'TN140']) expect(on(def, kind, 55), `${kind} on ${def}`).toBeNull();
+    }
+    // on the ground masts stand beside points as well, and signals do not
+    expect([on('PL541-15', 'pole', 0), on('PL541-15', 'signal', 0), on('PL541-15', 'pole', 55)].map(Boolean)).toEqual([true, false, false]);
+  });
+
   it('on a turnout a platform takes the straight leg', () => {
     const turnout: PlacedPiece = { id: 't', def: 'PL541-15', pose: pose() };
     const beyond = { id: 's', def: 'S280', pose: snapPose(getDef('S280'), 0, portPose(turnout, 1)) };

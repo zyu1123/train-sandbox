@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Aspect } from '../core/interlocking';
 import { trainType } from '../data/trains';
-import { SIGNALS, describeAspect, describeLoad, trainName } from './labels';
+import { SIGNALS, colourOf, describeAspect, describeLoad, trainName } from './labels';
 
 describe('a goods train', () => {
   it('is called after its wagons', () => {
@@ -20,6 +20,20 @@ describe('a train', () => {
     const two = { type: 'cr400af', behind: { type: 'cr400af', livery: '', cars: 8 } };
     expect([trainName(two), trainName(two, true)]).toEqual(['CR400AF 重联', 'CR400AF×2']);
     expect(trainName({ type: 'd51', double: true })).toBe('D51 双机');
+  });
+
+  it('is called after its engines if somebody has coupled it together, and after its wagons without any', () => {
+    const [d51, hxd1, yo, hoki, coach] = ['d51:brown/engine+tender', 'hxd1:daqin/half-a+half-b', 'ef210/yo', 'ef210/hoki', 'd51:brown/coach'];
+    const called = (...row: string[]) => trainName({ type: row[0].split(/[:/]/)[0], row }, true);
+    expect([called(d51, yo), called(d51, yo, d51), called(d51, yo, hxd1), called(d51, yo, hxd1, d51)]).toEqual(['D51', 'D51 双机', 'D51＋HXD1', 'D51 等 3 台机车']);
+    expect(trainName({ type: 'hxd1', row: [`<${d51}`, yo, hxd1] })).toBe('HXD1＋D51');
+    expect([called(yo, yo), called(yo, hoki), called(coach, coach), called(coach, yo)]).toEqual(['守车', '混编车厢', '客车', '混编车厢']);
+  });
+
+  it('has the colour of its engine, and none of its own without one', () => {
+    const spec = { type: 'd51', livery: 'brown', cars: 1 };
+    expect(colourOf({ ...spec, row: ['d51:brown/engine+tender', 'd51:brown/coach'] })).toBe(colourOf(spec));
+    expect(colourOf({ ...spec, row: ['d51:brown/coach'] })).not.toBe(colourOf(spec));
   });
 });
 

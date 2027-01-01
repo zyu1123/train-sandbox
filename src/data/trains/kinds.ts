@@ -4,7 +4,8 @@ import type { Goods } from './goods';
 /**
  * What is known about a kind of train. Sizes are model millimetres: N gauge is
  * 1:150 in Japan, except for the Shinkansen, whose standard-gauge track makes
- * it 1:160, as it does all of China's trains.
+ * it 1:160, as it does the trains of China, of the continent of Europe and of
+ * America. Those of Britain are built to 1:148.
  */
 
 export const kmhToModelSpeed = (kmh: number, scale: number): number => ((kmh / 3.6) * 1000) / scale;
@@ -58,14 +59,18 @@ export interface Unit {
   mate?: true;
 }
 
-/** The countries whose trains there are, and the groups that the train shed sorts them into: it shows one at a time. */
-export const RAILWAYS = {
+/** The countries whose trains there are, in the order that the train shed has them in. */
+export const COUNTRIES = ['日本', '中国', '法国', '德国', '英国', '瑞士', '美国'] as const;
+export type Country = (typeof COUNTRIES)[number];
+
+/** What a train is, by what it is there for or by what pulls it. */
+export type Family = '新干线' | '特急' | '通勤近郊' | '柴油车' | '机车牵引' | '动车组' | '高速列车' | '电力机车' | '内燃机车' | '蒸汽机车' | '地铁';
+
+/** Of some countries there are so many trains that the shed sorts them into groups, and shows one at a time. */
+export const GROUPS: Partial<Record<Country, readonly Family[]>> = {
   日本: ['新干线', '特急', '通勤近郊', '柴油车', '机车牵引'],
   中国: ['动车组', '电力机车', '内燃机车', '蒸汽机车', '地铁'],
-} as const;
-export type Country = keyof typeof RAILWAYS;
-export type Family = (typeof RAILWAYS)[Country][number];
-export const COUNTRIES = Object.keys(RAILWAYS) as Country[];
+};
 
 /** Seconds from rest to top speed, from top speed to rest, and for either force to build up. */
 export interface Pace {
@@ -88,6 +93,7 @@ export const PACE: Record<Family, Pace> = {
   柴油车: { start: 5.4, stop: 2.8, ease: 0.8 },
   机车牵引: HAULED_PACE,
   动车组: BULLET_PACE,
+  高速列车: BULLET_PACE,
   电力机车: HAULED_PACE,
   内燃机车: HAULED_PACE,
   蒸汽机车: HAULED_PACE,
@@ -105,6 +111,7 @@ export const MANNER: Record<Family, Manner> = {
   柴油车: { sway: 0.95, lean: 1.8, nod: 0.35, slack: 0 },
   机车牵引: HAULED_MANNER,
   动车组: BULLET_MANNER,
+  高速列车: BULLET_MANNER,
   电力机车: HAULED_MANNER,
   内燃机车: HAULED_MANNER,
   蒸汽机车: HAULED_MANNER,
@@ -117,12 +124,14 @@ export const mannerOf = ({ family, tilt }: TrainType): Manner =>
 
 export interface TrainType {
   id: string;
+  /** Somebody has brought it along. This is the type of ours that it runs and sounds like. */
+  like?: string;
   name: string;
   family: Family;
   /** Year it entered service. */
   since: number;
   maxSpeedKmh: number;
-  scale: 150 | 160;
+  scale: 148 | 150 | 160;
   /** A sentence or two for the card in the train shed. */
   about: string;
   /** Gap between coupled vehicles. */
@@ -132,14 +141,18 @@ export interface TrainType {
   /** How many vehicles a train may have; `usual` is what it starts with, `step` how many of them cannot be parted, and `runs` are the lengths of the real ones. */
   cars: { min: number; max: number; usual: number; step?: number; runs?: readonly Run[] };
   liveries: Livery[];
-  /** Of a train whose wagons can be chosen: what there is to choose from. */
+  /** Of a train whose wagons or coaches can be chosen: what there is to choose from. */
   goods?: Goods;
-  /** The vehicles of a train of `count`, front first. Behind an engine with goods wagons they are those of a load, if one is given. */
+  /** The vehicles of a train of `count`, front first. Behind an engine they are those of a load, if one is given. */
   units(count: number, load?: readonly string[]): Unit[];
   /** What it can be coupled to, if the real one ever was. */
   couples?: Coupling;
   /** Of trains that two engines pulled at times: how many vehicles one of them is, and the gap that two of them leave between them. */
   pairs?: { engine: number; gap: number };
+  /** The gaps that its engine leaves to others of its like at its front and at its rear, where its own train does not show that: it may be coupled to anything. */
+  ends?: readonly [front: number, rear: number];
+  /** There is a model of each of its coaches with its tail lamps on, for where it is the last one. */
+  lamps?: true;
 }
 
 /** How the real trains of a type were coupled to others. */
@@ -163,11 +176,15 @@ export interface Coupling {
   nose?: readonly [off: number, half: number, back?: number];
 }
 
-/** Whose trains a group has. */
-export const countryOf = (family: Family): Country => COUNTRIES.find((c) => (RAILWAYS[c] as readonly Family[]).includes(family))!;
+/** Trains that an engine pulls, which is at their front. */
+export const HAULED: readonly Family[] = ['机车牵引', '电力机车', '内燃机车', '蒸汽机车'];
+/** Whether a train can be taken apart. Of one that somebody has brought along nobody knows that, unless it is an engine for the wagons that there are. */
+export const isHauled = ({ family, like, goods }: TrainType): boolean => !!goods || (like === undefined && HAULED.includes(family));
+/** Whether a model is that of an engine or of a part of one. */
+export const isEngine = (model: string): boolean => /^(engine|second|tender|half|own-)/.test(model);
 
 /** Whether it is one of the fast ones, whose driving cars taper to a long nose. */
-export const streamlined = ({ family }: TrainType): boolean => family === '新干线' || family === '动车组';
+export const streamlined = ({ family }: TrainType): boolean => family === '新干线' || family === '动车组' || family === '高速列车';
 
 /** The same vehicle with its other end in front. */
 export const turnRound = (unit: Unit): Unit => ({
@@ -200,10 +217,25 @@ export const formed = (cab: Unit, between: Record<number, Unit[]>, last = cab) =
 const LONG = '-long';
 /** The model of a driving car whose front is open, with another one coupled to it. */
 export const OPEN = '-coupled';
+/** The model of a coach that is the last of its train, with its tail lamps on at the end that trails. It has the same drawings as the others. */
+const LAST = '-last';
+/** The same of one that has been turned round, whose lamps are at its other end. */
+const LAST_TURNED = '-last-turned';
+/** The end of a coach that has its lamps on because nothing is coupled to it: the one that leads (1), the other one (-1), or neither. */
+export type Lit = 1 | 0 | -1;
+export const litEnd = (model: string): Lit => (model.endsWith(LAST) ? -1 : model.endsWith(LAST_TURNED) ? 1 : 0);
+/** The models of a coach with its lamps on. */
+export const litModels = (model: string): string[] => [model + LAST, model + LAST_TURNED];
+/** The same coach as the last of its train. */
+export const lastOne = (unit: Unit): Unit => ({ ...unit, model: unit.model + (unit.turned ? LAST_TURNED : LAST) });
+/** Coaches in a row, the last of which has its lamps on. */
+export const lampsOn = (units: readonly Unit[]): Unit[] => units.map((unit, i) => (i === units.length - 1 ? lastOne(unit) : unit));
+/** A coach with its lamps off. */
+export const unlit = (model: string): string => model.replace(/-last(-turned)?$/, '');
 export const isLong = (model: string): boolean => model.endsWith(LONG);
 export const isOpen = (model: string): boolean => model.endsWith(OPEN);
 /** A model without what has been added to its name. */
-export const plainModel = (model: string): string => model.replace(LONG, '').replace(OPEN, '');
+export const plainModel = (model: string): string => [LONG, OPEN].reduce((name, added) => name.replace(added, ''), unlit(model));
 
 /** The same trains, but from a length of `from` on they are of the kind that looks a little different. */
 export const otherwiseFrom = (from: number, units: (count: number) => Unit[]) => (count: number): Unit[] =>

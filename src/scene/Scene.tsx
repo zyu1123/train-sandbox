@@ -1,21 +1,30 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useState } from 'react';
 import { expose } from '../app/debug';
+import { useAir } from '../app/air';
 import { useStore } from '../app/store';
 import { t } from '../lang';
+import { AirMover } from './Air';
 import { CameraRig, LENS, VIEWS } from './camera/CameraRig';
+import { AreaLayer } from './carry/AreaLayer';
 import { CarryLayer } from './carry/CarryLayer';
+import { LiftLayer } from './carry/LiftLayer';
 import { Clockwork } from './Clockwork';
+import { AIR } from './drawing/air';
 import { InkPass } from './drawing/InkPass';
+import { lamplight } from './drawing/lamplight';
 import { usePace } from './drawing/pacing';
 import { GRADES } from './drawing/quality';
 import { sheets } from './drawing/sheets';
 import { workshop } from './drawing/workshop';
+import { Falling } from './Falling';
 import { running } from './fleet/running';
+import { Joints } from './fleet/Joints';
 import { TagMover } from './fleet/TagMover';
 import { Trains } from './fleet/TrainView';
 import { Hearing } from './Hearing';
 import { PortraitStudio } from './portraits/PortraitStudio';
+import { Roads } from './roads/Roads';
 import { Crossings } from './scenery/Crossings';
 import { Scenery } from './scenery/Scenery';
 import { Signals } from './signals/Signals';
@@ -88,25 +97,31 @@ export function Scene() {
         // the screen's own pixels, or fewer if the computer cannot keep up
         dpr={[0.5, fineness]}
         camera={{ ...LENS, far: 60000, position: VIEWS.angled }}
-        onCreated={({ get }) => expose({ three: get, running, usePace })}
+        onCreated={({ get }) => expose({ three: get, running, usePace, AIR, lamplight, useAir })}
         onPointerLeave={pointerLeft}
       >
         <Clockwork>
           <Workshop />
           <Light />
+          <AirMover />
+          <Falling />
           <Table />
           <SizeHandles />
           <Tracks />
           <Turntables />
           <Scenery />
+          <Roads />
           <Crossings />
           <Signals />
           <BuildLayer />
           <BrushLayer />
           <CarryLayer />
+          <AreaLayer />
+          <LiftLayer />
           <Shown />
           <Trains />
           <CameraRig />
+          <Joints />
           <TagMover />
           <SymbolMover />
           <PinMover />

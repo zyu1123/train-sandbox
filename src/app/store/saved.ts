@@ -2,10 +2,12 @@ import { type Layout, buildTopology } from '../../core/layout';
 import { holding } from '../../core/resize';
 import { SAMPLES } from '../../core/samples';
 import { type SaveData, type Unreadable, parseFile, parseSave } from '../../core/save';
-import { standBack } from '../../core/scenery';
+import { isOwn, standBack } from '../../core/scenery';
 import { placeOf } from '../../core/turntable';
+import { trainType } from '../../data/trains';
+import { typesIn } from '../../data/trains/row';
 import { t } from '../../lang';
-import { MOST_TRAINS, normalSpec, sim, trainLength } from '../fleet';
+import { MOST_LOOSE, MOST_TRAINS, canGo, isLoose, normalSpec, sim, trainLength } from '../fleet';
 import { seal } from './shelf';
 import type { Mode, Origin, State } from './state';
 import { type Table, putThose, setTable, toast } from './table';
@@ -32,18 +34,25 @@ export function saveOf(s: State): SaveData {
   };
 }
 
+/** A train that somebody has brought along may not be here. Nothing takes its place then, for whatever that were, it would be written down in place of it. */
+const isHere = ({ spec: { type, row } }: SaveData['trains'][number]): boolean => [type, ...typesIn(row ?? [])].every((id) => !isOwn(id) || trainType(id).id === id);
+
 /** Put a table up as it was written down. One from an earlier version is brought up to what this one expects. */
 export function tableFrom(data: SaveData): Table {
   const { pieces, terrain } = data;
   const scenery = standBack(data.scenery, pieces);
   const layout: Layout = { pieces, scenery, board: holding({ board: data.board, pieces, scenery }), ...(terrain && { terrain }) };
   const topo = buildTopology(layout);
+  const here = data.trains.filter(isHere);
+  const [numbered, loose] = [here.filter(({ id }) => !isLoose(id)).slice(0, MOST_TRAINS), here.filter(({ id }) => isLoose(id)).slice(0, MOST_LOOSE)];
   const trains = putThose(
     topo,
-    data.trains.slice(0, MOST_TRAINS).map(({ id, route, front, direction, spec: saved }) => {
+    [...numbered, ...loose].flatMap(({ id, route, front, direction, spec: saved }) => {
       const spec = normalSpec(saved);
-      return { train: { id, spec, throttle: 0, direction }, at: { route, front, length: trainLength(spec) } };
+      // those without an engine have letters, and nobody else has
+      return canGo(spec) === isLoose(id) ? [] : [{ train: { id, spec, throttle: 0, direction }, at: { route, front, length: trainLength(spec) } }];
     }),
+    data.switches,
   );
   const chosen = trains.find(({ id }) => id === data.chosen) ?? trains[0];
   return { layout, topo, switches: data.switches, held: data.held, trains, chosen: chosen?.id ?? null, boxed: normalSpec(data.boxed) };

@@ -132,6 +132,6 @@ describe('the list of samples', () => {
 
   it('has signals where trains share a line, and none where they are shown in the cab or where there is hardly room for one train', () => {
     const signalled = SAMPLES.filter((s) => s.build().layout.scenery.some(({ kind }) => kind.startsWith('signal'))).map(({ id }) => id);
-    expect(signalled.sort()).toEqual(['branch', 'eight', 'flyover', 'hub', 'old-town', 'town', 'valley', 'yard']);
+    expect(signalled.sort()).toEqual(['alps', 'branch', 'eight', 'flyover', 'hub', 'old-town', 'red-rock', 'town', 'valley', 'yard']);
   });
 });

@@ -1,7 +1,7 @@
 import { parseSync } from 'vite';
 import { MADE_BEDS, PIECES, type System, getDef, madeId } from '../core/pieces';
 import { SAMPLES } from '../core/samples';
-import { COUNTRIES, RAILWAYS, SIDINGS, TRAINS } from '../data/trains';
+import { COUNTRIES, GROUPS, SIDINGS, TRAINS } from '../data/trains';
 import { classOf } from '../ui/labels';
 import { SHELVES } from '../ui/scenery';
 import { trackName } from '../ui/trackNames';
@@ -16,7 +16,7 @@ const TRACK = [
   ...(Object.keys(MADE_BEDS) as System[]).flatMap((system) => MADE_BEDS[system].flatMap((bed) => [getDef(madeId(system, { length: 100 }, bed)), getDef(madeId(system, { radius: 280, angle: 30 }, bed))])),
 ].map((def) => trackName(def)[0]);
 const SCENERY = SHELVES.flatMap(({ parts }) => parts.flatMap(({ name, detail = '' }) => [name, detail]));
-const SHED = [...COUNTRIES, ...COUNTRIES.flatMap((country) => RAILWAYS[country]), ...SIDINGS];
+const SHED = [...COUNTRIES, ...COUNTRIES.flatMap((country) => GROUPS[country] ?? []), ...SIDINGS];
 const TYPES = TRAINS.flatMap((type) => [
   ...[type.name, classOf(type), type.about],
   ...type.liveries.map(({ name }) => name),
@@ -26,7 +26,7 @@ const GOODS = TRAINS.flatMap(({ goods }) => (goods ? [...goods.makeUps.map(({ na
 
 /** The headings of a language file, and what is under each of them: what is said in some files, or what is in a table. */
 const HEADINGS: readonly [heading: string, from: RegExp, table?: readonly string[]][] = [
-  ['顶栏和设置 · top bar and settings', /^ui\/(TopBar|Settings|Sound)\./],
+  ['顶栏和设置 · top bar and settings', /^ui\/(TopBar|Settings|Sound|Weather)\./],
   ['底部的操作提示 · hints at the bottom', /^ui\/HintBar\./],
   ['弹出的消息 · messages', /^(app\/|ui\/(horn|useKeyboard)\.)/],
   ['控制器 · controller', /^ui\/(Controller|CarsStepper|TrainNumbers)\./],
@@ -34,6 +34,7 @@ const HEADINGS: readonly [heading: string, from: RegExp, table?: readonly string
   ['轨道零件 · pieces of track', /^$/, TRACK],
   ['场景 · scenery', /^$/, SCENERY],
   ['车库 · train shed', /^ui\/shed\//, SHED],
+  ["自己的模型 · models of one's own", /^(ui|scene)\/own\//],
   ['布局 · layouts', /^ui\/layouts\//],
   ['示例布局 · sample layouts', /^$/, SAMPLES.flatMap(({ name, about }) => [name, about])],
   ['清单与检查 · parts list and check', /^ui\/ledger\//],
@@ -46,7 +47,7 @@ const HEADINGS: readonly [heading: string, from: RegExp, table?: readonly string
 
 /** The code in which something is said. That of the tables is not in here, nor what is painted on the models. */
 const CODE: Record<string, string> = import.meta.glob(
-  ['../{app,ui,lang}/**/*.{ts,tsx}', '../scene/*.tsx', '../main.tsx', '../../desktop/*.ts', '!**/*.test.ts', '!./gather.ts', '!../ui/{scenery/*,trackNames.ts}'],
+  ['../{app,ui,lang}/**/*.{ts,tsx}', '../scene/*.tsx', '../scene/own/*.ts', '../main.tsx', '../../desktop/*.ts', '!**/*.test.ts', '!./gather.ts', '!../ui/{scenery/*,trackNames.ts}'],
   { query: '?raw', import: 'default', eager: true },
 );
 
@@ -84,8 +85,8 @@ function heard(name: string, code: string): { said: string[]; loose: string[] } 
   return { said, loose };
 }
 
-/** Everything that is said, under its headings and each text once, and what is written in Chinese somewhere else in the code. */
-export function gather(): { texts: Map<string, string[]>; loose: string[] } {
+/** Everything that is said, under its headings and each text once; what is said where no heading looks; and what is written in Chinese somewhere else in the code. */
+export function gather(): { texts: Map<string, string[]>; strays: string[]; loose: string[] } {
   const files = Object.entries(CODE).map(([path, code]) => ({ name: path.replace(/^(\.\.\/)+|^\.\//, (way) => (way === './' ? 'lang/' : '')), ...heard(path, code) }));
   const had = new Set<string>();
   const texts = new Map(
@@ -94,5 +95,6 @@ export function gather(): { texts: Map<string, string[]>; loose: string[] } {
       return [heading, here.filter((text) => text && !had.has(text) && had.add(text))];
     }),
   );
-  return { texts, loose: files.flatMap(({ loose }) => loose) };
+  const strays = files.flatMap(({ said }) => said).filter((text) => text && !had.has(text));
+  return { texts, strays, loose: files.flatMap(({ loose }) => loose) };
 }

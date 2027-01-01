@@ -49,6 +49,13 @@ describe('gaps', () => {
     }
   });
 
+  it('is no less steep there than the line is', () => {
+    const track = new Track();
+    track.line(pose(-800, 0), 'S280 S140+*4 HS140', 95);
+    const layout = tableWith(track.pieces);
+    for (const piece of layout.pieces.slice(1, 5)) expect(names(without(layout, [piece]).gaps[0].mend)).toEqual([piece.def]);
+  });
+
   it('takes two parts for it, or three straight ones, but no more than it has to', () => {
     const layout = oval('S280 S158.5 S70 S33');
     const [, a, b, c, curve] = layout.pieces;

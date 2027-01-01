@@ -64,6 +64,15 @@ describe('track made to measure', () => {
     // but no steeper than anything else does
     expect(lead(pose(150, 4, 0, 9)).wanted).toBeNull();
   });
+
+  it('is as steep as the line on either side of it, or as what somebody holds there', () => {
+    // two straights that climb by 80 thousandths, and between them there is room for the same
+    expect(names(lead(pose(150, 0, 0, 22.4 + 12), 'S280^22.4').wanted)).toEqual(['OS150^12']);
+    expect(lead(pose(150, 0, 0, 22.4 + 16), 'S280^22.4').wanted).toBeNull();
+    const { topo, a, b } = twoEnds(pose(150, 0, 0, 12));
+    expect(fitted(topo, a, b)).toBeNull();
+    expect(names(fitted(topo, a, b, 0.08))).toEqual(['OS150^12']);
+  });
 });
 
 describe('a gap that has no room for anything', () => {

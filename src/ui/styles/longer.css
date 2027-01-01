@@ -70,21 +70,27 @@
   }
 
   /* dials below each other, and figures to be written, have their names in one column */
-  :is(.slip, .size-slip, .own-track) {
+  :is(.slip, .size-slip, .own-track, .slope, .follows) {
     display: grid;
     grid-template-columns: fit-content(50%) 1fr auto;
   }
 
-  .own-track {
+  :is(.own-track, .slope, .follows) {
     grid-template-columns: auto 26px 1fr 26px auto;
   }
 
-  :is(.slip, .size-slip, .own-track) > * {
+  :is(.slip, .size-slip, .own-track, .slope, .follows) > * {
     grid-column: 1 / -1;
   }
 
-  :is(.volume, .volume.length, .figure) {
+  :is(.slip, .size-slip, .own-track, .slope, .follows) > :is(.volume, .volume.length, .figure) {
     grid-template-columns: subgrid;
+  }
+
+  /* a model of one's own: what is said about it stands below its name, not beside it */
+  .own-line {
+    grid-template-columns: 1fr;
+    gap: 0;
   }
 
   .shelf-names {

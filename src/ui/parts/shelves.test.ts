@@ -52,7 +52,8 @@ describe('the box of track', () => {
     expect(describePiece(getDef('C280-45'))).toMatchObject({ name: '曲线 R280 45°', detail: '1851', model: 'C280-45' });
     expect(describePiece(getDef('TB280-blue'))).toMatchObject({ name: '桁架桥 280', model: '3030' });
     expect(describePiece(getDef('TN280'))).toEqual({ name: '隧道 280', detail: '长 280 mm' });
-    expect(describePiece(getDef('S280^-10')).name).toBe('直线 280（下坡 10 mm）');
+    expect(describePiece(getDef('S280^-10')).name).toBe('直线 280（下坡 10 mm，36‰）');
+    expect(describePiece(getDef('S140^11.2')).name).toBe('直线 140（上坡 11.2 mm，80‰）');
   });
 
   it('says whose size a part has, or that nobody sells it', () => {

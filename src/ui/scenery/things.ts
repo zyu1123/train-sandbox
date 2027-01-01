@@ -8,6 +8,7 @@ const BETWEEN = '移到两条平行的直线轨道中间，宽度会自动合适
 const JOINED = '一段接一段，靠近另一段的头上会自动接上';
 const ROAD = '首尾相接，靠近路的尽头会自动接上';
 const DRIVES = '移到路上会自动开进车道';
+const OWN = '点一下开头，再一处一处点下去，路自己弯过去；点最后那一点或按 Enter 画完。碰到别的路会接成路口，能横穿平放的轨道';
 
 export const STATION: readonly SceneryLabel[] = [
   { kind: 'platform', name: '站台', detail: BESIDE },
@@ -48,6 +49,10 @@ export const RAILWAY: readonly SceneryLabel[] = [
 ];
 
 export const ROADS: readonly SceneryLabel[] = [
+  { kind: 'road-own', name: '自由马路', detail: `两车道。${OWN}` },
+  { kind: 'lane-own', name: '自由小路', detail: `一车道宽。${OWN}` },
+  { kind: 'dirt-own', name: '自由土路', detail: `两道车辙。${OWN}` },
+  { kind: 'path-own', name: '自由步道', detail: `给人走的。${OWN}` },
   { kind: 'road', name: '道路', detail: `140 mm，${ROAD}` },
   { kind: 'road-short', name: '短道路', detail: `70 mm，${ROAD}` },
   { kind: 'road-walk', name: '斑马线', detail: `70 mm，${ROAD}` },

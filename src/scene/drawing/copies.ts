@@ -170,11 +170,16 @@ export class Copies {
 
   private another(level: number): Alike {
     const { material } = this.model;
-    const mesh = crowdMesh(this.levels.list[level].geometry, FOR_MANY.get(material) ?? material, this.room);
+    const mesh = crowdMesh(this.levels.list[level].geometry, this.sheet?.forMany ?? FOR_MANY.get(material) ?? material, this.room);
     mesh.count = 0;
     mesh.boundingSphere = this.round;
     this.group.add(mesh);
     return { mesh, which: new Uint32Array(this.room) };
+  }
+
+  /** Where each of the copies is, as a matrix that begins at this place in the list. */
+  each(tell: (places: ArrayLike<number>, from: number) => void): void {
+    for (let i = 0; i < this.count; i++) tell(this.all.instanceMatrix.array, i * 16);
   }
 
   /** Which copy it is that one of these meshes draws in such a place. Nobody knows if there are others since the last picture. */

@@ -1,12 +1,12 @@
 import { type Train, type TrainSpec, powerOf, sim } from '../../app/fleet';
-import { useStore } from '../../app/store';
+import { tableSeen, useStore } from '../../app/store';
 import type { SceneryItem } from '../../core/layout';
 import { clamp } from '../../core/math';
 import { type PieceDef, isSteel } from '../../core/pieces';
 import { PLATFORM_GAP, footprintDistance, getSceneryDef, sortOf } from '../../core/scenery';
 import { groundOf } from '../../core/terrain/ground';
 import { type CarPose, poseOnRoute } from '../../core/train';
-import { type TrainType, type Unit, driveOf, modelSpeedToKmh, plainModel, trainType } from '../../data/trains';
+import { HAULED, type TrainType, type Unit, driveOf, modelSpeedToKmh, plainModel, roleOf, streamlined, trainType } from '../../data/trains';
 import type { Clock } from '../clock';
 import { type Ears, type Heard, type Spot, hear, hearAll } from '../hearing';
 import type { Mixer } from '../mixer';
@@ -77,11 +77,10 @@ const SOFTLY = 0.55;
 
 /** Trains from before this had blocks of iron for brakes, and doors that nobody was warned of. */
 const OLD = 1990;
-/** The coaches behind an engine have doors that are opened by hand. */
-const PULLED = ['机车牵引', '电力机车', '内燃机车', '蒸汽机车'];
-const FANS: Partial<Record<TrainType['family'], number>> = { 新干线: 0.07, 动车组: 0.07, 电力机车: 0.11, 内燃机车: 0.05, 特急: 0.025, 通勤近郊: 0.022, 地铁: 0.03 };
+const FANS: Partial<Record<TrainType['family'], number>> = { 新干线: 0.07, 动车组: 0.07, 高速列车: 0.07, 电力机车: 0.11, 内燃机车: 0.05, 特急: 0.025, 通勤近郊: 0.022, 地铁: 0.03 };
 
-const doorsOf = ({ family, since }: TrainType): Doors => (PULLED.includes(family) ? null : since < OLD ? 'air' : 'chime');
+/** The coaches behind an engine have doors that are opened by hand. */
+const doorsOf = (type: TrainType): Doors => (HAULED.includes(type.family) || driveOf(type).slam ? null : type.since < OLD ? 'air' : 'chime');
 
 /** All that a train of this type may be heard of, what goes on all the time first. */
 export function soundsOf(type: TrainType): (LoopName | SoundName)[] {
@@ -109,6 +108,9 @@ export function soundsOf(type: TrainType): (LoopName | SoundName)[] {
 function works(type: TrainType, { model, of }: Unit): boolean {
   const { motors, diesel, steam } = driveOf(of ? trainType(of.type) : type);
   const kind = plainModel(model);
+  // of one that a player has brought along nobody knows more than that its front goes
+  const role = roleOf(kind);
+  if (role) return role === 'head';
   return steam ? kind === 'engine' : [motors, diesel].some((by) => by && (!by.on || by.on.includes(kind)));
 }
 
@@ -167,7 +169,7 @@ export class TrainVoice {
     if (drive.motors || drive.mains) this.parts.push(new Motoring(drive, this.engine));
     if (drive.diesel) this.parts.push(new Engines(drive.diesel, this.engine));
     if (drive.steam && beat) this.parts.push(new Steaming(beat, this.engine, clock.at));
-    this.rolling = new Rolling(this.wheels, old && type.family !== '新干线', FANS[type.family] ?? 0);
+    this.rolling = new Rolling(this.wheels, old && !streamlined(type), FANS[type.family] ?? 0);
     this.stops = new Stops(this.wheels, doorsOf(type), old, !drive.steam);
     this.parts.push(this.rolling, this.stops);
   }
@@ -192,7 +194,7 @@ export class TrainVoice {
       asked: train.throttle,
     });
 
-    const hills = groundOf(useStore.getState().layout);
+    const hills = groundOf(tableSeen(useStore.getState()).layout);
     const isRoofed = (frame: PieceDef['frame'], { x, y, z }: Spot): boolean => frame === 'tunnel' || hills.hides(x, y, z);
     const own = aboard === train.id;
     const outside = (heard: Heard): Heard =>
@@ -217,7 +219,7 @@ export class TrainVoice {
     turn(this.engine, makers, OWN_WORKS, makers.length < 3);
     turn(this.wheels, cars, OWN_WHEELS);
     // an engine has its own horn, and all other trains have one at either end
-    const front = PULLED.includes(type.family) ? this.makers[0] : train.direction < 0 ? cars.length - 1 : 0;
+    const front = HAULED.includes(type.family) ? this.makers[0] : train.direction < 0 ? cars.length - 1 : 0;
     turn(this.horn, [cars[front]], OWN_HORN, true);
 
     this.rolling.bend = share(cars, ({ ground }) => ground.bend);
@@ -263,6 +265,12 @@ export class TrainVoice {
     const blast = new Blast(driveOf(this.type).horn, horn, seconds ? SOFTLY * HORN : HORN);
     if (seconds) horn.lasts(blast.end(horn.mixer.now + seconds));
     else this.blast = blast;
+  }
+
+  /** It is to be closed in a moment. */
+  fade(now: number): void {
+    this.blow(false);
+    for (const way of [this.engine, this.wheels, this.horn]) way.fade(now);
   }
 
   close(): void {

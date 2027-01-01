@@ -1,15 +1,20 @@
 import { type Board, holds } from '../board';
 import { HEADROOM } from '../conflict';
+import { isAmongPiers } from '../footing';
 import { type PlacedPiece, type SceneryItem, pieceTrace } from '../layout';
 import { compose, pose, seenFrom } from '../math';
 import { nearestOnPath } from '../path';
 import { type PieceDef, getDef, spacingOf, tightestOf } from '../pieces';
-import { type PierForm, piersOf } from '../piers';
+import { type GroundAt, LEVEL } from '../piers';
+import { besideCourse } from '../roads/course';
+import { type Drawn, courseFor, halfOf, hasSides, isDrawn, openEnds } from '../roads/drawn';
+import { LOW, trackWay } from '../roads/track';
 import { WATER } from '../terrain/field';
-import { type SceneryDef, TRACK_CLEARANCE, getSceneryDef } from './catalogue';
+import { type SceneryDef, TRACK_CLEARANCE, getSceneryDef, isBound } from './catalogue';
+import { type Ground, type Spot, cornersOf, distance, footprintDistance, groundsOf, overlap, patchesAt, reachOf } from './patches';
 import { PLATFORM_GAP } from './platforms';
 
-/** What ground an item takes, and whether it can stand where it is. */
+/** Whether an item can stand where it is. */
 
 /** On tighter curves than this the trains that get round them swing out further than on any other. */
 const TIGHT = 280;
@@ -36,87 +41,6 @@ export function roomByPlatform(def: PieceDef): number {
 }
 
 // ---------------------------------------------------------------------------
-// Patches of the table
-
-type Spot = [x: number, y: number];
-
-/** A round patch, or a rectangle by its middle, its half width and depth, and the cosine and sine of the way it is turned. */
-export interface Ground {
-  x: number;
-  y: number;
-  r: number;
-  w: number;
-  d: number;
-  c: number;
-  s: number;
-}
-
-/** What an item covers for something that is no higher than `passing`: only its feet, if that can go between them. */
-export function groundsOf({ kind, pose: { x, y, h } }: SceneryItem, passing = Infinity): Ground[] {
-  const { footprint: fp, feet } = getSceneryDef(kind);
-  if (fp.shape === 'circle') return [{ x, y, r: fp.r, w: 0, d: 0, c: 1, s: 0 }];
-  const [c, s] = [Math.cos(h), Math.sin(h)];
-  if (!feet || passing > feet.under) return [{ x, y, r: 0, w: fp.w / 2, d: fp.d / 2, c, s }];
-  return feet.on.map((foot) => ({ x: x + c * foot.x - s * foot.y, y: y + s * foot.x + c * foot.y, r: 0, w: foot.w / 2, d: foot.d / 2, c, s }));
-}
-
-/** From a spot to the edge of a patch; zero inside it. */
-export function distance({ x, y, r, w, d, c, s }: Ground, px: number, py: number): number {
-  const [dx, dy] = [px - x, py - y];
-  if (r) return Math.max(Math.hypot(dx, dy) - r, 0);
-  return Math.hypot(Math.max(Math.abs(c * dx + s * dy) - w, 0), Math.max(Math.abs(c * dy - s * dx) - d, 0));
-}
-
-const cornersOf = ({ x, y, w, d, c, s }: Ground): Spot[] => [[w, d], [-w, d], [-w, -d], [w, -d]].map(([a, b]): Spot => [x + c * a - s * b, y + s * a + c * b]);
-
-/** Do two rectangles overlap? Tested along the edge directions of both. */
-function rectsOverlap(a: Spot[], b: Spot[]): boolean {
-  for (const quad of [a, b]) {
-    for (let i = 0; i < 2; i++) {
-      const ax = quad[i + 1][0] - quad[i][0];
-      const ay = quad[i + 1][1] - quad[i][1];
-      const span = (pts: Spot[]) => {
-        const along = pts.map(([x, y]) => x * ax + y * ay);
-        return [Math.min(...along), Math.max(...along)];
-      };
-      const [aMin, aMax] = span(a);
-      const [bMin, bMax] = span(b);
-      // touching edges are allowed: platforms stand end to end
-      if (aMax <= bMin + 1e-6 || bMax <= aMin + 1e-6) return false;
-    }
-  }
-  return true;
-}
-
-function overlap(a: Ground, b: Ground): boolean {
-  if (a.r && b.r) return Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r;
-  if (a.r) return distance(b, a.x, a.y) < a.r;
-  if (b.r) return distance(a, b.x, b.y) < b.r;
-  return rectsOverlap(cornersOf(a), cornersOf(b));
-}
-
-/** Distance from a point on the table to an item's footprint; zero inside it. */
-export const footprintDistance = (item: SceneryItem, x: number, y: number): number => distance(groundsOf(item)[0], x, y);
-
-/** The corners of the ground an item covers, in table coordinates. Null if it is round. */
-export function groundCorners(item: SceneryItem): Spot[] | null {
-  const [ground] = groundsOf(item);
-  return ground.r ? null : cornersOf(ground);
-}
-
-const reaches = new Map<string, number>();
-
-/** The radius of a circle round the whole footprint, for quick rejection. */
-function reach({ kind }: SceneryItem): number {
-  let r = reaches.get(kind);
-  if (r === undefined) {
-    const fp = getSceneryDef(kind).footprint;
-    reaches.set(kind, (r = fp.shape === 'circle' ? fp.r : Math.hypot(fp.w, fp.d) / 2));
-  }
-  return r;
-}
-
-// ---------------------------------------------------------------------------
 // The track
 
 /** Is a spot between the two tracks of a piece that has two? */
@@ -127,16 +51,18 @@ function isBetween({ def, pose: at }: PlacedPiece, x: number, y: number): boolea
   return piece.paths.reduce((sum, path) => sum + nearestOnPath(path, own.x, own.y).dist, 0) < spacingOf(piece) + 1;
 }
 
-/** How far the foot of each sort of pier reaches. */
-const PIER_FOOT: Record<PierForm, number> = { post: 9, oval: 11, brick: 11, wide: 17, own: 18 };
 /** A viaduct is so thick, from the underside of the bed of its track to that of its beams. */
 const DECK = 7;
-/** What stands under a line leaves so much air below it. */
-const AIR = 3;
+/** What stands under a line leaves so much air below it: a lamp beside a road just fits under a viaduct. */
+const AIR = 2;
 
-/** Is a track high enough above an item that stands at `z` to pass over it? */
-const isOver = (height: number, track: PieceDef, z: number, def: SceneryDef): boolean =>
-  height >= HEADROOM + (track.depth ?? 0) && z + def.height + AIR <= height - (track.depth ?? DECK);
+/** Is a track high enough above an item that stands at `z` to pass over it, and over whoever comes along there? */
+const isOver = (height: number, track: PieceDef, z: number, { height: own, passes = 0 }: SceneryDef): boolean => z + Math.max(own, passes) + AIR <= height - (track.depth ?? DECK);
+
+/** What a track is to something that cannot be where it is: right on it, or above it and too `low`. */
+export type TrackInWay = 'track' | 'low';
+/** One that is so far above the ground is seen as a line above it. */
+const ABOVE = 10;
 
 /** Track that rails can be sunk into a road for: plain, and with nothing beside it but its bed. */
 const canBeCrossed = ({ kind, frame, half, cover }: PieceDef): boolean => (kind === 'straight' || kind === 'curve') && !frame && !half && !cover;
@@ -166,21 +92,60 @@ function isInWayOfRaised(item: SceneryItem, { level = 0, clearance = 0 }: Scener
   return isNear(groundsOf(item, height + HEADROOM), x, y, Math.max(TRACK_CLEARANCE, room));
 }
 
+/** A road leads over a track at no sharper an angle than this, and goes on for so much on the other side. */
+const [ACROSS, BEYOND_RAILS] = [(28 * Math.PI) / 180, 22];
+
+/** Does any track run along a drawn road, or stop it short? It may lead over rails that lie on the ground, and under whatever is high enough. */
+function trackOnRoad(road: Drawn, pieces: Iterable<PlacedPiece>, groundAt: GroundAt): TrackInWay | null {
+  const def = getSceneryDef(road.kind);
+  const [course, half] = [courseFor(road), halfOf(road.kind)];
+  let isLow = false;
+  for (const piece of pieces) {
+    const track = getDef(piece.def);
+    const { points, heights, cx, cy, radius } = pieceTrace(piece);
+    const clearance = Math.max(TRACK_CLEARANCE, roomFor(track));
+    if (besideCourse(course, cx, cy).dist > radius + half + clearance) continue;
+    for (let i = 0; i < heights.length; i++) {
+      const [x, y, height] = [points[2 * i], points[2 * i + 1], heights[i]];
+      // the road goes up and down with the ground, and that has been made to go by the track
+      const base = groundAt(x, y);
+      if (height <= base - HEADROOM || isOver(height, track, base, def)) continue;
+      const { dist, s, past, at } = besideCourse(course, x, y);
+      if (dist - half >= clearance) continue;
+      if (height - base > ABOVE) {
+        isLow = true;
+        continue;
+      }
+      if (Math.abs(height - base) > LOW || !canBeCrossed(track) || course.count < 2) return 'track';
+      // beyond the end of it the track may pass by, as it does anything else
+      if (past || Math.abs(Math.sin(trackWay(points, i) - course.h[at])) < Math.sin(ACROSS)) return 'track';
+      if (dist < 6 && Math.min(s, course.len - s) < BEYOND_RAILS) return 'track';
+    }
+  }
+  return isLow ? 'low' : null;
+}
+
 /**
  * Does any track run through, or too close to, an item? What is low enough may
- * stand under a line up in the air, between its piers, and what hangs on the
- * side of a viaduct may be over another line. The ground may be higher or lower
- * than the table there, by `base`.
+ * stand under a line up in the air, and what hangs on the side of a viaduct may
+ * be over another line. The ground may be higher or lower than the table there,
+ * by `base`, and a road goes by how high it is anywhere. The piers are another
+ * matter: see `footing`.
  */
-export function sceneryHitsTrack(item: SceneryItem, pieces: Iterable<PlacedPiece>, base = 0): boolean {
+export function trackInWay(item: SceneryItem, pieces: Iterable<PlacedPiece>, base = 0, groundAt: GroundAt = () => base): TrackInWay | null {
+  if (isDrawn(item)) return trackOnRoad(item, pieces, groundAt);
   const def = getSceneryDef(item.kind);
+  if (def.free) return null;
   const { x, y } = item.pose;
   const z = base + item.pose.z;
+  // what belongs to a track is as high as that, and so is what it stands on
+  const foot = isBound(def) ? z : base;
   const usual = isOnPlatform(item) ? BEHIND_THE_LINE : (def.clearance ?? TRACK_CLEARANCE);
-  const far = reach(item);
+  const far = reachOf(item);
   // a line on the ground may go where a train can go, and one in the air has to keep off all of it
   let low: Ground[] | undefined;
   let high: Ground[] | undefined;
+  let isLow = false;
   for (const piece of pieces) {
     const track = getDef(piece.def);
     let clearance = Math.max(usual, def.sort === 'platform' ? roomByPlatform(track) : roomFor(track));
@@ -190,26 +155,22 @@ export function sceneryHitsTrack(item: SceneryItem, pieces: Iterable<PlacedPiece
     low ??= groundsOf(item, HEADROOM);
     high ??= groundsOf(item);
     const crossed = def.through?.level && canBeCrossed(track);
-    let over = false;
     for (let i = 0; i < trace.points.length; i += 2) {
       const [px, py, height] = [trace.points[i], trace.points[i + 1], trace.heights[i / 2]];
-      if (height <= z - HEADROOM) continue;
-      if (isOver(height, track, z, def)) {
-        over = true;
-        continue;
-      }
-      if (crossed && height < 0.5 && inItsRails(item, def, px, py)) continue;
-      if (def.level ? isInWayOfRaised(item, def, track, px, py, height - z) : isNear(height < base + 0.5 ? low : high, px, py, clearance)) return true;
+      if (height <= z - HEADROOM || isOver(height, track, z, def)) continue;
+      if (crossed && Math.abs(height - z) < 0.5 && inItsRails(item, def, px, py)) continue;
+      if (!(def.level ? isInWayOfRaised(item, def, track, px, py, height - z) : isNear(height < foot + 0.5 ? low : high, px, py, clearance))) continue;
+      if (height - z <= ABOVE) return 'track';
+      isLow = true;
     }
-    if (over && piersOf(piece).some((pier) => high!.some((ground) => distance(ground, pier.x, pier.y) < PIER_FOOT[pier.form]))) return true;
   }
-  return false;
+  return isLow ? 'low' : null;
 }
 
 /** Would a piece of track run through, or too close to, any scenery? */
 export function trackHitsScenery(piece: PlacedPiece, scenery: Iterable<SceneryItem>): boolean {
   for (const item of scenery) {
-    if (sceneryHitsTrack(item, [piece])) return true;
+    if (trackInWay(item, [piece])) return true;
   }
   return false;
 }
@@ -217,10 +178,10 @@ export function trackHitsScenery(piece: PlacedPiece, scenery: Iterable<SceneryIt
 // ---------------------------------------------------------------------------
 // Each other
 
-/** Does one item stand on another: a boat on the water, somebody on a platform? */
+/** Does one item stand on another: a boat on the water, somebody on a platform? How high it is there is measured from the foot of the other. */
 const standsOn = (a: SceneryItem, b: SceneryItem): boolean => {
   const under = getSceneryDef(b.kind);
-  return !!getSceneryDef(a.kind).on?.includes(under.sort) && Math.abs(a.pose.z - b.pose.z - (under.top ?? 0)) < 0.5;
+  return !!getSceneryDef(a.kind).on?.includes(under.sort) && Math.abs(a.pose.z - (under.top ?? 0)) < 0.5;
 };
 
 /** How high an item stands above the table. That is what its pose says, unless somebody has changed the ground. */
@@ -233,12 +194,34 @@ function clearAbove(a: SceneryItem, b: SceneryItem, standing: Standing): boolean
   return mine < theirs ? mine + getSceneryDef(a.kind).height <= theirs : theirs + getSceneryDef(b.kind).height <= mine;
 }
 
+/** Is a drawn road joined to one that has been laid, at an end of that or in its side? */
+function isJoined(road: Drawn, laid: SceneryItem): boolean {
+  if (getSceneryDef(laid.kind).links?.sort !== 'road') return false;
+  const theirs = openEnds(laid);
+  return openEnds(road).some(({ x, y }) => theirs.some((end) => Math.hypot(end.x - x, end.y - y) < 1) || (hasSides(laid) && footprintDistance(laid, x, y) === 0));
+}
+
+/** Wider than this no column is. */
+const COLUMN = 8;
+
+/** Do two items need the same ground? The columns of a raised platform may stand in the open as the piers of its line do, but its stairs may not lead down there. */
+function shareGround(a: SceneryItem, b: SceneryItem): boolean {
+  const [mine, theirs] = [getSceneryDef(a.kind), getSceneryDef(b.kind)];
+  if (mine.level && theirs.open) return shareGround(b, a);
+  const [own, other] = [groundsOf(a, theirs.height), groundsOf(b, mine.height)];
+  const meet = (some: readonly Ground[], others: readonly Ground[]): boolean => some.some((one) => others.some((two) => overlap(one, two)));
+  if (!mine.open || !theirs.level) return meet(own, other);
+  return meet(patchesAt(a.pose, mine.open), other) || meet(own, other.filter(({ w, d }) => 2 * Math.max(w, d) > COLUMN));
+}
+
 /** Can neither of two items stand where it is because of the other? */
 export function inEachOthersWay(a: SceneryItem, b: SceneryItem, standing = ON_TABLE): boolean {
+  if (Math.hypot(a.pose.x - b.pose.x, a.pose.y - b.pose.y) > reachOf(a) + reachOf(b)) return false;
   const [mine, theirs] = [getSceneryDef(a.kind), getSceneryDef(b.kind)];
-  if (mine.crowds && theirs.crowds) return false;
-  const [own, other] = [groundsOf(a, theirs.height), groundsOf(b, mine.height)];
-  if (!own.some((one) => other.some((two) => overlap(one, two)))) return false;
+  if ((mine.crowds && theirs.crowds) || mine.free || theirs.free) return false;
+  // where two drawn roads meet they make a junction
+  if (isDrawn(a) ? isDrawn(b) || isJoined(a, b) : isDrawn(b) && isJoined(b, a)) return false;
+  if (!shareGround(a, b)) return false;
   return !standsOn(a, b) && !standsOn(b, a) && !clearAbove(a, b, standing);
 }
 
@@ -278,26 +261,24 @@ export const settled = (scenery: readonly SceneryItem[]): SceneryItem[] =>
     return z < item.pose.z ? { ...item, pose: { ...item.pose, z } } : item;
   });
 
-function insideBoard(item: SceneryItem, board: Board): boolean {
-  const [ground] = groundsOf(item);
-  return ground.r ? holds(board, ground.x, ground.y, ground.r) : cornersOf(ground).every(([x, y]) => holds(board, x, y));
-}
+const insideBoard = (item: SceneryItem, board: Board): boolean =>
+  (isDrawn(item) ? groundsOf(item) : groundsOf(item).slice(0, 1)).every((ground) => (ground.r ? holds(board, ground.x, ground.y, ground.r) : cornersOf(ground).every(([x, y]) => holds(board, x, y))));
 
-export type SceneryConflict = 'outside' | 'track' | 'scenery' | 'edge' | 'water';
+/** `pillar`: a pier of the line above it is there. */
+export type SceneryConflict = 'outside' | TrackInWay | 'pillar' | 'scenery' | 'edge' | 'water';
 
 /** Would an item that stands so high stand in the water, where it does not belong? */
 export const isInWater = ({ kind }: SceneryItem, z: number): boolean => z < WATER && !getSceneryDef(kind).on?.includes('water');
 
 /** Why an item cannot stand where it is, or null if it can. */
-export function sceneryConflict(item: SceneryItem, pieces: Iterable<PlacedPiece>, scenery: readonly SceneryItem[], board: Board, standing = ON_TABLE): SceneryConflict | null {
+export function sceneryConflict(item: SceneryItem, pieces: readonly PlacedPiece[], scenery: readonly SceneryItem[], board: Board, standing = ON_TABLE, groundAt = LEVEL): SceneryConflict | null {
   if (!insideBoard(item, board)) return 'outside';
   if (isInWater(item, standing(item))) return 'water';
-  if (sceneryHitsTrack(item, pieces, standing(item) - item.pose.z)) return 'track';
-  const far = reach(item);
+  const inWay = trackInWay(item, pieces, standing(item) - item.pose.z, groundAt);
+  if (inWay) return inWay;
+  if (isAmongPiers(item, { board, pieces, scenery }, groundAt)) return 'pillar';
   for (const other of scenery) {
-    if (other.id === item.id) continue;
-    if (Math.hypot(other.pose.x - item.pose.x, other.pose.y - item.pose.y) > far + reach(other)) continue;
-    if (inEachOthersWay(item, other, standing)) return 'scenery';
+    if (other.id !== item.id && inEachOthersWay(item, other, standing)) return 'scenery';
   }
   return overTheEdge(item, scenery) ? 'edge' : null;
 }

@@ -1,4 +1,4 @@
-import { type TrainType, type Unit, formed, lengthened, turnRound } from '../kinds';
+import { type Order, type TrainType, type Unit, formed, lengthened, picked, turnRound } from '../kinds';
 
 /** 24.825 m from one middle car to the next, 17.375 m between pivots; the driving car is 25.85 m long. */
 const CRH380B = (() => {
@@ -45,6 +45,23 @@ const CR200J = (() => {
   // the coach with the bar runs in the middle, the fifth vehicle of the nine that the real train has
   return (count: number): Unit[] => {
     const coaches = Array.from({ length: count - 2 }, (_, i) => (count > 3 && i === Math.floor((count - 2) / 2) ? bar : coach));
+    return [engine, ...coaches, turnRound(cab)];
+  };
+})();
+
+/** The same with bowed sides. Trains longer than nine have a second engine in the place of the control car, and most of their coaches have beds. */
+const CR200JC = (() => {
+  const engine: Unit = { model: 'engine', length: 122.95, width: 21, insets: [38.05, 22.05] };
+  const cab: Unit = { model: 'cab', length: 174.6, width: 21, insets: [38.65, 23.45] };
+  const car = (model: string): Unit => ({ model, length: 159.4, width: 21, insets: [23.45, 23.45] });
+  const long: Order = [
+    ['coach', 10], ['couchette', 10], ['couchette', 10], ['couchette', 10], ['couchette', 11], ['couchette', 13], ['couchette', 15], ['couchette', 17],
+    ['bar', 10], ['sleeper', 10], ['sleeper', 12], ['sleeper', 16], ['couchette', 10], ['couchette', 14], ['couchette', 18], ['coach', 10],
+  ];
+  return (count: number): Unit[] => {
+    if (count > 9) return [engine, ...picked(long, count).map(car), turnRound(engine)];
+    // the coach with the bar runs in the middle again
+    const coaches = Array.from({ length: count - 2 }, (_, i) => car(count > 3 && i === Math.ceil((count - 2) / 2) - 1 ? 'bar' : 'coach'));
     return [engine, ...coaches, turnRound(cab)];
   };
 })();
@@ -96,5 +113,23 @@ export const HARMONY: TrainType[] = [
     liveries: [{ id: 'green', name: '初代 绿底黄线', body: '#37a05c', number: 19 }],
     units: CR200J,
     couples: { with: [{ type: 'cr200j', cars: 9 }], end: 'rear', gap: 2, nose: [2.16, 3, 0.84] },
+  },
+  {
+    id: 'cr200jc',
+    name: 'CR200J-C 复兴号',
+    family: '动车组',
+    since: 2022,
+    maxSpeedKmh: 160,
+    scale: 160,
+    about: '鼓形车体的 CR200J，车身加宽到 3.36 米，2022 年 11 月起换成白车身、墨绿窗带的新涂装。短编组一头是动力车，一头是控制车；长编组两头都是动力车，中间大多是卧车。',
+    gap: 5,
+    cars: { min: 3, max: 18, usual: 5, runs: [{ cars: 9, note: '短编组，一动八拖' }, { cars: 18, note: '长编组，两动十六拖' }] },
+    liveries: [
+      { id: 'white', name: '白绿新涂装', body: '#1f7149', number: 324 },
+      { id: 'lancang', name: '澜沧号 老挝', body: '#2b478a', number: 401, most: 9, runs: [{ cars: 9 }] },
+      { id: 'inspection', name: '综合检测', body: '#d9b23f', number: 9101, most: 6, runs: [{ cars: 6 }] },
+    ],
+    units: CR200JC,
+    couples: { with: [{ type: 'cr200jc', cars: 9, own: ['white'] }], end: 'rear', most: 9, gap: 2, nose: [2.25, 2.76, 1.05] },
   },
 ];

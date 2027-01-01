@@ -82,6 +82,11 @@ export class Way {
     if (this.back.let(echo > 0, now)) this.mixer.echoes(now);
   }
 
+  /** Let it die away: nobody hears it any more when this has been closed a moment later. */
+  fade(now: number): void {
+    this.knobs.gain.turn(0, now);
+  }
+
   /** Play something there that is over by itself. */
   play(name: SoundName, how?: Omit<Play, 'heard' | 'echo'>): void {
     this.mixer.play(name, this.in, how);

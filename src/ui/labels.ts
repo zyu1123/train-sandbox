@@ -1,7 +1,9 @@
-import type { TrainSpec } from '../app/fleet';
+import { type TrainSpec, canGo, nameOfType } from '../app/fleet';
+import { gradientOf } from '../core/gradient';
 import type { Aspect } from '../core/interlocking';
-import { type PieceDef, type System, type Tint, getDef } from '../core/pieces';
-import { type Goods, type TrainType, makeUpOf, trainType } from '../data/trains';
+import { type PieceDef, type System, type Tint, getDef, steepnessOf } from '../core/pieces';
+import { type Goods, type TrainType, liveryOf, makeUpOf, trainType } from '../data/trains';
+import { type Row, enginesAt, enginesOf, wagonIn } from '../data/trains/row';
 import { t } from '../lang';
 import type { Choice } from '../scene/drawing/quality';
 import { isBridge, trackName } from './trackNames';
@@ -12,17 +14,34 @@ export const QUALITIES: Readonly<Record<Choice, string>> = { auto: t('自动'), 
 /** Only its class out of the name of a type. */
 export const classOf = ({ name }: TrainType): string => name.split(' ')[0].replace('新干线', '');
 /** What a type of train is called where there is little room. */
-export const shortName = (type: TrainType): string => t(classOf(type));
+export const shortName = (type: TrainType): string => (type.like === undefined ? t(classOf(type)) : type.name);
 
-/** What a train is called: by its type, or by those of both if it is made up of two. */
-export function trainName({ type: id, double, behind }: Pick<TrainSpec, 'type' | 'double' | 'behind'>, short = false): string {
-  const type = trainType(id);
-  const name = shortName(type);
-  if (behind) return behind.type !== id ? t('{name}＋{other}', { name, other: shortName(trainType(behind.type)) }) : short ? `${name}×2` : t('{name} 重联', { name });
-  return double ? t('{name} 双机', { name }) : short ? name : t(type.name);
+/** What wagons or coaches are called that stand somewhere without an engine: by what they are, if they are all the same. */
+function wagonsName(row: Row): string {
+  const [first, ...others] = new Set(row.map((block) => wagonIn(block)?.name));
+  if (others.length) return t('混编车厢');
+  return first === undefined ? t('客车') : t(first);
 }
 
-/** What a goods train is called after its wagons. */
+/** What a train is called: by its type, or by those of both if it is made up of two. */
+export function trainName({ type: id, double, behind, row }: Pick<TrainSpec, 'type' | 'double' | 'behind' | 'row'>, short = false): string {
+  const type = trainType(id);
+  const name = shortName(type);
+  if (row) {
+    if (!canGo({ type: id, livery: '', cars: 0, row })) return wagonsName(row);
+    const [[, other, third], engines] = [enginesOf(row), enginesAt(row).filter(Boolean).length];
+    if (third || engines > 2) return t('{name} 等 {n} 台机车', { name, n: engines });
+    if (other) return t('{name}＋{other}', { name, other: shortName(other === type ? enginesOf(row)[0] : other) });
+    if (engines > 1) return t('{name} 双机', { name });
+  }
+  if (behind) return behind.type !== id ? t('{name}＋{other}', { name, other: shortName(trainType(behind.type)) }) : short ? `${name}×2` : t('{name} 重联', { name });
+  return double ? t('{name} 双机', { name }) : short ? name : nameOfType(type);
+}
+
+/** The colour that stands for a train, in the ring round its number and on a plan. Wagons without an engine belong to nobody. */
+export const colourOf = (spec: TrainSpec): string => (canGo(spec) ? liveryOf(trainType(spec.type), spec.livery).body : '#a08f72');
+
+/** What a train is called after its wagons or coaches. */
 export const describeLoad = (goods: Goods, load: readonly string[]): string => (load.length ? t(makeUpOf(goods, load)?.name ?? '自编列车') : t('单机'));
 
 export interface PieceLabel {
@@ -49,8 +68,8 @@ export function describePiece(def: PieceDef): PieceLabel {
   const { rise, model, system, made } = def;
   // a piece on a slope is the same piece, and says which way it goes from its first end
   const flat = nameOf(def);
-  const mm = Math.abs(+(rise ?? 0).toFixed(1));
-  const name = !rise ? flat : rise > 0 ? t('{name}（上坡 {mm} mm）', { name: flat, mm }) : t('{name}（下坡 {mm} mm）', { name: flat, mm });
+  const slope = { name: flat, mm: Math.abs(+(rise ?? 0).toFixed(1)), n: gradientOf(steepnessOf(def)) };
+  const name = !rise ? flat : rise > 0 ? t('{name}（上坡 {mm} mm，{n}‰）', slope) : t('{name}（下坡 {mm} mm，{n}‰）', slope);
   if (!model) {
     const size = def.shed
       ? t('配{name}', { name: nameOf(getDef(def.shed.table)) })

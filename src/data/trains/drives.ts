@@ -45,16 +45,20 @@ export interface Diesel {
 /** The names of the horns and whistles. What they sound like is with the sounds. */
 export type HornName =
   | 'national' | 'engine' | 'bullet' | 'melody' | 'chord' | 'ginza' | 'tram' // Japan
-  | 'high' | 'low' | 'emu' | 'metro' // China
-  | 'd51' | 'c62' | 'qj' | 'rm'; // steam
+  | 'high' | 'low' | 'emu' | 'metro' // China, and most of the mainland of Europe
+  | 'twotone' | 'swiss' // Britain, and the Alps
+  | 'honk' | 'five' | 'k5la' // America
+  | 'd51' | 'c62' | 'qj' | 'rm' | 'a3' | 'a4' | 'bigboy' | 'gs4' | 'j3a'; // steam
 
 export interface Drive {
   horn: HornName;
   motors?: Motors;
   diesel?: Diesel;
   steam?: true;
-  /** Waves a second of the current in the wire, if it is an alternating one: the transformer hums at twice that. */
-  mains?: 50 | 60;
+  /** Its doors are opened by hand and slammed, like those of the coaches behind an engine. */
+  slam?: true;
+  /** Waves a second of the current in the wire, if it is an alternating one: the transformer hums at twice that. Some railways of old make their own. */
+  mains?: 16.7 | 25 | 50 | 60;
 }
 
 type Pulses = readonly [upTo: number, pulses: number];

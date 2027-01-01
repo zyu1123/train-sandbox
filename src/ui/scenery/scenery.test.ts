@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { SHELVES, sceneryName } from '.';
-import { SCENERY, isChinese, isInBoth } from '../../core/scenery';
+import { SCENERY, isEverywhere, regionOf } from '../../core/scenery';
 import { SIGNALS } from '../labels';
 
 const PARTS = SHELVES.flatMap(({ parts }) => parts);
 
 describe('the scenery in the parts box', () => {
-  it('has everything there is, but what there is in both countries only once. The signals lie with the track', () => {
+  it('has everything there is, but what there is all over the world only once. The signals lie with the track', () => {
     const kinds = new Set([...PARTS, ...SIGNALS].map(({ kind }) => kind));
-    expect([...kinds].sort()).toEqual(SCENERY.map(({ id }) => id).filter((kind) => !(isChinese(kind) && isInBoth(kind))).sort());
+    expect([...kinds].sort()).toEqual(SCENERY.map(({ id }) => id).filter((kind) => regionOf(kind) === 'japan' || !isEverywhere(kind)).sort());
   });
 
-  it('keeps what stands only in China together on one shelf, and nothing else there', () => {
-    for (const { name, parts } of SHELVES) expect([...new Set(parts.map(({ kind }) => isChinese(kind)))], name).toEqual([name === '中式']);
+  it('keeps what stands only in China together on one shelf, and nothing else there, and what stands only in Europe or America on another', () => {
+    const regions: Record<string, string> = { 中式: 'china', 欧美: 'west' };
+    for (const { name, parts } of SHELVES) expect([...new Set(parts.map(({ kind }) => regionOf(kind)))], name).toEqual([regions[name] ?? 'japan']);
   });
 
   it('has every kind on one shelf only', () => {
@@ -44,6 +45,7 @@ describe('the scenery in the parts box', () => {
     expect(sceneryName('car-cn', 'blue')).toBe('小汽车');
     expect(sceneryName('tower-cn', 'hotel')).toBe('酒店');
     expect(sceneryName('army-tank-cn', 'type59')).toBe('59式坦克');
-    for (const { id } of SCENERY.filter(({ id: kind }) => isChinese(kind))) expect(sceneryName(id, ''), id).not.toBe(id);
+    expect(sceneryName('tower-west', 'hotel')).toBe('酒店');
+    for (const { id } of SCENERY.filter(({ id: kind }) => regionOf(kind) !== 'japan')) expect(sceneryName(id, ''), id).not.toBe(id);
   });
 });

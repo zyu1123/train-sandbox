@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import { type Pose, clamp, compose, pose } from '../../core/math';
 import type { Ride } from '../../core/motion';
 import type { CarPose } from '../../core/train';
-import { type TrainType, type Unit, plainModel } from '../../data/trains';
+import { type TrainType, type Unit, isEngine, isHauled, plainModel } from '../../data/trains';
 import { Copies } from '../drawing/copies';
+import { lamplight } from '../drawing/lamplight';
 import { type Level, levelFor, levelsOf } from '../drawing/levels';
 import { TRACK, placeAt } from '../drawing/look';
 import { type View, Watched } from '../drawing/view';
-import { STOCK, type Stack } from '../trains';
-import { axlesOf, bogieFrame, type BogieStyle, setLamps, styleKey, wheelset } from '../trains/kit';
+import type { Stack } from '../trains';
+import { axlesOf, bogieFrame, type BogieStyle, hasLamps, lampsLit, setLamps, styleKey, wheelset } from '../trains/kit';
 import { type Body, clearOut, fetchBody, ownerOf } from './bodies';
 import { linkBetween } from './link';
+import { stockOf } from './stocks';
 
 interface Vehicle {
   body: THREE.Object3D;
@@ -21,6 +23,13 @@ interface Vehicle {
   /** What it is a copy of. */
   like: Body;
   gear?: (travelled: number) => void;
+}
+
+/** Vehicles that look the same and have nothing on them that moves or could be lit, like most wagons. They are drawn together, however many they are. */
+interface Alike {
+  which: number[];
+  /** The solids that each of them is made of, and where on it they are. */
+  parts: { copies: Copies; on: THREE.Matrix4 }[];
 }
 
 /** A vehicle is a little longer than from one end of its body to the other. */
@@ -59,20 +68,23 @@ function seatBody(body: THREE.Object3D, at: Pose, turned: boolean, lean: number,
   body.position.z -= s * pitch + c * lean;
 }
 
-/** All the bogies of one style in a train, which are drawn together: their frames, and their wheels. */
+/** All the bogies of one style in a train, which are drawn together: their frames, and their wheels, unless these are a part of the frame. */
 interface Trucks {
   axles: number[];
   wheel: number;
   frames: Copies | null;
-  wheels: Copies;
+  wheels: Copies | null;
   /** How far the wheels are seen to have turned, in radians. */
   turn: number;
   /** Which of the vehicle's trucks each of them is. */
   at: [vehicle: number, truck: number][];
 }
 
+/** Is there anybody in a vehicle, and light for them? Not in a goods wagon. */
+const isInhabited = ({ goods }: TrainType, model: string): boolean => !goods || /-(seat|sleeper|soft|diner)|compartment|open|diner|dome/.test(model);
+
 /** One end of a vehicle, `ahead` of the middle of its body. */
-const endOf = ({ body, climb }: CarPose, ahead: number): Pose => compose(body, { ...pose(ahead, 0), z: ahead * Math.sin(climb) });
+export const endOf = ({ body, climb }: CarPose, ahead: number): Pose => compose(body, { ...pose(ahead, 0), z: ahead * Math.sin(climb) });
 
 const holder = new THREE.Object3D();
 const matrix = new THREE.Matrix4();
@@ -81,6 +93,7 @@ const matrix = new THREE.Matrix4();
 export class TrainModel {
   readonly group = new Watched((view) => this.look(view));
   private readonly vehicles: Vehicle[];
+  private readonly alike: Alike[];
   /** Every chimney and exhaust on the train, and which vehicle it is on. */
   readonly stacks: (Stack & { vehicle: number })[];
   /** How far behind the front of the train each of its axles is. */
@@ -89,13 +102,25 @@ export class TrainModel {
   /** What is between two trains that are coupled, and which is the first vehicle behind it. */
   private readonly links: { part: THREE.Mesh; rear: number }[] = [];
   private travelled = 0;
+  /** There is somebody at either end of it who has the lamps there on. */
+  private readonly pulls: boolean;
+  /** Which of the vehicles have light behind their windows. That comes from a battery if there is no engine. */
+  private readonly lit: readonly boolean[];
+  /** What there is of light on it: behind the windows of every coach, and at its ends. */
+  private readonly lamps: Parameters<typeof lamplight.add>[0] = (put) => {
+    this.vehicles.forEach(({ body }, i) => {
+      const { elements } = body.matrixWorld;
+      lampsLit(body, (lamps) => put(lamps, elements));
+      const half = this.units[i].length / 2 - 12;
+      if (this.lit[i]) put([-half, 13.5, 0, 46, half, 13.5, 0, -1, 0.6, 0.5, 0.32, 0], elements);
+    });
+  };
 
-  constructor(
-    type: TrainType,
-    private readonly units: Unit[],
-    liveryId: string,
-  ) {
+  constructor(type: TrainType, private readonly units: Unit[], liveryId: string) {
+    this.pulls = !isHauled(type) || units.some(({ model }) => isEngine(model));
+    this.lit = units.map((unit) => isInhabited(ownerOf(type, liveryId, unit).type, unit.model));
     const styles = new Map<string, { style: BogieStyle; at: [number, number][] }>();
+    const alike = new Map<Body, number[]>();
     let head = 0;
     this.vehicles = units.map((unit, i) => {
       const { model, length, insets, trucks = [], gap = type.gap } = unit;
@@ -103,7 +128,7 @@ export class TrainModel {
       const owner = ownerOf(type, liveryId, unit);
       const like = fetchBody(owner, model);
       like.users++;
-      const [stock, kind] = [STOCK[owner.type.id], plainModel(model)];
+      const [stock, kind] = [stockOf(owner.type), plainModel(model)];
       stock.trucks(kind, owner.livery.id).forEach((style, k) => {
         if (!style) return;
         this.axles.push(...axlesOf(style).map((x) => head + pivots[k] - x));
@@ -114,26 +139,46 @@ export class TrainModel {
       });
       this.axles.push(...(stock.axles?.(kind) ?? []).map((x) => head + length / 2 - x));
       head += length + gap;
-      const body = like.model.clone();
-      this.group.add(body);
-      const part = unit.of && !units[i - 1].of && linkBetween(type, owner.type, units[i - 1].gap!);
+      const part = i && type.couples && unit.of && !units[i - 1].of ? linkBetween(type, owner.type, units[i - 1].gap!) : null;
       if (part) this.links.push({ part, rear: i });
-      return { body, parts: partsOf(body), reach: length / 2 + BEYOND, like, gear: stock.gear?.(kind, body) };
+      const body = like.model.clone();
+      const own = { reach: length / 2 + BEYOND, like, gear: stock.gear?.(kind, body) };
+      if (own.gear || hasLamps(body)) {
+        this.group.add(body);
+        return { body, parts: partsOf(body), ...own };
+      }
+      const others = alike.get(like);
+      if (others) others.push(i);
+      else alike.set(like, [i]);
+      return { body: new THREE.Object3D(), parts: [], ...own };
     });
+    this.alike = [...alike].map(([{ model }, which]) => ({
+      which,
+      parts: partsOf(model).map(({ mesh }) => {
+        mesh.updateMatrix();
+        const { geometry, material, matrix: on } = mesh;
+        return { copies: new Copies(this.group, { geometry, material: material as THREE.ShaderMaterial }, which.length), on };
+      }),
+    }));
     for (const { part } of this.links) this.group.add(part);
     clearOut();
     for (const { style, at } of styles.values()) {
-      const [axles, frame] = [axlesOf(style), bogieFrame(style)];
+      const [axles, frame, pair] = [axlesOf(style), bogieFrame(style), wheelset(style)];
       const frames = frame && new Copies(this.group, frame, at.length);
-      const wheels = new Copies(this.group, wheelset(style), at.length * axles.length);
+      const wheels = pair && new Copies(this.group, pair, at.length * axles.length);
       this.trucks.push({ axles, wheel: style.wheel, frames, wheels, turn: 0, at });
     }
-    this.stacks = units.flatMap((unit, vehicle) => (STOCK[ownerOf(type, liveryId, unit).type.id].stacks?.(plainModel(unit.model)) ?? []).map((stack) => ({ ...stack, vehicle })));
+    this.stacks = units.flatMap((unit, vehicle) => (stockOf(ownerOf(type, liveryId, unit).type).stacks?.(plainModel(unit.model)) ?? []).map((stack) => ({ ...stack, vehicle })));
   }
 
   /** Millimetres from one beat of a steam engine's exhaust to the next. */
   get beat(): number | undefined {
     return this.stacks.find(({ kind }) => kind === 'steam')?.beat;
+  }
+
+  /** It is on the table now, and not in somebody's hand or in a picture. */
+  lightUp(): void {
+    lamplight.add(this.lamps);
   }
 
   bodyOf(vehicle: number): THREE.Object3D {
@@ -144,13 +189,14 @@ export class TrainModel {
     return !!this.units[vehicle].turned;
   }
 
-  /** The leading end shows its headlights and the trailing one its tail lights. Cabs in between are dark. */
+  /** The leading end shows its headlights and the trailing one its tail lights. Cabs in between are dark, and so is whatever stands somewhere without an engine. */
   light(direction: 1 | -1): void {
     const last = this.vehicles.length - 1;
-    for (const { body } of this.vehicles.slice(1, -1)) setLamps(body, null);
-    setLamps(this.vehicles[0].body, direction > 0);
-    if (this.units[last].turned) setLamps(this.vehicles[last].body, direction < 0);
-    else setLamps(this.vehicles[last].body, direction < 0, 'rear-');
+    this.vehicles.forEach(({ body }, i) => {
+      const [ahead, behind] = this.isTurned(i) ? (['rear-', ''] as const) : (['', 'rear-'] as const);
+      setLamps(body, this.pulls && i === 0 ? direction > 0 : null, ahead);
+      setLamps(body, this.pulls && i === last ? direction < 0 : null, behind);
+    });
   }
 
   /** Put every part where it belongs once the train has come `travelled` millimetres, with its bodies as they ride. */
@@ -158,8 +204,18 @@ export class TrainModel {
     this.vehicles.forEach(({ body, gear }, i) => {
       const give = gear ? STIFF : 1;
       seatBody(body, poses[i].body, this.isTurned(i), (ride?.leans[i] ?? 0) * give, (ride?.pitch ?? 0) * give, poses[i].climb);
-      gear?.(travelled);
+      // one that stands the other way round goes backwards
+      gear?.(this.isTurned(i) ? -travelled : travelled);
     });
+    for (const { which, parts } of this.alike) {
+      which.forEach((vehicle, i) => {
+        const { body } = this.vehicles[vehicle];
+        body.updateMatrix();
+        body.matrixWorld.copy(body.matrix);
+        for (const { copies, on } of parts) copies.put(i, matrix.multiplyMatrices(body.matrix, on));
+      });
+      for (const { copies } of parts) copies.settle(which.length);
+    }
     for (const { part, rear } of this.links) {
       const [from, to] = [endOf(poses[rear], this.units[rear].length / 2), endOf(poses[rear - 1], -this.units[rear - 1].length / 2)];
       const long = Math.hypot(to.x - from.x, to.y - from.y);
@@ -176,19 +232,21 @@ export class TrainModel {
         holder.rotation.set(0, holder.rotation.y, poses[vehicle].slopes[truck], 'YZX');
         holder.updateMatrix();
         frames?.put(i, holder.matrix);
+        if (!wheels) return;
         axles.forEach((x, k) => {
           matrix.makeRotationZ(-trucks.turn).setPosition(x, wheel, 0).premultiply(holder.matrix);
           wheels.put(i * axles.length + k, matrix);
         });
       });
       frames?.settle(at.length);
-      wheels.settle(at.length * axles.length);
+      wheels?.settle(at.length * axles.length);
     }
   }
 
   /** Draw every part as finely as it has to be for where it is seen from. */
   private look(view: View): void {
     for (const { body: { position: { x, y, z } }, parts, reach, like } of this.vehicles) {
+      if (!parts.length) continue;
       const speck = view.speckAt(x, y, z, reach);
       if (speck < 0) continue;
       like.sheet?.seen(speck);
@@ -197,17 +255,20 @@ export class TrainModel {
         part.mesh.geometry = part.list[part.at].geometry;
       }
     }
+    for (const { parts } of this.alike) for (const { copies } of parts) copies.look(view);
     for (const { frames, wheels } of this.trucks) {
       frames?.look(view);
-      wheels.look(view);
+      wheels?.look(view);
     }
   }
 
   /** The bodies are shared, and stay for as long as they are in use. */
   dispose(): void {
+    lamplight.delete(this.lamps);
+    for (const { parts } of this.alike) for (const { copies } of parts) copies.dispose();
     for (const { frames, wheels } of this.trucks) {
       frames?.dispose();
-      wheels.dispose();
+      wheels?.dispose();
     }
     for (const { part } of this.links) part.geometry.dispose();
     for (const { like } of this.vehicles) like.users--;

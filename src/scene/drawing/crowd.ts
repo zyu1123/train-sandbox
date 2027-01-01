@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Pose } from '../../core/math';
 import type { Model } from './build';
 import { Copies } from './copies';
+import { lamplight } from './lamplight';
 import { placeAt } from './look';
 import { type View, Watched } from './view';
 
@@ -11,13 +12,17 @@ export interface Placed {
   model: Model;
   pose: Pose;
   fit?: THREE.Matrix4;
+  /** What is there in its place until there is a model of it. */
+  meanwhile?: Pick<Placed, 'model' | 'fit'>;
   /** Too thin for a shadow of its own to show. */
   flat?: boolean;
 }
 
+const isSameFit = ({ fit: a }: Placed, { fit: b }: Placed): boolean => a === b || (!!a && !!b && a.equals(b));
+
 /** Is it the same thing in the same place? */
 const isSame = (a: Placed, b: Placed): boolean =>
-  a === b || (a.id === b.id && a.fit === b.fit && a.pose.x === b.pose.x && a.pose.y === b.pose.y && a.pose.z === b.pose.z && a.pose.h === b.pose.h);
+  a === b || (a.id === b.id && a.pose.x === b.pose.x && a.pose.y === b.pose.y && a.pose.z === b.pose.z && a.pose.h === b.pose.h && isSameFit(a, b));
 
 /** Whatever is no further than this from the edge of the picture may have a part of it that is in there. */
 const REACH = 60;
@@ -44,16 +49,31 @@ export class Crowd {
   private view: View | null = null;
   /** For each model all the copies of it, and what each of them is. */
   private readonly kinds = new Map<Model, { copies: Copies; shown: Placed[] }>();
-  /** What cannot be shown yet, by its model. */
+  /** What cannot be shown yet, by its model, or is so only by what is there in its place. */
   private missing: [model: Model, alike: Placed[]][] = [];
+  private all: readonly Placed[] = [];
+  /** Where the lamps are on all these things. */
+  private readonly lamps: Parameters<typeof lamplight.add>[0] = (put) => {
+    for (const [model, { copies }] of this.kinds) {
+      const { lamps } = model.geometry.userData;
+      if (lamps) copies.each((places, from) => put(lamps, places, from));
+    }
+  };
 
   /** Show these things, as far as their models are there. The others wait for `more`. */
-  show(things: Placed[]): void {
+  show(things: readonly Placed[]): void {
+    this.all = things;
+    lamplight.add(this.lamps);
     const kinds = new Map<Model, Placed[]>();
-    for (const thing of things) {
+    const add = (thing: Placed): void => {
       const alike = kinds.get(thing.model);
       if (alike) alike.push(thing);
       else kinds.set(thing.model, [thing]);
+    };
+    for (const thing of things) {
+      add(thing);
+      const { meanwhile, model } = thing;
+      if (meanwhile && model.missing && !meanwhile.model.missing) add({ ...thing, fit: undefined, ...meanwhile, meanwhile: undefined });
     }
     for (const model of this.kinds.keys()) if (!kinds.has(model)) this.drop(model);
     this.missing = [];
@@ -63,16 +83,22 @@ export class Crowd {
     }
   }
 
-  /** Make one of the models that are not there yet, and show what looks like it: first of all what somebody looks at from near by, and last what is not in the picture. Returns whether there are others. */
-  more(): boolean {
-    let [first, least] = [0, Infinity];
-    for (const [i, [, alike]] of this.missing.entries()) {
+  /** Make one of the models that are not there yet, and show what looks like it: first of all what somebody looks at from near by, and last what is not in the picture. Returns whether there are others that can be made now, or that wait for something. */
+  more(): boolean | 'waiting' {
+    let [first, least, others] = [-1, Infinity, 0];
+    for (const [i, [model, alike]] of this.missing.entries()) {
+      if (model.missing === 'waiting') continue;
+      others++;
       const far = this.view ? nearest(alike, this.view) : Infinity;
-      if (far < least) [first, least] = [i, far];
+      if (first < 0 || far < least) [first, least] = [i, far];
     }
-    const [next] = this.missing.splice(first, 1);
-    if (next) this.put(...next);
-    return this.missing.length > 0;
+    if (first >= 0) {
+      const [model, alike] = this.missing.splice(first, 1)[0];
+      this.put(model, alike);
+      // something else may have been there in its place, or may be there now in the place of others
+      if (this.all.some(({ model: own, meanwhile }) => meanwhile && (own === model || meanwhile.model === model))) this.show(this.all);
+    }
+    return others > 1 || (this.missing.length > 0 && 'waiting');
   }
 
   private put(model: Model, alike: Placed[]): void {
@@ -113,6 +139,7 @@ export class Crowd {
   }
 
   dispose(): void {
+    lamplight.delete(this.lamps);
     for (const model of this.kinds.keys()) this.drop(model);
   }
 

@@ -7,13 +7,15 @@ import type { Aspect } from '../../core/interlocking';
 import type { Layout, PlacedPiece, SceneryItem, Topology, TrackPoint } from '../../core/layout';
 import type { Blocked } from '../../core/laying';
 import type { Pose } from '../../core/math';
-import { type SceneryConflict, isChinaAt } from '../../core/scenery';
+import type { Conflicts, End, Meeting, Motion, Part, Rest, Rides } from '../../core/moving';
+import { type Region, type SceneryConflict, regionAt } from '../../core/scenery';
 import type { Brush, Size, Spot } from '../../core/terrain/brush';
 import type { TrainState, TurnoutThrow } from '../../core/train';
-import { countryOf, trainType } from '../../data/trains';
+import { type Country, countryOf, trainType } from '../../data/trains';
 import type { Rake, Train, TrainSpec } from '../fleet';
 import type { Place } from './folder';
 import type { Kept } from './kept';
+import type { Begun } from './roads';
 
 /** What the store holds and what can be done with it. The doing is in the folder `actions`. */
 
@@ -30,6 +32,9 @@ export interface InHand extends Wish {
   variant: number;
 }
 
+/** What something is instead in other parts of the world, if there is anything like it there. */
+export type Abroad<T> = Readonly<Partial<Record<Region, T>>>;
+
 export type Tool =
   | { type: 'select' }
   /**
@@ -41,13 +46,55 @@ export type Tool =
   /**
    * Holding a piece of scenery; `rot` is the way it faces while it belongs to
    * nothing near by, and `turn` how many times it has been turned while it did.
-   * If it has a `china`, it is that instead wherever it is China.
+   * What is drawn from spot to spot goes on from one click to the next once it has `begun`.
    */
-  | (InHand & { type: 'scenery'; rot: number; turn: number; china?: InHand })
+  | (InHand & { type: 'scenery'; rot: number; turn: number; abroad?: Abroad<InHand>; begun?: Begun })
   /** Holding something to work on the ground with. */
   | { type: 'terrain'; brush: Brush }
   /** Holding everything that there is on the table, to move it. */
-  | { type: 'all' };
+  | { type: 'all' }
+  /** Picking out part of what is on the table, by drawing a frame round it. These are the names of what is picked out. */
+  | { type: 'area'; picked: readonly string[] }
+  | Lifted;
+
+/**
+ * Holding what has been picked up off the table, to put it down somewhere else
+ * on it. The table itself stays as it is until that is done, so that nothing
+ * can get lost: it is only shown without it meanwhile.
+ */
+export interface Lifted {
+  type: 'lift';
+  /** The names of what was picked up, all of it as it lay, and what goes along only because it stands on some of it or hangs there. */
+  picked: readonly string[];
+  part: Part;
+  rides: Rides;
+  /** Its ends, those of the rest that they could be joined to, and whether it was joined to that, or had its place beside something. */
+  ends: readonly End[];
+  open: readonly End[];
+  settled: boolean;
+  /** The thing that the mouse has hold of, if that is none of the track. */
+  lead: SceneryItem | null;
+  /** The very spot that the mouse has hold of, where that was. */
+  grip: Readonly<{ x: number; y: number; z: number }>;
+  /** How high above the table that thing stood, or the track lay there, and how high the ground was. */
+  foot: number;
+  bed: number;
+  /** How high the lowest of it was that is not as high as the ground is anyway. */
+  low: number;
+  /** How far it has been turned since while it was joined to nothing, and how many times while it had its place beside something. */
+  rot: number;
+  turn: number;
+  /** The trains that stand on it, which go along. */
+  trains: readonly number[];
+  /** The table that it was picked up from. It is back there once the layout is another one: ask `liftedNow`. */
+  from: Layout;
+  /** What is left on the table meanwhile. */
+  rest: Rest;
+  layout: Layout;
+  topo: Topology;
+  /** What was in hand before that, and is so again afterwards. */
+  back: Tool;
+}
 
 /** The piece of track under the cursor that a click would put down. */
 export interface Ghost {
@@ -61,6 +108,8 @@ export interface Ghost {
   blocked: Blocked | null;
   /** Its far end all but meets another one. If the track does not give way so far, what is `cut` to measure would meet it. */
   closing: (Closing & { cut: Wanted[] | null }) | null;
+  /** It is the last of a slope, which has come up to the top of a hill with it. */
+  ends: boolean;
 }
 
 /** The piece of scenery under the cursor that a click would put down. */
@@ -69,6 +118,29 @@ export interface PropGhost {
   /** Standing beside the track or joined to its like, rather than wherever the cursor is. */
   snapped: boolean;
   blocked: SceneryConflict | null;
+  /**
+   * It is a road that is drawn from spot to spot. A click here begins it, or has it `go` on to this spot, or `end`
+   * where it has got to, if there is any of it yet: else it has to `stay` in the hand. Or one of its spots is being
+   * pulled. The trees that it `clears` have to go for it.
+   */
+  road?: { step: 'begin' | 'stay' | 'go' | 'end' | 'pull'; clears: readonly string[] };
+}
+
+/** What has been picked up, as it would lie if it were put down now. */
+export interface Aloft extends Part {
+  /** How high above the table each of the things stands. */
+  heights: readonly number[];
+  /** The way that it has gone from where it lay, and the trains on it too. */
+  motion: Motion;
+  /** It is where it was. */
+  home: boolean;
+  /** Joined to something, or beside what it belongs to, rather than wherever the mouse is, and by which of its ends, if it has any. */
+  snapped: boolean;
+  meeting: Meeting | null;
+  /** All of it that cannot lie there. If there is any, none of it is put down. */
+  against: Conflicts;
+  /** The same as for a piece out of the box, if it is no more than that. */
+  closing: Ghost['closing'];
 }
 
 export type ViewPreset = 'angled' | 'top';
@@ -79,6 +151,18 @@ export interface Lean {
   y: number;
 }
 
+/**
+ * Where the mouse points on the table. `lean` is how far from there its line of
+ * sight passes for every millimetre above the table, which tells what it points
+ * at up on a viaduct, and `grain` how many millimetres a pixel covers.
+ */
+export interface Pointer {
+  x: number;
+  y: number;
+  lean: Lean;
+  grain: number;
+}
+
 /** Where the viewer is: at the table, beside the train and going along with it, or at its front window. */
 export const SEATS = ['table', 'beside', 'cab'] as const;
 export type Seat = (typeof SEATS)[number];
@@ -86,9 +170,10 @@ export type Seat = (typeof SEATS)[number];
 /**
  * What opens over the table, one at a time: the trains to choose from, the
  * layouts that somebody has put away, those that come with the app, the size of
- * the table, the list of the parts on it, and what there is to say about it.
+ * the table, the list of the parts on it, what there is to say about it, and
+ * the models that somebody brings along.
  */
-export type Drawer = 'shed' | 'mine' | 'samples' | 'size' | 'list' | 'check';
+export type Drawer = 'shed' | 'mine' | 'samples' | 'size' | 'list' | 'check' | 'own';
 
 /** What is pointed out on the table, because a line of the list is about it, or something that has been found. */
 export interface Shown {
@@ -162,11 +247,18 @@ export interface State {
   naming: string | null;
 
   tool: Tool;
+  /** How steep slopes are laid, in thousandths: see core/gradient.ts. */
+  gradient: number;
   /** How large whatever is that the ground is worked on with. */
   brushSize: Size;
+  /** Track that lies on the ground goes up and down with it: see core/grading. */
+  follows: boolean;
+  /** It is doing so just now: somebody is at work on the ground. */
+  shaping: boolean;
   carrying: Carrying | null;
   ghost: Ghost | null;
   prop: PropGhost | null;
+  aloft: Aloft | null;
   /** The id of the selected piece of track or scenery. */
   selected: string | null;
   hovered: string | null;
@@ -183,6 +275,8 @@ export interface State {
   placingTrain: boolean;
   /** The next train picked in the shed joins the others, instead of taking the place of the chosen one. */
   adding: boolean;
+  /** As in a yard, trains are taken apart where somebody clicks between two vehicles, and the chosen one is coupled to whatever stands before it. */
+  shunting: boolean;
 
   /** `fine` if it is good news, and not the reason why something cannot be done. */
   toast: { id: number; text: string; fine?: boolean } | null;
@@ -197,17 +291,22 @@ export interface State {
 
   setMode(mode: Mode): void;
   pickPart(def: string): void;
-  /** Take a piece of scenery in hand, and what it is in China if that is another kind. */
-  pickScenery(what: Wish, china?: Wish): void;
+  /** Take a piece of scenery in hand, and what it is elsewhere if that is another kind. */
+  pickScenery(what: Wish, abroad?: Abroad<Wish>): void;
   /** R: turn what is held, or have it join another way round if it is snapped. A brush gets larger or smaller. */
   turn(sign: 1 | -1): void;
   /** F: hold the piece of track by its next end. */
   flip(): void;
   /** Lay the track that is held uphill (1), downhill (-1) or level from here on. */
   setSlope(slope: -1 | 0 | 1): void;
+  /** Lay slopes so steep from here on, or as nearly so as they can be laid. */
+  setGradient(gradient: number): void;
   /** Take in hand what the ground is worked on with, or put it back. */
   pickBrush(brush: Brush): void;
   setBrushSize(size: Size): void;
+  setFollows(on: boolean): void;
+  /** The same as `setGradient`, and the slopes that have just come about because the track went along with the ground are laid anew like that. */
+  regrade(gradient: number): void;
   /** Go over the ground with it from one spot to another, which may be the same, for so many seconds. */
   stroke(from: Spot, to: Spot, seconds: number): void;
   /** The button is let go. All that has been done since it was pressed is undone at once. */
@@ -222,16 +321,30 @@ export interface State {
   setDown(): void;
   /** Move it to the middle of the table. */
   centre(): void;
+  /** Take in hand what a frame is drawn with round part of what is on the table, or put it back. */
+  takeArea(): void;
+  /** Pick these things out, by their names, instead of those that are picked out. What stands on any of them is with them. */
+  pickOut(names: readonly string[]): void;
   /**
-   * Where the mouse points on the table. `lean` is how far from there its line
-   * of sight passes for every millimetre above the table, which tells what it
-   * points at up on a viaduct, and `grain` how many millimetres a pixel covers.
+   * Pick something up off the table, and with it all that is picked out if it
+   * is one of that. The mouse has hold of it at a spot so `high` above the
+   * table. Returns whether it came off.
    */
+  lift(id: string, at: Pointer, high: number): boolean;
+  /** Put down what has been picked up, where it is now, or back where it was if there is no room for it there or it is not over the table. */
+  putDown(onTable: boolean): void;
+  /** Where the mouse points on the table: see `Pointer`. */
   pointerAt(x: number, y: number, lean?: Lean, grain?: number): void;
   pointerLeft(): void;
   clickTable(x: number, y: number, lean?: Lean, grain?: number): void;
   /** Lay what is cut to measure where the piece in hand all but closes a line, or take an adapter in hand where it is of the wrong system. */
   makeFit(): void;
+  /** Whatever is being drawn from spot to spot ends where it has got to. The next click begins another one. */
+  endRoad(): void;
+  /** Pull one of the spots of a drawn road to where the mouse points, for as long as it is held. */
+  pullRoad(id: string, which: number, x: number, y: number, lean?: Lean, grain?: number): void;
+  /** Leave it there, if there is room for it. */
+  setRoadDown(): void;
   /** What has been pulled out of the box with the mouse is let go: over the table it is put down, if there is room for it, and anywhere else it goes back. */
   letGo(onTable: boolean): void;
   clickPiece(id: string, x: number, y: number): void;
@@ -294,6 +407,8 @@ export interface State {
   setDouble(on: boolean): void;
   /** Change to another type of train, in its usual length. */
   setTrainType(id: string): void;
+  /** A type of train that somebody has brought along is not what it was, or gone: see to those of them that are about. */
+  renewed(id: string): void;
   beginPlacingTrain(): void;
   /** Put it down with its middle at this spot, as nearly as that can be done. */
   putTrain(at: TrackPoint): void;
@@ -303,6 +418,12 @@ export interface State {
 
   /** Put one more train of this type on the table, wherever there is a good place for it, and take its controls. */
   addTrain(type: string): void;
+  /** Begin to take trains apart and to couple them, or stop it. */
+  shunt(on: boolean): void;
+  /** Take a train apart behind so many of its blocks. The engine keeps its number, and what is left without one gets a letter. */
+  uncouple(id: number, after: number): void;
+  /** Make one train of two that stand right before each other: of one by its front (1) or its rear (-1), and of the other one by that end of it. */
+  coupleUp(id: number, end: 1 | -1, other: number, its: 1 | -1): void;
   stopAll(): void;
   /** A train has come to the end of the track. */
   reachedEnd(id: number, self?: boolean): void;
@@ -335,6 +456,9 @@ export type Slice<Names extends keyof State> = (set: StoreApi<State>['setState']
 /** Is somebody at work on the table, who sees what there is to help with that? */
 export const isBuilding = ({ mode, admiring }: Pick<State, 'mode' | 'admiring'>): boolean => mode === 'build' && !admiring;
 
+/** Somebody builds and has nothing in hand that is to go on the table: what is there already can be pressed and clicked. */
+export const canPick = ({ mode, tool }: Pick<State, 'mode' | 'tool'>): boolean => mode === 'build' && (tool.type === 'select' || tool.type === 'area');
+
 /** The train that the controller drives, if there is one on the table. */
 export const chosenTrain = ({ trains, chosen }: Pick<State, 'trains' | 'chosen'>): Train | undefined => trains.find((t) => t.id === chosen);
 
@@ -348,9 +472,21 @@ export const shownNow = ({ shown, drawer, layout }: Pick<State, 'shown' | 'drawe
 /** How far everything on the table has been moved by whoever has it in hand. */
 export const carryingNow = ({ carrying, layout }: Pick<State, 'carrying' | 'layout'>): Carrying | null => (carrying?.layout === layout ? carrying : null);
 
+/** What has been picked up off the table, for as long as it has not been put down. */
+export const liftedNow = ({ tool, layout }: Pick<State, 'tool' | 'layout'>): Lifted | null => (tool.type === 'lift' && tool.from === layout ? tool : null);
+
+/** Why what has been picked up cannot be put down where it is, or null if it can. */
+export const whyNotThere = ({ against }: Aloft): Blocked | SceneryConflict | null => against.values().next().value ?? null;
+
+/** The table as it is to be seen: without what has been picked up. */
+export const tableSeen = (s: Pick<State, 'tool' | 'layout' | 'topo'>): Pick<State, 'layout' | 'topo'> => liftedNow(s) ?? s;
+
 /** What the controller is about: the chosen train, or the one in the box. */
 export const specAtHand = (s: Pick<State, 'trains' | 'chosen' | 'boxed'>): TrainSpec => chosenTrain(s)?.spec ?? s.boxed;
 
-/** Is it China at (x, y), or for a `car` that is put down there? If nothing that stands on the table tells, the train at hand does. */
-export const isChinaHere = (s: Pick<State, 'layout' | 'trains' | 'chosen' | 'boxed'>, x: number, y: number, car = false): boolean =>
-  isChinaAt(s.layout.scenery, x, y, car) ?? countryOf(trainType(specAtHand(s).type).family) === '中国';
+/** The part of the world that the trains of a country run in. */
+const REGION: Partial<Record<Country, Region>> = { 日本: 'japan', 中国: 'china' };
+
+/** Where in the world is (x, y), or a `car` that is put down there? If nothing that stands on the table tells, the train at hand does. */
+export const regionHere = (s: Pick<State, 'layout' | 'trains' | 'chosen' | 'boxed'>, x: number, y: number, car = false): Region =>
+  regionAt(s.layout.scenery, x, y, car) ?? REGION[countryOf(trainType(specAtHand(s).type))] ?? 'west';

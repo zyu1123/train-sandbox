@@ -63,11 +63,14 @@ export const SIFANG: TrainType[] = [
     since: 2010,
     maxSpeedKmh: 310,
     scale: 160,
-    about: '青岛四方由 CRH2 发展而来的高速列车，换了又长又尖的新车头，2010 年 9 月 30 日首次载客。加长到 16 节的 CRH380AL 同年 12 月在京沪高铁试验时，跑出过 486.1 公里的时速。',
+    about: '青岛四方由 CRH2 发展而来的高速列车，换了又长又尖的新车头，2010 年 9 月 30 日首次载客。加长到 16 节的 CRH380AL 同年 12 月在京沪高铁试验时，跑出过 486.1 公里的时速。橙红相间的“动感号”是香港的 9 列，2018 年 9 月 23 日随广深港高铁香港段一同开行，从西九龙开往深圳、广州等地。',
     gap: 3.1,
     cars: { min: 2, max: 16, usual: 5, runs: [{ cars: 8 }, { cars: 16, note: 'CRH380AL' }] },
-    liveries: [{ id: 'harmony', name: '和谐号', body: '#2f519c', number: 2811 }],
+    liveries: [
+      { id: 'harmony', name: '和谐号', body: '#2f519c', number: 2811 },
+      { id: 'vibrant', name: '动感号', body: '#dc6327', number: 259, most: 8, runs: [{ cars: 8 }] },
+    ],
     units: CRH380A,
-    couples: { with: [{ type: 'crh380a', cars: 8 }], most: 8, gap: 3, nose: [3.8, 4.9] },
+    couples: { with: [{ type: 'crh380a', cars: 8, own: ['harmony'] }], most: 8, gap: 3, nose: [3.8, 4.9] },
   },
 ];

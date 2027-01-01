@@ -1,9 +1,9 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import * as THREE from 'three';
-import { useStore } from '../../app/store';
+import { tableSeen, useStore } from '../../app/store';
 import { turning } from '../../app/turner';
-import { portKey } from '../../core/layout';
+import { type PlacedPiece, portKey } from '../../core/layout';
 import { compose, pose } from '../../core/math';
 import { type PieceDef, getDef } from '../../core/pieces';
 import { headingOf } from '../../core/turntable';
@@ -21,15 +21,14 @@ const LID = Object.assign(wash('#000000'), { colorWrite: false });
 const lidOver = (def: PieceDef): THREE.BufferGeometry => once(`lid over a pit: ${def.id}`, () => new THREE.CircleGeometry(pitOf(def), 72).rotateX(-Math.PI / 2));
 
 /** The bridge of a turntable, where it lies or as far as it has come. */
-function Bridge({ id }: { id: string }) {
-  const piece = useStore((s) => s.topo.pieces.get(id));
+function Bridge({ piece }: { piece: PlacedPiece }) {
+  const { id } = piece;
   const state = useStore((s) => s.switches[id]);
-  const model = piece && bridgeModel(piece.def);
-  const mesh = useMemo(() => model && solidMesh(model.geometry, model.material), [model]);
+  const model = bridgeModel(piece.def);
+  const mesh = useMemo(() => solidMesh(model.geometry, model.material), [model]);
   useFrame(() => {
-    if (piece && mesh) mesh.rotation.y = piece.pose.h + headingOf(getDef(piece.def), state) + (turning.get(id)?.off ?? 0);
+    mesh.rotation.y = piece.pose.h + headingOf(getDef(piece.def), state) + (turning.get(id)?.off ?? 0);
   }, -2);
-  if (!piece || !mesh) return null;
   const def = getDef(piece.def);
   const { x, y, z } = compose(piece.pose, pose(def.paths[0].len / 2, 0));
   return (
@@ -40,25 +39,31 @@ function Bridge({ id }: { id: string }) {
   );
 }
 
-/** What there is to a turntable besides its ring: the bridge, and rails wherever a line has been joined. */
-export function Turntables() {
-  const topo = useStore((s) => s.topo);
-  const tables = useMemo(() => [...topo.pieces.values()].filter(({ def }) => getDef(def).places), [topo]);
+/** What there is to the turntables among these pieces besides their rings: the bridges, and rails wherever a line has been joined, as `isJoined` tells of a port. */
+export function Bridges({ pieces, isJoined }: { pieces: readonly PlacedPiece[]; isJoined: (port: string) => boolean }) {
+  const tables = useMemo(() => pieces.filter(({ def }) => getDef(def).places), [pieces]);
   const stubs = useMemo(
     () =>
       tables.flatMap(({ id, def, pose: at }) =>
         getDef(def).ports.flatMap(({ pose: out }, place) =>
-          topo.joints.has(portKey(id, place)) ? [{ id: `${id}:${place}`, pose: compose(at, { ...out, h: out.h + Math.PI }), model: stubModel(def), flat: true }] : [],
+          isJoined(portKey(id, place)) ? [{ id: `${id}:${place}`, pose: compose(at, { ...out, h: out.h + Math.PI }), model: stubModel(def), flat: true }] : [],
         ),
       ),
-    [tables, topo],
+    [tables, isJoined],
   );
   return (
     <>
       <primitive object={useCrowd(stubs).group} />
-      {tables.map(({ id }) => (
-        <Bridge key={id} id={id} />
+      {tables.map((piece) => (
+        <Bridge key={piece.id} piece={piece} />
       ))}
     </>
   );
+}
+
+/** Those on the table. */
+export function Turntables() {
+  const { layout: { pieces }, topo } = useStore(tableSeen);
+  const isJoined = useCallback((port: string) => topo.joints.has(port), [topo]);
+  return <Bridges pieces={pieces} isJoined={isJoined} />;
 }

@@ -12,9 +12,10 @@ import { ROOM, type Sight, sightOf } from '../sight';
 import { Ring } from './ring';
 import { useGround } from './useGround';
 
-/** The ground is worked on no more often than after so many seconds, which is as smooth to look at, and on a slow computer for no more than this part of the time: the rest is for the picture. */
+/** The ground is worked on no more often than after so many seconds, which is as smooth to look at, and on a slow computer for no more than this part of the time: the rest is for the picture. But nobody waits longer than that for something to happen. */
 const STEP = 1 / 50;
 const SHARE = 0.35;
+const PATIENCE = 0.1;
 /** A frame that took longer than this must not make a heap of what was to be a hill. */
 const LONGEST = 0.05;
 /** A mere click has as much come of it as if the button had been held for so long. */
@@ -71,7 +72,7 @@ function Held({ brush }: { brush: Brush }) {
     // the picture that is about to be drawn shows it already, and all the work that comes of it is counted
     flushSync(() => useStore.getState().stroke(at, to, time));
     const took = (performance.now() - began) / 1000;
-    Object.assign(work.current, { at: to, time: 0, wait: Math.min(Math.max(STEP, took / SHARE), LONGEST) });
+    Object.assign(work.current, { at: to, time: 0, wait: Math.min(Math.max(STEP, took / SHARE), PATIENCE) });
   };
   const letGo = (): void => {
     if (!work.current) return;

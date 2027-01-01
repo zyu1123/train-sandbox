@@ -19,19 +19,36 @@ export interface BogieStyle {
   wheels?: readonly [tyre: string, disc: string, hub: string];
   /** How many spokes they have, if they are not plain discs. */
   spokes?: number;
+  /** Draws a pair of wheels that is like none of those, turning about the origin. */
+  turned?: (kit: Assembly) => void;
   /** It carries a shoe on either side, to take the current from a third rail. */
   shoes?: boolean;
   /** Draws a frame that is like none of those above. */
   own?: (kit: Assembly) => void;
+  /** It has been made already, as it is a part of a model that somebody has brought along. */
+  made?: { key: string; frame: Model | null; pair: Model | null };
 }
 
 /** Where the axles of a bogie are, as distances from its pivot. */
 export const axlesOf = ({ base, axles }: BogieStyle): number[] => axles ?? (base ? [base / 2, -base / 2] : [0]);
 
+const drawings: BogieStyle['own'][] = [];
+
+/** What tells one function from the others that draw something. Two of them may read the same and still draw different things. */
+function numberOf(draw: BogieStyle['own']): number {
+  if (draw && !drawings.includes(draw)) drawings.push(draw);
+  return drawings.indexOf(draw);
+}
+
 /** A pair of wheels, turning about the origin. The bolts on them show that they do. */
-export function wheelset({ wheel, wheels, spokes }: Pick<BogieStyle, 'wheel' | 'wheels' | 'spokes'>): Model {
-  return once(`wheelset:${wheel}:${wheels?.join()}:${spokes}`, () => {
+export function wheelset({ wheel, wheels, spokes, turned, made }: Pick<BogieStyle, 'wheel' | 'wheels' | 'spokes' | 'turned' | 'made'>): Model | null {
+  if (made) return made.pair;
+  return once(`wheelset:${wheel}:${wheels?.join()}:${spokes}:${numberOf(turned)}`, () => {
     const kit = new Assembly().add(M.bogie, rod(0.6, 9.6, 'z', 0, 0, 0, 8));
+    if (turned) {
+      turned(kit);
+      return kit.model();
+    }
     for (const side of [-1, 1]) {
       kit.add(M.tyre, rod(wheel, 0.9, 'z', 0, 0, side * 4.95, 28));
       if (wheels) {
@@ -55,17 +72,13 @@ export function wheelset({ wheel, wheels, spokes }: Pick<BogieStyle, 'wheel' | '
   });
 }
 
-const drawings: BogieStyle['own'][] = [];
-
-/** What tells a style from the others. Two functions may read the same and still draw different frames. */
-export function styleKey({ own, ...rest }: BogieStyle): string {
-  if (own && !drawings.includes(own)) drawings.push(own);
-  return JSON.stringify([rest, drawings.indexOf(own)]);
-}
+/** What tells a style from the others. */
+export const styleKey = ({ own, turned, made, ...rest }: BogieStyle): string => made?.key ?? JSON.stringify([rest, numberOf(own), numberOf(turned)]);
 
 /** A bogie without its wheels. Its origin is the pivot, on the centre line at rail-head height. */
 export function bogieFrame(style: BogieStyle): Model | null {
-  const { base, wheel, frame, own } = style;
+  const { base, wheel, frame, own, made } = style;
+  if (made) return made.frame;
   if (frame === 'none' && !own) return null;
   return once(`bogie:${styleKey(style)}`, () => {
     const kit = new Assembly();

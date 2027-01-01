@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getSceneryDef } from '../../../core/scenery';
 import { Assembly, box, sheet } from '../../drawing/build';
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, grown, paint } from '../../drawing/ink';
 import { here } from '../kit/country';
 import { fruitTree, stoneLantern } from '../kit/garden';
 import { P, bars, bush, gable, pent, sash } from '../kit/parts';
@@ -48,7 +48,7 @@ function rice(crop: (typeof CROPS)[number]): Assembly {
       ctx.fillRect(1.6 + i * 2.1 + luck * 0.5, 1.6 + row * 4.2, 0.45, 1.5 + luck * 1.1);
     }
   }
-  const kit = new Assembly().paste(canvas, new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(0, 0.6, 0), paint('#ffffff', 'plain', 0.25));
+  const kit = new Assembly().paste(canvas, new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(0, 0.6, 0), grown('#ffffff'));
   for (const z of [-1, 1]) kit.add(BANK, box(w, 1.5, bank, 0, 0.75, (z * (d - bank)) / 2));
   for (const x of [-1, 1]) kit.add(BANK, box(bank, 1.5, d - bank * 2, (x * (w - bank)) / 2, 0.75, 0));
   return kit;
@@ -89,7 +89,7 @@ function scarecrow(): Site {
   b.rect(paint('#c94f3a'), -1.2, 1.2, 8.3, 8.9, 0.85).ball(paint('#ddd0ab'), 0, 10.4, 0, 1.5, 1.6, 1.5);
   b.drawn(drawing('scarecrow:face', 2, 1.7, (pen) => {
     pen.ground('#ddd0ab');
-    if (here(false, true)) return void pen.disc(0.6, 1.05, 0.16, '#38332e').disc(1.4, 1.05, 0.16, '#38332e').line([[0.45, 1.4], [0.8, 1.35]], 0.09, '#38332e').line([[1.2, 1.35], [1.55, 1.4]], 0.09, '#38332e').line([[0.55, 0.62], [0.8, 0.42], [1.2, 0.42], [1.45, 0.62]], 0.12, '#a8402f');
+    if (here(false, true, true)) return void pen.disc(0.6, 1.05, 0.16, '#38332e').disc(1.4, 1.05, 0.16, '#38332e').line([[0.45, 1.4], [0.8, 1.35]], 0.09, '#38332e').line([[1.2, 1.35], [1.55, 1.4]], 0.09, '#38332e').line([[0.55, 0.62], [0.8, 0.42], [1.2, 0.42], [1.45, 0.62]], 0.12, '#a8402f');
     // the letters that every scarecrow of Japan has for a face
     pen.text('へ', 0.5, 1.25, 0.6, '#38332e', { type: 'brush' }).text('へ', 1.5, 1.25, 0.6, '#38332e', { type: 'brush' }).text('の', 0.5, 0.9, 0.5, '#38332e', { type: 'brush' }).text('の', 1.5, 0.9, 0.5, '#38332e', { type: 'brush' }).text('も', 1, 0.75, 0.5, '#38332e', { type: 'brush' }).text('へ', 1, 0.25, 0.6, '#38332e', { type: 'brush' });
   }, 30), 0, 9.5, 1.52, 2, 1.7);
@@ -241,8 +241,8 @@ function tea(): Site {
   }
   b.facing(Math.PI);
   for (const [u, w, turn] of [[-38, 14, 0.4], [34, -16, -0.3]]) {
-    b.rod(steel, [u, 0, w], [u, 44, w], 0.6, { to: 0.45, sides: 7 });
-    b.at(u, 44, w, () => {
+    b.rod(steel, [u, 0, w], [u, 42, w], 0.6, { to: 0.45, sides: 7 });
+    b.at(u, 42, w, () => {
       b.rod(steel, [0, 0, -1.4], [0, -0.5, 2], 0.75, { sides: 7 });
       for (let k = 0; k < 3; k++) {
         const a = k * 2.094 + 0.5;
@@ -487,7 +487,7 @@ export function cow(b: Site, u: number, w: number, turn = 0): void {
     b.at(0, 10.65, 0, () => b.drawn(hide(), 0, -2.3, 0, 12.8, 4.6), 0, Math.PI / 2);
     for (const x of [-5.6, 5.4]) for (const z of [-1.6, 1.6]) b.block(x > 0 ? white : black, x - 0.7, x + 0.7, 0, 5, z - 0.6, z + 0.6, false);
     // the head hangs down to the grass, or nearly
-    b.prism(black, [[5.6, 8], [8.6, 7.4], [8.6, 10.6], [6, 10.6]], -1.2, 1.2, false).prism(white, [[8, 6.2], [11.8, 5.4], [12.2, 7.2], [9.6, 10.6], [8, 10.4]], -1.3, 1.3, false).block(pink, 11.6, 12.3, 5.3, 7, -1.1, 1.1, false);
+    b.prism(black, [[5.6, 8], [8.6, 7.4], [8.6, 10.75], [6, 10.75]], -1.2, 1.2, false).prism(white, [[8, 6.2], [11.8, 5.4], [12.2, 7.2], [9.6, 10.6], [8, 10.4]], -1.3, 1.3, false).block(pink, 11.6, 12.3, 5.3, 7, -1.1, 1.1, false);
     for (const s of [-1, 1]) b.block(black, 8.2, 8.9, 9.4, 10.2, s * 1.3 - (s > 0 ? 0 : 1.6), s * 1.3 + (s > 0 ? 1.6 : 0), false).disc(P.dark, 0, 0, 0.01, 0, 3);
     b.ball(pink, -3.6, 4.7, 0, 1.6, 1, 1.4, { round: 7, rows: 4 }).rod(white, [-6.4, 10, 0], [-7.2, 5, 0], 0.25, { sides: 4 }).ball(black, -7.2, 4.7, 0, 0.5, 0.8, 0.5, { round: 5, rows: 3 });
   }, turn);

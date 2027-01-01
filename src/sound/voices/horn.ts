@@ -23,29 +23,31 @@ export class Blast {
   ) {
     const { mixer } = way;
     const { ctx, now } = mixer;
-    const { notes, overtones, below, warm, breath, rise, tremble } = (this.horn = HORNS[name]);
+    const { notes, overtones, below, warm, breath, rise, tremble, turns } = (this.horn = HORNS[name]);
     this.loud = ctx.createGain();
     this.fading = [this.loud.gain];
-    const level = gain / notes.length ** 0.5;
+    const level = gain / (turns ? 1 : notes.length ** 0.5);
     this.loud.gain.setValueAtTime(0, now);
     this.loud.gain.setTargetAtTime(level, now, rise / 2);
     this.loud.connect(way.in);
 
     const imag = Float32Array.from([0, ...overtones]);
     const wave = ctx.createPeriodicWave(new Float32Array(imag.length), imag);
-    for (const [hz, loud] of notes) {
+    notes.forEach(([hz, loud], i) => {
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(wave);
       osc.frequency.value = hz;
       osc.detune.setValueAtTime(cents(1 - below), now);
       osc.detune.setTargetAtTime(0, now, warm);
       const part = ctx.createGain();
-      part.gain.value = loud;
+      part.gain.value = turns && i ? 0 : loud;
+      if (turns && i) part.gain.setTargetAtTime(loud, now + i * turns, rise / 2);
+      if (turns && i + 1 < notes.length) part.gain.setTargetAtTime(0, now + (i + 1) * turns, rise / 2);
       osc.connect(part).connect(this.loud);
       osc.start(now);
       this.running.push(osc);
       this.pitches.push(osc.detune);
-    }
+    });
 
     if (breath) {
       const only = ctx.createBiquadFilter();

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { gauges } from '../../app/gauges';
-import { inked } from './ink';
+import { inked, ownInked } from './ink';
 import { Pass } from './pass';
 import { type Print, textureOf } from './print';
 
@@ -88,6 +88,7 @@ let isWorthIt = true;
 /** The drawings on a model. */
 export class Sheet {
   readonly material: THREE.ShaderMaterial;
+  private many: THREE.ShaderMaterial | null = null;
   private again: Again | null = null;
   /** All of it, or half of it along a side. */
   private near: (Held & { by: 1 | 2 }) | null = null;
@@ -101,12 +102,13 @@ export class Sheet {
   /** Has anybody looked at it at all since it has been drawn? */
   private isSeen = false;
 
-  /** `density` is how many of its pixels there are to a millimetre at the least. */
+  /** `density` is how many of its pixels there are to a millimetre at the least. `isOwn` if a player has brought it along. */
   constructor(
     drawing: HTMLCanvasElement | Drawn,
     readonly density: number,
+    private readonly isOwn = false,
   ) {
-    this.material = inked();
+    this.material = isOwn ? ownInked() : inked(undefined, undefined, false);
     known.set(this.material, this);
     if ('small' in drawing) {
       this.size = drawing.size;
@@ -121,6 +123,11 @@ export class Sheet {
 
   static of(material: THREE.Material): Sheet | null {
     return known.get(material) ?? null;
+  }
+
+  /** The same for models drawn many at a time, which takes another variant of the shader. */
+  get forMany(): THREE.ShaderMaterial {
+    return (this.many ??= Object.assign(this.isOwn ? ownInked() : inked(undefined, undefined, false), { uniforms: this.material.uniforms }));
   }
 
   /** What has been drawn, before anybody has looked at it. */
@@ -244,6 +251,7 @@ export class Sheet {
     this.near?.dispose();
     this.small?.dispose();
     this.material.dispose();
+    this.many?.dispose();
   }
 }
 

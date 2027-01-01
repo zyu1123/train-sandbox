@@ -1,7 +1,7 @@
 import type { Tape } from '../tape';
 import type { Recipe } from './recipe';
 
-/** What is to be heard on the table when no train runs: birds in the trees, frogs in the paddies, people in the streets. */
+/** What is to be heard on the table when no train runs: birds in the trees, frogs in the paddies, people in the streets. What of it is heard when is up to the season, the hour and the weather. */
 
 /** A whistled note that goes through these pitches at even steps. */
 function whistle(t: Tape, at: number, seconds: number, pitches: readonly number[], gain: number, edge = 0.25): Tape {
@@ -20,6 +20,16 @@ function croak(t: Tape, at: number, pitch: number, beats: number, gain: number):
     const swell = Math.sin((Math.PI * (i + 0.6)) / beats);
     t.ring(at + i * 0.0185, [[pitch, 0.0042, 1], [pitch * 2.02, 0.003, 0.7], [pitch * 0.5, 0.004, 0.35]], gain * swell);
   }
+}
+
+/** How near a car is that goes by in the middle of four seconds. */
+const BY = 1.9;
+const near = (s: number): number => 1 / (1 + ((s - BY) / 0.42) ** 2);
+
+function passes(t: Tape): Tape {
+  t.wash([140, 1100], 0.55, near).wash([900, 3600], 0.2, (s) => near(s) ** 1.6);
+  const hz = t.between(62, 88);
+  return t.tone(0, (s) => hz * (1 - 0.035 * Math.tanh((s - BY) / 0.4)), { rise: 1.6, hold: 0.4, fall: 0.35 }, [0.5, 1, 0.5, 0.6, 0.3, 0.3, 0.2], 0.16);
 }
 
 export const NATURE_SOUNDS = {
@@ -105,18 +115,56 @@ export const NATURE_SOUNDS = {
       for (let i = 0; i < 3 + Math.floor(3 * t.roll()); i++) croak(t, i * every, pitch * t.between(0.98, 1.02), 8 + Math.floor(3 * t.roll()), t.between(0.7, 1));
     },
   },
-  /** A car goes by in the street. */
-  car: {
-    seconds: 4,
+  /** The cicada of summer evenings, whose song runs down like a toy that has been wound up. */
+  cicada: {
+    seconds: 8,
     takes: 3,
     make: (t) => {
-      const at = 1.9;
-      const near = (s: number): number => 1 / (1 + ((s - at) / 0.42) ** 2);
-      t.wash([140, 1100], 0.55, near).wash([900, 3600], 0.2, (s) => near(s) ** 1.6);
-      const hz = t.between(62, 88);
-      t.tone(0, (s) => hz * (1 - 0.035 * Math.tanh((s - at) / 0.4)), { rise: 1.6, hold: 0.4, fall: 0.35 }, [0.5, 1, 0.5, 0.6, 0.3, 0.3, 0.2], 0.16);
+      const hz = t.between(4150, 4350);
+      const count = 42 + Math.floor(8 * t.roll());
+      for (let i = 0, at = 0; i < count; i++) {
+        const part = i / count;
+        t.tone(at, hz * (1.012 - 0.03 * part), { rise: 0.024, hold: 0.012, fall: 0.03 }, [1, 0.4], Math.min(1, 0.3 + 7 * part) * (1 - 0.82 * part ** 2.4));
+        at += 0.13 + 0.09 * part ** 4;
+      }
     },
   },
+  /** A cricket that rings like a small bell in the grass of autumn nights. */
+  bellCricket: {
+    seconds: 3.6,
+    takes: 3,
+    make: (t) => {
+      const [hz, every] = [t.between(4350, 4850), t.between(0.024, 0.029)];
+      for (let round = 0; round < 3; round++) {
+        const notes = 22 + Math.floor(6 * t.roll());
+        for (let i = 0; i < notes; i++) t.tone(round * 1.05 + i * every, hz, { rise: 0.005, hold: 0.006, fall: 0.005 }, [1, 0.06], Math.sin((Math.PI * (i + 1)) / (notes + 2)) ** 0.7);
+      }
+    },
+  },
+  /** An owl in the dark: two notes, and the same again. */
+  owl: {
+    seconds: 4.4,
+    takes: 2,
+    make: (t) => {
+      const base = t.between(610, 690);
+      for (let i = 0; i < 4; i++) {
+        for (const [after, long, gain] of [[0, 0.15, 0.8], [0.27, 0.19, 1]]) {
+          t.tone(i * 1.02 + after, (s) => base * (1.09 - (0.14 * Math.min(s, long)) / long), { rise: 0.05, hold: long * 0.5, fall: 0.03 }, [1, 0.05, 0.03], gain).burst(i * 1.02 + after, [base * 0.8, base * 1.6], { rise: 0.05, hold: long * 0.4, fall: 0.03 }, 0.05 * gain);
+        }
+      }
+    },
+  },
+  /** Far off, and more of a shudder than a sound. */
+  thunder: {
+    seconds: 9,
+    takes: 2,
+    make: (t) => {
+      for (let i = 0, at = 0; i < 9; i++, at += t.between(0.15, 0.7)) t.burst(at, [28, t.between(90, 200)], { rise: t.between(0.05, 0.3), hold: 0.1, fall: t.between(0.25, 0.65) }, t.between(0.4, 1) * 0.86 ** i);
+    },
+  },
+  /** A car goes by in the street, and another one through the wet. */
+  car: { seconds: 4, takes: 3, make: (t) => void passes(t) },
+  wetCar: { seconds: 4, takes: 3, make: (t) => void passes(t).wash([1700, 9000], 0.42, (s) => near(s) ** 1.25) },
   /** The bell of a bicycle. */
   bicycle: { seconds: 1.3, takes: 2, make: (t) => void [0, 0.13].forEach((at) => t.ring(at, [[2510, 0.16, 0.8], [2534, 0.15, 0.6], [5230, 0.08, 0.5], [7980, 0.04, 0.3]], at ? 1 : 0.7).burst(at, [3000, 9000], { fall: 0.0015 }, 0.2)) },
   /** The signal at a crossing tells those who cannot see that they may go. */

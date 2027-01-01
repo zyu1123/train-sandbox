@@ -1,4 +1,4 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, lamplit, paint } from '../../drawing/ink';
 import { P, airCon, awning, gable, pent, posy, sapling, sash, vending } from '../kit/parts';
 import type { SignPen } from '../kit/pen';
 import { type Drawing, drawing } from '../kit/sheet';
@@ -51,7 +51,7 @@ const PLOT = [52, 29] as const;
 const [FRONT, REAR, EAVE] = [-16, 22, 23];
 
 export function station(): Site {
-  const b = new Site();
+  const b = new Site().open();
   const [plaster, boards, tiles, beam] = [paint('#ecdfc0'), paint('#9a7450', 'boards'), paint('#5d6b73', 'pantiles'), paint('#6d4f38')];
   const depth = REAR - FRONT;
   b.facing(0).block(paint('#b9ae98'), -PLOT[0], PLOT[0], 0, 0.6, -PLOT[1], PLOT[1], false);
@@ -104,7 +104,7 @@ export function station(): Site {
   b.board(kioskSign(), P.steel, -39.4, 1.8, 2.6, 0.3);
 
   // to the right the waiting room, posters of other places, and a machine with drinks
-  b.rect(beam, 17, 31, 0.6, 14.6, 0.1).rect(paint('#d9c087', 'bare'), 17.8, 30.2, 3.6, 13.8, 0.25);
+  b.rect(beam, 17, 31, 0.6, 14.6, 0.1).rect(lamplit('#d9c087'), 17.8, 30.2, 3.6, 13.8, 0.25);
   for (const u of [20.9, 24, 27.1]) b.rect(beam, u - 0.35, u + 0.35, 0.6, 14.6, 0.4);
   b.rect(beam, 17.8, 30.2, 8.4, 8.9, 0.4);
   (['fuji', 'fireworks'] as const).forEach((which, i) => b.block(P.steel, 31.6 + i * 4.4, 35.7 + i * 4.4, 5.6, 11.6, 0, 0.3, false).drawn(poster(which), 33.65 + i * 4.4, 5.7, 0.4, 3.9, 5.8));

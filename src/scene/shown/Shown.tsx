@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { shownNow, useStore } from '../../app/store';
+import { shownNow, tableSeen, useStore } from '../../app/store';
 import { getDef } from '../../core/pieces';
 import { useCrowd } from '../crowds';
 import { once } from '../drawing/build';
 import type { Placed } from '../drawing/crowd';
 import { MAT } from '../drawing/look';
 import { useGround } from '../terrain/useGround';
+import { lying, tinted } from '../track/lying';
 import { box, sweep } from '../track/sweep';
-import { body, buried, markOf } from './marks';
+import { buried, markOf } from './marks';
 
 /** How far the strip of paper under a line reaches to either side, and how thick it is: enough to lie over a road. */
 const STRIP = { half: 24, bottom: 0.1, top: 0.6 };
@@ -34,7 +35,7 @@ const ring = (): THREE.BufferGeometry => once('ring round a spot', () => new THR
  */
 export function Shown() {
   const shown = useStore(shownNow);
-  const topo = useStore((s) => s.topo);
+  const topo = useStore((s) => tableSeen(s).topo);
   const ground = useGround();
   const things = useMemo((): Placed[] => {
     if (!shown) return [];
@@ -45,8 +46,9 @@ export function Shown() {
         const piece = topo.pieces.get(id);
         if (!piece) return [];
         const { def, pose } = piece;
-        const on: Placed = { id, pose, model: markOf(`${as} over ${def}`, () => body(def), over), flat: true };
-        return [{ id, pose, model: markOf(`${as} under ${def}`, () => strip(def), under), flat: true }, on, ...(ground.hidesPiece(piece) ? [buried(on)] : [])];
+        const on: Placed = { id, pose, ...tinted(`${as} over`, def, over), flat: true };
+        const { of, fit } = lying(def);
+        return [{ id, pose, model: markOf(`${as} under ${of}`, () => strip(of), under), fit, flat: true }, on, ...(ground.hidesPiece(piece) ? [buried(on)] : [])];
       }),
       ...spots.flatMap((pose, i): Placed[] => {
         const round: Placed = { id: `spot${i}`, pose, model: markOf(`${as} ring`, ring, under), flat: true };
@@ -54,7 +56,7 @@ export function Shown() {
       }),
       ...wanted.flatMap(({ def, pose }, i): Placed[] => {
         const id = `wanted${i}`;
-        const there: Placed = { id, pose: { ...pose, z: pose.z + CLEAR }, model: markOf(`wanted ${def}`, () => body(def), MAT.ghostSnapped), flat: true };
+        const there: Placed = { id, pose: { ...pose, z: pose.z + CLEAR }, ...tinted('wanted', def, MAT.ghostSnapped), flat: true };
         return ground.hidesPiece({ id, def, pose }) ? [there, buried(there)] : [there];
       }),
     ];

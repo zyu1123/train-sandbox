@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { BEAM, LEG } from '../../core/footing/shape';
+import { compose, pose } from '../../core/math';
 import type { Pier, PierForm } from '../../core/piers';
 import { Assembly, type Model, once, box as solid } from '../drawing/build';
-import { Later } from '../drawing/later';
+import type { Placed } from '../drawing/crowd';
 import type { Paint } from '../drawing/ink';
+import { Later } from '../drawing/later';
 import { BRICK, CONCRETE, CUT_STONE, DRESSED_STONE } from './coats';
 
 /** The piers under a line above the table. x runs along the track, z across it, and they stand on y = 0, wherever the ground is. */
@@ -53,12 +56,15 @@ function post(kit: Assembly, height: number): void {
 const LOW = 9;
 const BLOCK: Record<Exclude<PierForm, 'own'>, [long: number, wide: number]> = { post: [7, 21], oval: [9, 25], brick: [9, 25], wide: [9, 56] };
 
+/** What is less high than this is made as high as this. */
+const LEAST = 0.5;
+
 function build({ form, seat, ledge, both }: Pier, z: number): Model {
-  const height = Math.max(z - seat, 0.5);
+  const height = Math.max(z - seat, LEAST);
   const kit = new Assembly();
   if (ledge) {
     // two in one: the high half carries what lies on it, and the truss stands on the low one behind it
-    const low = Math.max(z - ledge, 0.5);
+    const low = Math.max(z - ledge, LEAST);
     kit.add(CONCRETE, solid(9, height, 22, 5.5, height / 2, 0), solid(10, low, 26, -4, low / 2, 0));
   } else if (form === 'own') kit.add(CONCRETE, both ? solid(40, height, 28, 0, height / 2, 0) : solid(21.5, height, 28, -9.25, height / 2, 0)); // a little wider than the legs that stand on it
   else if (height < LOW) kit.add(CONCRETE, solid(BLOCK[form][0], height, BLOCK[form][1], 0, height / 2, 0));
@@ -69,8 +75,47 @@ function build({ form, seat, ledge, both }: Pier, z: number): Model {
   return kit.model();
 }
 
-/** The model of a pier. Those that are alike share one, however high the ground is that they stand on. */
-export function pierModel(pier: Pier): Model {
+type Look = Pick<Placed, 'model' | 'fit'>;
+
+/**
+ * Under track that goes up and down with the ground hardly two piers are as
+ * high as each other. So they are only made for every so many millimetres, and
+ * whatever is to be higher or less high than one of these is that one drawn out
+ * a little, or pressed together. All that stand under a line of the usual
+ * piers are just what they are.
+ */
+const STEP = 2.5;
+const nearest = (height: number, least: number): number => Math.max(Math.round(height / STEP) * STEP, least + STEP);
+const drawnOut = (by: number): THREE.Matrix4 | undefined => (Math.abs(by - 1) < 1e-6 ? undefined : new THREE.Matrix4().makeScale(1, by, 1));
+
+/** What a pier looks like. Those that are alike share a model, however high the ground is that they stand on. */
+export function pierLook(pier: Pier): Look {
+  const { form, seat, ledge, both } = pier;
   const height = pier.z - pier.foot;
-  return once(`pier:${pier.form}:${height.toFixed(1)}:${pier.seat}:${pier.ledge ?? ''}:${pier.both ?? ''}`, () => new Later(() => build(pier, height)));
+  // the two halves of one with a ledge are not equally high
+  const made = ledge ? height : nearest(height, seat);
+  const model = once(`pier:${form}:${made.toFixed(1)}:${seat}:${ledge ?? ''}:${both ?? ''}`, () => new Later(() => build(pier, made)));
+  return { model, fit: ledge ? undefined : drawnOut(Math.max(height - seat, LEAST) / (made - seat)) };
+}
+
+/** Half as thick as a leg, which stands on a block like any pier, and how high that is. */
+const [SHAFT, BLOCK_HIGH] = [3.5, 1.6];
+const beamModel = (long: number): Model =>
+  once(`beam:${long.toFixed(1)}`, () => new Later(() => new Assembly().add(CONCRETE, solid(8, BEAM, long, 0, BEAM / 2, 0)).model()));
+const buildLeg = (high: number): Model =>
+  new Assembly().add(CONCRETE, solid(2 * LEG, BLOCK_HIGH, 2 * LEG, 0, BLOCK_HIGH / 2, 0), solid(2 * SHAFT, high - BLOCK_HIGH, 2 * SHAFT, 0, (high + BLOCK_HIGH) / 2, 0)).model();
+function legLook(high: number): Look {
+  const made = nearest(high, BLOCK_HIGH);
+  return { model: once(`leg:${made.toFixed(1)}`, () => new Later(() => buildLeg(made))), fit: drawnOut(high / made) };
+}
+
+/** All that a pier is made of, each part of it where it stands: a beam that lies across the line has its legs somewhere beside that. */
+export function pierParts(pier: Pier, id: string): Placed[] {
+  const { beam } = pier;
+  if (!beam) return [{ id, pose: { ...pier, z: pier.foot }, ...pierLook(pier) }];
+  const { from, to } = beam;
+  const under = pier.z - pier.seat - BEAM;
+  const spot = (at: number, z: number): Placed['pose'] => ({ ...compose(pier, pose(0, at)), z });
+  const legs = beam.legs.map(({ at, foot }, i): Placed => ({ id: `${id}:${i}`, pose: spot(at, foot), ...legLook(under - foot) }));
+  return [{ id, pose: spot((from + to) / 2, under), model: beamModel(to - from) }, ...legs];
 }

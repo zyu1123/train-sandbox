@@ -31,7 +31,7 @@ const WAGONS: Record<string, [build: () => Car, bogie: BogieStyle]> = {
   timber: [timberFlat, FREIGHT_BOGIE],
   machines: [machineFlat, FREIGHT_BOGIE],
   caboose: [caboose, FREIGHT_BOGIE],
-  'army-coach': [() => coach('green22', 'seat'), coachBogie('green22')],
+  'army-coach': [() => coach('green22-seat'), coachBogie('green22-seat')],
   'army-tank': [() => armyFlat('tank'), FREIGHT_BOGIE],
   'army-carrier': [() => armyFlat('carrier'), FREIGHT_BOGIE],
   'army-lorry': [() => armyFlat('lorry'), FREIGHT_BOGIE],

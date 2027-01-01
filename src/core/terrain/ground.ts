@@ -1,15 +1,16 @@
 import { BOARD } from '../board';
 import { type Layout, type PlacedPiece, type SceneryItem, pieceTrace } from '../layout';
 import { isAlike } from '../math';
+import { type Drawn, courseFor, isDrawn } from '../roads/drawn';
 import { getSceneryDef } from '../scenery';
 import { Cells } from './cells';
-import { CELL, DEEPEST, FINE, HIGHEST, SPAN, type Terrain, type Tile, WATER, columnOf, keyOf, madeOn, rowOf, tileAt, tilesRound } from './field';
+import { CELL, DEEPEST, FINE, HIGHEST, SPAN, type Terrain, type Tile, WATER, keyOf, madeOn, tileAt, tilesRound } from './field';
 import { netOf } from './net';
 import { type Setting, settingOf } from './setting';
-import { AROUND_GATE, type AskedOfTile, type Known, type Open, type Roofed, SHOULDER, type Terrace, type Tracks, askedAt, askedNow, forTerraces, forTracks, levelTile, nearestFoot, seenFromGate } from './shape';
-import { type Plan, type Stand, isSlim, mostRound, offStand, planOf, standOf } from './stands';
+import { AROUND_GATE, type AskedOfTile, type Extent, type Known, type Open, type Roofed, SHOULDER, type Terrace, type Tracks, askedAt, forTerraces, forTracks, knownNow, levelTile, nearestFoot, seenFromGate, tileForTracks } from './shape';
+import { type Plan, type Stand, isLifted, isSlim, mostRound, offStand, planOf, standOf } from './stands';
 import { type Gate, THIN, type Tunnels, tunnelsOf } from './tunnels';
-import { CUTTING, FALL, MARGIN, REACH, type Way, isRaised } from './ways';
+import { CUTTING, FALL, LOW, MARGIN, REACH, type Way, isRaised, waysOf } from './ways';
 
 /**
  * The ground as it lies: what somebody has made of it, cut through and banked
@@ -71,6 +72,7 @@ export class Ground {
   private readonly cuts = new Map<number, Cut>();
   /** How high the ground is on which each thing stands, by itself, and with its neighbours and the tracks having had their say. */
   private readonly wanted: Float64Array;
+  private readonly fixed: readonly (number | null)[];
   private readonly levels: readonly Terrace[];
   /** Where there are tunnels: the tracks they lead along, by the tiles that these have to do with. */
   private readonly divided: ReadonlyMap<Way, Divided> = new Map();
@@ -84,6 +86,7 @@ export class Ground {
     this.setting = settingOf(pieces, before?.setting);
     this.plan = planOf(scenery);
     this.wanted = this.want(before);
+    this.fixed = this.plan.fixed(this.wanted);
     if ([...terrain.values()].some(({ top }) => top >= THIN)) {
       const levels = this.settle((i) => this.setting.limit(this.plan.stands[i], 'always'));
       const cut = (x: number, y: number, z: number): boolean => this.plan.round.at(x, y).some((i) => {
@@ -205,9 +208,21 @@ export class Ground {
   standing(item: SceneryItem): number {
     if (this.isLevel) return item.pose.z;
     const number = this.plan.numbers.get(item);
-    if (number !== undefined) return this.levels[number].z + (this.plan.fixed[number] === null ? item.pose.z : 0);
+    if (number !== undefined) return this.levels[number].z + (this.plan.stands[number].bound ? 0 : item.pose.z);
     const holder = this.plan.holderOf(item);
-    return holder ? this.standing(holder) + item.pose.z : this.loose(item);
+    return holder ? this.upOn(holder, item) : this.loose(item);
+  }
+
+  /** How high it stands on something else. A drawn road is as high at every spot as the ground there. */
+  private upOn(holder: SceneryItem, { pose: { x, y, z } }: SceneryItem): number {
+    return (isDrawn(holder) ? this.at(x, y) : this.standing(holder)) + z;
+  }
+
+  /** Does a drawn road lead through water anywhere? */
+  floods(road: Drawn): boolean {
+    if (this.isLevel) return false;
+    const { x, y } = courseFor(road);
+    return x.some((at, i) => this.at(at, y[i]) < WATER);
   }
 
   /** Is something that belongs beside the track inside the mountain, where the track is in a tunnel? */
@@ -225,7 +240,7 @@ export class Ground {
   wouldStand(item: SceneryItem): number {
     if (this.isLevel) return item.pose.z;
     const holder = this.plan.holderOf(item);
-    if (holder) return this.standing(holder) + item.pose.z;
+    if (holder) return this.upOn(holder, item);
     const stand = standOf(item);
     if (!stand) return this.loose(item);
     if (stand.bound) return item.pose.z;
@@ -272,7 +287,7 @@ export class Ground {
 
   /** How high each thing stands: as high as the ground is there, but no higher than the tracks and its neighbours allow, and in a hollow no deeper than in the banks of these. */
   private settle(limit: (number: number) => number): Float64Array {
-    const { stands, fixed } = this.plan;
+    const { plan: { stands }, fixed } = this;
     const levels = this.wanted.slice();
     const [high, low]: number[][] = [[], []];
     for (let i = 0; i < stands.length; i++) {
@@ -359,12 +374,11 @@ export class Ground {
     };
   }
 
-  private askedOf(key: number, before: Ground | null): AskedOfTile | null {
-    if (!this.tunnelled.in(key).length && !this.gates.in(key).length) return this.setting.askedOf(key);
-    const tracks = this.tracksIn(key);
-    const asked = askedNow(tracks, key, before?.asked.get(key));
-    this.asked.set(key, { tracks, asked });
-    return asked;
+  private askedOf(key: number, ground: Extent, before: Ground | null): AskedOfTile | null {
+    if (!this.tunnelled.in(key).length && !this.gates.in(key).length) return this.setting.askedOf(key, ground);
+    const known = knownNow(this.tracksIn(key), key, ground, before?.asked.get(key));
+    this.asked.set(key, known);
+    return known.asked;
   }
 
   // -------------------------------------------------------------------------
@@ -373,6 +387,11 @@ export class Ground {
   /** All the tiles that may not be level: where somebody has changed the ground, and round what stands higher than the table. */
   private concerned(): Set<number> {
     const keys = new Set(this.terrain.keys());
+    for (const piece of this.table.pieces) {
+      if (!isHeldUp(piece)) continue;
+      const { cx, cy, radius } = pieceTrace(piece);
+      for (const key of tilesRound(cx, cy, radius + REACH)) keys.add(key);
+    }
     for (const { stand: { item: { pose: { x, y } }, radius }, z } of this.levels) {
       if (z <= 0) continue;
       for (const key of tilesRound(x, y, radius + MARGIN + z / FALL)) keys.add(key);
@@ -384,7 +403,12 @@ export class Ground {
   private work(key: number, before: Ground | null): void {
     const made = this.terrain.get(key);
     const terraces = this.plan.round.in(key).map((i) => this.levels[i]);
-    const asked = this.askedOf(key, before);
+    const ground = { top: Math.max(made?.top ?? 0, 0), low: Math.min(made?.low ?? 0, 0) };
+    for (const { z } of terraces) {
+      ground.top = Math.max(ground.top, z);
+      ground.low = Math.min(ground.low, z);
+    }
+    const asked = this.askedOf(key, ground, before);
     const from = [made, asked, ...terraces];
     const known = before?.tiles.get(key);
     this.tiles.set(key, known && isAlike(known.from, from) ? known : { from, heights: this.shaped(key, made, terraces, asked) });
@@ -394,14 +418,7 @@ export class Ground {
     const heights = new Float32Array(SPAN * SPAN);
     if (made) for (let at = 0; at < heights.length; at++) heights[at] = made.heights[at] / FINE;
     levelTile(heights, terraces, key, made?.top ?? 0, made?.low ?? 0);
-    if (asked) {
-      const { most, least, raised } = asked;
-      const [x0, y0] = [columnOf(key) * SPAN * CELL, rowOf(key) * SPAN * CELL];
-      for (let at = 0; at < heights.length; at++) {
-        const all = { most: most[at], least: least[at] };
-        heights[at] = raised.length ? forTracks(heights[at], all, raised, x0 + (at & 15) * CELL, y0 + (at >> 4) * CELL) : Math.max(Math.min(heights[at], all.most), all.least);
-      }
-    }
+    if (asked) tileForTracks(heights, asked, key);
     return heights.some((h) => h !== 0) ? heights : null;
   }
 
@@ -473,6 +490,17 @@ function wantedBy({ spots }: Stand, terrain: Terrain): number {
   return mean < 0 ? Math.min(top, 0) : mean;
 }
 
+/** Is a piece that is for the ground only above the table? The ground is brought up to it. */
+const isHeldUp = (piece: PlacedPiece): boolean => piece.pose.z > LOW && waysOf(piece)[0].rests;
+
+/** Has anything gone up with a hill that is not there any more, and has to have ground of its own? */
+const ups = new WeakMap<readonly unknown[], boolean>();
+function isAnyUp<T>(all: readonly T[], isUp: (one: T) => boolean): boolean {
+  let known = ups.get(all);
+  if (known === undefined) ups.set(all, (known = all.some(isUp)));
+  return known;
+}
+
 /** The ground of every table that nobody has changed it on. There is nothing to be worked out for it. */
 const FLAT = new Ground({ pieces: [], scenery: [], board: BOARD });
 let last: Ground | null = null;
@@ -480,7 +508,7 @@ let last: Ground | null = null;
 /** The ground of a table. The last one is kept, and the next one is made of it. */
 export function groundOf(table: Table): Ground {
   const { pieces, scenery, board, terrain } = table;
-  if (!terrain) {
+  if (!terrain && !isAnyUp(scenery, isLifted) && !isAnyUp(pieces, isHeldUp)) {
     last = null;
     return FLAT;
   }

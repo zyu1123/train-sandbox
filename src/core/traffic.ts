@@ -1,6 +1,6 @@
 import { type PlacedPiece, type Topology, pieceTrace, portKey } from './layout';
 import { type Pose, clamp, compose, isAlike, seenFrom } from './math';
-import { type PathDef, nearestOnPath, pathPoseAt } from './path';
+import { type PathDef, isStraight, nearestOnPath, pathPoseAt } from './path';
 import { getDef } from './pieces';
 import { perSetting } from './setting';
 import { type Seg, type Switches, type TrainState, type TurnoutThrow, neighbour, segLength } from './train';
@@ -26,6 +26,17 @@ import { type Seg, type Switches, type TrainState, type TurnoutThrow, neighbour,
  * tracks lie 37 mm apart.
  */
 export const PASSING = 30;
+
+/**
+ * Side by side on the straight, where nothing swings out, they have room with
+ * less than that between them: with no more than what either of them takes up
+ * to its side. That is known of a train if it is given with it, and this is the
+ * most that it is for any of them. Whoever lays the sidings of a yard by eye
+ * lays them as near to each other as they will go.
+ */
+export const WIDEST = 11.6;
+/** So far from the nearest curve no vehicle swings out any more. */
+const CALM = 90;
 
 /** Tracks this far apart in height have nothing to do with each other: the one passes over the other. */
 const LEVELS_APART = 30;
@@ -145,12 +156,15 @@ export interface Hold {
   /** The number of the train. */
   id: number;
   track: readonly Stretch[];
+  /** How much room the train takes up to either side of a straight line, if that is known. */
+  elbow?: number;
 }
 
 /** What a train holds: the track under it, and `claim` millimetres of what lies ahead of it, or of what lies behind it if that is negative. */
 export const holdOf = (topo: Topology, switches: Switches, id: number, train: TrainState, claim: number): Hold => ({
   id,
   track: [...trackUnder(topo, train), ...(claim ? trackBeyond(topo, switches, train, claim > 0 ? 1 : -1, Math.abs(claim)) : [])],
+  elbow: topo.elbow,
 });
 
 /** The spot at `s` along the path of a stretch, facing along the path. */
@@ -185,6 +199,23 @@ function* reached(topo: Topology, piece: PlacedPiece, index: number, s: number, 
   }
 }
 
+/** How far it is from an end of a piece to the nearest curve beyond it, whichever way the points lie, or `most` if that is less. */
+function toCurve(topo: Topology, piece: PlacedPiece, port: number, most: number): number {
+  const joined = most > 0 ? topo.joints.get(portKey(piece.id, port)) : undefined;
+  const next = joined && topo.pieces.get(joined.piece);
+  if (!joined || !next) return Math.max(most, 0);
+  const ways = getDef(next.def).paths.filter(({ a, b }) => a === joined.port || b === joined.port);
+  return Math.min(...ways.map((path) => (isStraight(path) ? path.len + toCurve(topo, next, path.a === joined.port ? path.b : path.a, most - path.len) : 0)), most);
+}
+
+/** The part of a path on which nothing swings out, because it is straight for a good way before and after it. */
+function findCalm(topo: Topology, piece: PlacedPiece, index: number): Span | null {
+  const path = getDef(piece.def).paths[index];
+  if (!isStraight(path)) return null;
+  const [from, to] = [CALM - toCurve(topo, piece, path.a, CALM), path.len - (CALM - toCurve(topo, piece, path.b, CALM))];
+  return to > from ? [from, to] : null;
+}
+
 /** The pieces out of a row that lie no farther than `reach` from one of them, itself included, by the circles that hold them. */
 function piecesNear(all: Iterable<PlacedPiece>, piece: PlacedPiece, reach: number): PlacedPiece[] {
   const own = pieceTrace(piece);
@@ -203,7 +234,11 @@ function findShared(topo: Topology, piece: PlacedPiece, index: number, around: r
     const { paths, places } = getDef(other.def);
     // of the ways over a turntable there is only the one that its bridge lies on
     if (other === piece && places) return [];
-    return paths.flatMap((p, i) => (other === piece && i === index ? [] : [{ piece: other, path: p, key: portKey(other.id, i) }]));
+    return paths.flatMap((p, i) => {
+      if (other === piece && i === index) return [];
+      const [here, there] = [{ piece, index }, { piece: other, index: i }];
+      return [{ piece: other, path: p, key: portKey(other.id, i), room: roomBeside(topo, here, there, apart(here, there), 2 * WIDEST) }];
+    });
   });
 
   const isShared = (s: number): boolean => {
@@ -212,7 +247,7 @@ function findShared(topo: Topology, piece: PlacedPiece, index: number, around: r
     return beside.some((other) => {
       const at = seenFrom(other.piece.pose, x, y);
       const near = nearestOnPath(other.path, at.x, at.y);
-      if (near.dist >= PASSING) return false;
+      if (near.dist >= PASSING || isIn(other.room, s, near.s)) return false;
       // a line that passes over this one, or under it, shares nothing with it
       if (Math.abs(other.piece.pose.z + pathPoseAt(other.path, near.s).z - z) >= LEVELS_APART) return false;
       line ??= [...reached(topo, piece, index, s, 1, OWN_LINE), ...reached(topo, piece, index, s, -1, OWN_LINE)];
@@ -241,27 +276,70 @@ export function join(row: Span[], [from, to]: Span, gap: number): void {
   else row.push([from, to]);
 }
 
+/** What was found out about the paths of a piece from what lay around it: where each of them is too near to other track, and where it is calm. */
+interface Place {
+  around: readonly PlacedPiece[];
+  shared: Span[][];
+  calm: (Span | null)[];
+}
+
 /** By the pieces that lie there, which are the same however tight a curve somebody can go round. */
-const sharedParts = new WeakMap<Topology['pieces'], Map<string, Span[]>>();
+const places = new WeakMap<Topology['pieces'], Map<string, Place>>();
+const lastPlace = new WeakMap<PlacedPiece, Place>();
 
-/** What lies farther from a piece than this has no part in where it is too near to other track: the line that it is on is followed no farther, and an end needs no more room than the rest of it to be joined to another. */
-const AROUND = OWN_LINE + 5;
+/** What lies farther from a piece than this has no part in any of that: the line that it is on is followed no farther, and an end needs no more room than the rest of it to be joined to another. */
+const AROUND = Math.max(OWN_LINE, CALM) + 5;
 
-/** What was found for the paths of a piece, and what lay around it then. */
-const surroundings = new WeakMap<PlacedPiece, { around: readonly PlacedPiece[]; spans: Span[][] }>();
-
-/** The same, but looked for only once for each path, and again only if something has changed around it: whoever lays track lays it in one place, and the rest of the table stays as it is. */
-function sharedOn(topo: Topology, { piece, index, key }: Stretch): Span[] {
-  let known = sharedParts.get(topo.pieces);
-  if (!known) sharedParts.set(topo.pieces, (known = new Map()));
-  let found = known.get(key);
+/** All of it is looked for only once, and again only if something has changed around the piece: whoever lays track lays it in one place, and the rest of the table stays as it is. */
+function placeOf(topo: Topology, piece: PlacedPiece): Place {
+  let known = places.get(topo.pieces);
+  if (!known) places.set(topo.pieces, (known = new Map()));
+  let found = known.get(piece.id);
   if (!found) {
     const around = piecesNear(topo.pieces.values(), piece, AROUND);
-    let last = surroundings.get(piece);
-    if (!last || !isAlike(last.around, around)) surroundings.set(piece, (last = { around, spans: [] }));
-    known.set(key, (found = last.spans[index] ??= findShared(topo, piece, index, around)));
+    const last = lastPlace.get(piece);
+    found = last && isAlike(last.around, around) ? last : { around, shared: [], calm: [] };
+    lastPlace.set(piece, found);
+    known.set(piece.id, found);
   }
   return found;
+}
+
+function sharedOn(topo: Topology, { piece, index }: Stretch): Span[] {
+  const { shared, around } = placeOf(topo, piece);
+  return (shared[index] ??= findShared(topo, piece, index, around));
+}
+
+function calmOn(topo: Topology, { piece, index }: Pick<Stretch, 'piece' | 'index'>): Span | null {
+  const { calm } = placeOf(topo, piece);
+  if (calm[index] === undefined) calm[index] = findCalm(topo, piece, index);
+  return calm[index];
+}
+
+/** Where two lines run side by side with room for a train on either: from where to where along the one path, and along the other. */
+interface Room {
+  here: Span;
+  there: Span;
+}
+
+const isWithin = ([from, to]: Span, s: number): boolean => s > from - ROUNDING && s < to + ROUNDING;
+const isIn = (room: Room | null | undefined, here: number, there: number): boolean => !!room && isWithin(room.here, here) && isWithin(room.there, there);
+
+/** How far apart the lines are that two straight paths lie on, where they are nearest to each other. Nothing if they cross. */
+function apart(a: Pick<Stretch, 'piece' | 'index'>, b: Pick<Stretch, 'piece' | 'index'>): number {
+  const [mine, theirs] = [a, b].map(({ piece, index }) => {
+    const path = getDef(piece.def).paths[index];
+    return [0, path.len].map((s) => compose(piece.pose, pathPoseAt(path, s)));
+  });
+  const [from, to] = theirs.map(({ x, y }) => (y - mine[0].y) * Math.cos(mine[0].h) - (x - mine[0].x) * Math.sin(mine[0].h));
+  return from * to > 0 ? Math.min(Math.abs(from), Math.abs(to)) : 0;
+}
+
+/** Where there is room for a train on each of two paths that lie `between` millimetres apart, if they need so much. Null if there is none anywhere. */
+function roomBeside(topo: Topology, a: Pick<Stretch, 'piece' | 'index'>, b: Pick<Stretch, 'piece' | 'index'>, between: number, need: number): Room | null {
+  if (between < need - ROUNDING) return null;
+  const [here, there] = [calmOn(topo, a), calmOn(topo, b)];
+  return here && there ? { here, there } : null;
 }
 
 /** How far something can go, and the number of the train that is in its way there. Null if it is not a train that ends it. */
@@ -273,10 +351,11 @@ export interface Way {
 /** The shortest step of the search, so that it comes to an end where a track draws near slowly. */
 const STEP = 1;
 
-/** A stretch that somebody holds, and the number of that train. */
+/** A stretch that somebody holds, the number of that train, and where there is room for another one beside it. */
 interface Held {
   id: number;
   track: Stretch;
+  room?: Room | null;
 }
 
 /** How far along a stretch one comes too near to what others hold, and to whom. Null if that happens nowhere. */
@@ -286,12 +365,14 @@ function closeTo(here: Stretch, near: readonly Held[]): { room: number; by: numb
   // What is so many millimetres away cannot be reached in fewer, so that much can be skipped.
   let last = { at: 0, dist: Infinity };
   for (let at = 0; ; ) {
-    const { x, y, z } = spotOn(here, here.from + forth * at);
+    const s = here.from + forth * at;
+    const { x, y, z } = spotOn(here, s);
     let [dist, by] = [Infinity, 0];
-    for (const { id, track } of near) {
+    for (const { id, track, room } of near) {
       const hit = nearestOnStretch(track, x, y);
-      // a train overhead, or underneath, is in nobody's way
-      const d = Math.abs(spotOn(track, hit.s).z - z) >= LEVELS_APART ? Math.max(hit.dist, PASSING + OVERHEAD) : hit.dist;
+      // a train overhead, or underneath, is in nobody's way, nor is one that has room beside this
+      let d = Math.abs(spotOn(track, hit.s).z - z) >= LEVELS_APART ? Math.max(hit.dist, PASSING + OVERHEAD) : hit.dist;
+      if (d < PASSING && isIn(room, s, hit.s)) d = PASSING;
       if (d < dist) [dist, by] = [d, id];
     }
     if (dist < PASSING - ROUNDING) {
@@ -304,29 +385,73 @@ function closeTo(here: Stretch, near: readonly Held[]): { room: number; by: numb
   }
 }
 
-/** Is there any spot of the one that may be too near to one of the other, by the circles that they lie in? Asked for thousands of times in every picture. */
-const mayMeet = (a: Stretch, b: Stretch): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (a.radius + b.radius + PASSING) ** 2;
+type Circle = Pick<Stretch, 'x' | 'y' | 'radius'>;
 
-/** For two pieces, by the numbers of their paths, whether those come too near to each other anywhere. Most tracks that run side by side do not. */
-const meetings = new WeakMap<PlacedPiece, WeakMap<PlacedPiece, boolean[][]>>();
+/** Is there any spot of the one that may be too near to one of the other, by the circles that they lie in? Asked for thousands of times in every picture. */
+const mayMeet = (a: Circle, b: Circle): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (a.radius + b.radius + PASSING) ** 2;
+
+const circles = new WeakMap<readonly Stretch[], Circle>();
+
+/** A circle round all of some track. Most trains are somewhere else altogether, and nobody has to look any closer at what they hold. */
+function circleOf(track: readonly Stretch[]): Circle {
+  let circle = circles.get(track);
+  if (circle) return circle;
+  let [west, east, south, north] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { x, y, radius } of track) {
+    [west, east] = [Math.min(west, x - radius), Math.max(east, x + radius)];
+    [south, north] = [Math.min(south, y - radius), Math.max(north, y + radius)];
+  }
+  circle = { x: (west + east) / 2, y: (south + north) / 2, radius: Math.hypot(east - west, north - south) / 2 };
+  circles.set(track, circle);
+  return circle;
+}
+
+/** Whether two paths come too near to each other anywhere, and how far apart they lie if they do. */
+interface Meeting {
+  ever: boolean;
+  between: number;
+}
+
+/** For two pieces, by the numbers of their paths. Most tracks that run side by side do not meet. */
+const meetings = new WeakMap<PlacedPiece, WeakMap<PlacedPiece, Meeting[][]>>();
 
 /** Can anybody on the path of the one stretch ever be too near to somebody on that of the other? Looked for only once for each two. */
-function everMeet(a: Stretch, b: Stretch): boolean {
+function meetingOf(a: Stretch, b: Stretch): Meeting {
   let of = meetings.get(a.piece);
   if (!of) meetings.set(a.piece, (of = new WeakMap()));
   let both = of.get(b.piece);
   if (!both) of.set(b.piece, (both = []));
-  const all = (part: Stretch): Stretch => ({ ...part, from: 0, to: part.path.len });
-  return ((both[a.index] ??= [])[b.index] ??= closeTo(all(a), [{ id: 0, track: all(b) }]) !== null);
+  const row = (both[a.index] ??= []);
+  if (!row[b.index]) {
+    const all = (part: Stretch): Stretch => ({ ...part, from: 0, to: part.path.len });
+    const ever = closeTo(all(a), [{ id: 0, track: all(b) }]) !== null;
+    row[b.index] = { ever, between: ever && isStraight(a.path) && isStraight(b.path) ? apart(a, b) : 0 };
+  }
+  return row[b.index];
 }
+const everMeet = (a: Stretch, b: Stretch): boolean => meetingOf(a, b).ever;
 
-/** How much of `way` can be run over before coming too near to what the others hold. */
-export function clearWay(way: Iterable<Stretch>, others: readonly Hold[]): Way {
+/** Is there room beside all of the one stretch for a train on any of the other? */
+const isAllIn = (room: Room | null, here: Stretch, there: Stretch): boolean => isIn(room, here.from, there.from) && isIn(room, here.to, there.to);
+
+/**
+ * How much of `way` can be run over before coming too near to what the others
+ * hold. Whoever runs over it takes up so much room to either side of it.
+ */
+export function clearWay(way: readonly Stretch[], others: readonly Hold[], topo?: Topology, own = topo?.elbow): Way {
+  const around = circleOf(way);
+  const about = others.filter(({ track }) => mayMeet(around, circleOf(track)));
   let before = 0;
   for (const here of way) {
     const near: Held[] = [];
-    for (const { id, track } of others) {
-      for (const t of track) if (mayMeet(here, t) && everMeet(here, t)) near.push({ id, track: t });
+    for (const { id, track, elbow } of about) {
+      for (const t of track) {
+        if (!mayMeet(here, t)) continue;
+        const { ever, between } = meetingOf(here, t);
+        if (!ever) continue;
+        const room = between && topo && own && elbow ? roomBeside(topo, here, t, between, own + elbow) : null;
+        if (!isAllIn(room, here, t)) near.push({ id, track: t, room });
+      }
     }
     const end = near.length ? closeTo(here, near) : null;
     if (end) return { room: before + end.room, by: end.by };
@@ -402,4 +527,4 @@ export function sharedAlong(topo: Topology, here: Stretch): Span[] {
 
 /** The number of a train that would be too near to one standing here, or null if it has the place to itself. */
 export const inTheWay = (topo: Topology, train: TrainState, others: readonly Hold[]): number | null =>
-  clearWay(trackUnder(topo, train), others).by;
+  clearWay(trackUnder(topo, train), others, topo).by;

@@ -1,4 +1,4 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, homely, paint } from '../../drawing/ink';
 import { here } from './country';
 import type { SignPen } from './pen';
 import { type Drawing, drawing } from './sheet';
@@ -8,7 +8,8 @@ import { TOWN } from './town';
 /** What many buildings have: windows, roofs, and all that hangs on walls and stands on pavements. */
 
 export const P = {
-  glass: paint('#7f9297', 'bare'),
+  glass: homely('#7f9297'),
+  pane: paint('#7f9297', 'bare'), // the same without a room behind it
   dim: paint('#5b696c', 'bare'), // glass with nobody behind it
   curtain: paint('#dcd0b6', 'bare', 0.3),
   white: paint('#f1ecdf'),
@@ -301,6 +302,7 @@ const paperLantern = (red: boolean, text: string): Drawing =>
 export function lantern(b: Site, u: number, v: number, w: number, text: string, red: boolean, r: number, h: number, top: number): void {
   b.rod(P.dark, [u, v - 0.4, w], [u, top, w], 0.12, { sides: 3 });
   b.ball(P.white, u, v - h - 0.4, w, r, h, r, { on: paperLantern(red, text), round: 10, rows: 5 });
+  b.shine([u, v - h - 0.4, w], 22, { hue: red ? [1, 0.5, 0.3] : [1, 0.8, 0.5], strong: 0.7, air: 0.25 });
   b.block(P.dark, u - r * 0.5, u + r * 0.5, v - 0.75, v - 0.3, w - r * 0.5, w + r * 0.5);
   b.block(P.dark, u - r * 0.5, u + r * 0.5, v - 2 * h - 0.5, v - 2 * h - 0.1, w - r * 0.5, w + r * 0.5);
 }
@@ -354,7 +356,7 @@ const cans = (colour: string): Drawing =>
       for (let i = 0; i < 7; i++) pen.round(0.78 + i * 0.74, 1.32 + i * 0.74, y, y + 1.3, 0.12, LABELS[(i * 3 + row * 2) % 7]);
       pen.fill(0.6, 6, y - 0.32, y - 0.12, row === 2 ? '#c0392b' : '#2f6fb0');
     }
-    pen.text(colour === '#e9e4d6' ? here('つめた〜い', '冰镇饮料') : here('DRINK', '汽水 茶'), 3.3, 4.75, 0.85, colour === '#e9e4d6' ? '#2f6fb0' : '#f6f1e2', { type: 'round', max: 5.4 });
+    pen.text(colour === '#e9e4d6' ? here('つめた〜い', '冰镇饮料', 'ICE COLD') : here('DRINK', '汽水 茶', 'DRINKS'), 3.3, 4.75, 0.85, colour === '#e9e4d6' ? '#2f6fb0' : '#f6f1e2', { type: 'round', max: 5.4 });
     pen.round(4.5, 5.9, 2.6, 4.1, 0.15, '#cfcabb').fill(4.8, 5.6, 3.6, 3.75, '#4a4641').disc(5.2, 3.05, 0.22, '#4a4641');
     pen.round(0.9, 4.1, 1, 2.3, 0.15, '#3c3a37').fill(1.1, 3.9, 1.95, 2.1, '#77726a');
   }, 18);
@@ -434,7 +436,7 @@ export function carton(b: Site, u: number, v: number, w: number, text: string, c
 const plate = (text: string): Drawing => drawing(`plate:${text}`, 1.7, 4.6, (pen) => pen.ground('#dfe3da').down(text, 0.85, 4.3, 0.95, '#2c5a44', { type: 'plain', max: 4 }), 16);
 
 /** A power pole: cross-arms, a transformer if there is one, and the wire that leads to the building. */
-export function powerPole(b: Site, u: number, w: number, { high = 70, transformer = true, wire, address = here(`${TOWN}町三丁目`, '前进路12') }: { high?: number; transformer?: boolean; wire?: Spot; address?: string } = {}): void {
+export function powerPole(b: Site, u: number, w: number, { high = 70, transformer = true, wire, address = here(`${TOWN}町三丁目`, '前进路12', 'MILL LANE') }: { high?: number; transformer?: boolean; wire?: Spot; address?: string } = {}): void {
   b.afar(1.4, () => b.rod(P.concrete, [u, 0, w], [u, high, w], 1.05, { to: 0.7, sides: 8, casts: true }), () => b.block(P.concrete, u - 0.9, u + 0.9, 0, high, w - 0.9, w + 0.9));
   for (const [v, long] of [[high - 3, 6], [high - 9, 4.6]]) {
     b.block(P.steel, u - long, u + long, v, v + 0.6, w - 0.9, w - 0.3);

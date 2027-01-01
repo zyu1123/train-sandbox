@@ -1,4 +1,4 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, homely, paint } from '../../drawing/ink';
 import { car, carport, fruitTree, gas, kitchenGarden, path, steps, stoneLantern, yard } from '../kit/garden';
 import { Site, type Spot, choose, pick } from '../kit/site';
 import { P, aerial, airCon, balcony, bars, bedding, bicycle, bush, gable, guard, hip, hippedGable, pent, pine, posy, potted, powerPole, sapling, sash, washing } from '../kit/parts';
@@ -14,8 +14,8 @@ import { TOWN } from '../kit/town';
 /** Colours of roofs: glazed tiles and slates of a blue grey, brown tiles, red tiles and iron, dark slates. */
 const [BLUE, BROWN, RED, DARK] = ['#5f707d', '#84604a', '#9c5140', '#55585a'];
 
-const PAPER = paint('#ead9ae', 'bare');
-const LAMPLIT = paint('#dcc084', 'bare');
+const PAPER = homely('#ead9ae');
+const LAMPLIT = homely('#dcc084');
 
 const front = (b: Site, z: number): Site => b.facing(Math.PI, 0, 0, z);
 /** The side to the left (-1) or right (1) of somebody in front of the house, its foot at x (as the house has it) and z. */
@@ -567,7 +567,7 @@ function smallholding(second = false): Site {
   front(b, -3);
   b.block(P.timber, 11.4, 12.4, 0.4, 15.6, 0.4, 1.4, false).block(P.timber, 23.8, 24.6, 0.4, 15.6, 0.4, 1.4, false);
   // the truck, white as they all are
-  const [white, glass] = [paint('#e6e4d6'), paint('#70858a', 'bare')];
+  const [white, glass] = [paint('#e6e4d6'), homely('#70858a')];
   b.at(18.1, 0.4, -5.4, () => {
     b.block(white, -4.8, 4.8, 2, 7, 4, 11).block(white, -4.6, 4.6, 7, 11.6, 4, 10).rect(glass, -4.1, 4.1, 7.4, 11, 10.1).rect(P.white, -4.2, -2.6, 3.8, 5, 11.1).rect(P.white, 2.6, 4.2, 3.8, 5, 11.1).rect(paint('#f0d35a', 'bare'), -1.4, 1.4, 2.4, 3.5, 11.1);
     b.block(white, -4.8, 4.8, 3.4, 6.8, -11, 3.6);

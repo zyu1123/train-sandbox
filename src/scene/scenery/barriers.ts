@@ -1,7 +1,10 @@
+import * as THREE from 'three';
 import type { LevelCrossing } from '../../core/crossings';
+import type { Pose } from '../../core/math';
+import type { Gate } from '../../core/roads/over';
 import { Crowd, type Placed } from '../drawing/crowd';
 import { atHome, tracksOf } from './looks';
-import { armAt, armsOf, barrier, lampsOf, lens, shine } from './models/crossing';
+import { type Foot, armAt, armsAt, armsOf, barrier, lampsOf, lens, mastAlone, mastAt, mastsOf, shine, worksAlone } from './models/crossing';
 
 /**
  * What moves on the level crossings. First the lamps blink and the bell rings
@@ -23,6 +26,26 @@ interface Working {
   exit: number;
 }
 
+/** What there is of a crossing at one place, all in the frame of that: its arms and the masts with its lamps. */
+interface Part {
+  pose: Pose;
+  arms: ReturnType<typeof armsOf>;
+  masts: Foot[];
+}
+
+const upright = ({ x, z, floor }: Foot): THREE.Matrix4 => new THREE.Matrix4().makeTranslation(x, floor, z);
+
+/** What stands on either side of a drawn road. Where a crossing has been laid all of it is a part of that but for the arms. */
+function standingAt({ item: { id }, gates }: LevelCrossing): Placed[] {
+  return (gates ?? []).flatMap((gate): Placed[] => [
+    { id, model: mastAlone(), pose: gate.mast.at, fit: upright(mastAt(gate)) },
+    ...armsAt(gate).map(({ x, z }): Placed => ({ id, model: worksAlone(), pose: gate.arms.at, fit: upright({ x, z, floor: gate.arms.floors[z > 0 ? 1 : 0] }) })),
+  ]);
+}
+
+const partsOf = ({ item: { kind, pose }, gates }: LevelCrossing): Part[] =>
+  gates?.flatMap((gate: Gate): Part[] => [{ pose: gate.arms.at, arms: armsAt(gate), masts: [] }, { pose: gate.mast.at, arms: [], masts: [mastAt(gate)] }]) ?? [{ pose, arms: armsOf(tracksOf(kind)), masts: mastsOf(tracksOf(kind)) }];
+
 /** An arm starts gently, and is caught before it hits its rest. */
 const eased = (down: number): number => down * down * (3 - 2 * down);
 
@@ -35,7 +58,8 @@ export class Barriers {
     let moving = false;
     for (const id of this.working.keys()) if (!crossings.some(({ item }) => item.id === id)) this.working.delete(id);
     const things: Placed[] = [];
-    for (const { item: { id, kind, pose } } of crossings) {
+    for (const crossing of crossings) {
+      const { id, kind } = crossing.item;
       const shut = closed.includes(id);
       let own = this.working.get(id);
       // one that nobody has seen before has been like this for a while
@@ -51,13 +75,15 @@ export class Barriers {
       }
       moving ||= shut ? own.since < DONE || own.entry < 1 || own.exit < 1 : own.entry > 0 || own.exit > 0;
 
-      const tracks = tracksOf(kind);
       const { entry, exit } = own;
+      const others = Math.floor(now / BLINK) % 2 > 0;
       atHome(kind, () => {
-        for (const arm of armsOf(tracks)) things.push({ id, model: barrier(), pose, fit: armAt(arm, eased(arm.entry ? entry : exit)) });
+        things.push(...standingAt(crossing));
+        for (const { pose, arms, masts } of partsOf(crossing)) {
+          for (const arm of arms) things.push({ id, model: barrier(), pose, fit: armAt(arm, eased(arm.entry ? entry : exit)) });
+          if (shut) for (const fit of lampsOf(masts, others)) things.push({ id, model: lens(), pose, fit, flat: true }, { id, model: shine(), pose, fit, flat: true });
+        }
       });
-      if (!shut) continue;
-      for (const fit of atHome(kind, () => lampsOf(tracks, Math.floor(now / BLINK) % 2 > 0))) things.push({ id, model: lens(), pose, fit, flat: true }, { id, model: shine(), pose, fit, flat: true });
     }
     this.crowd.show(things);
     return moving;

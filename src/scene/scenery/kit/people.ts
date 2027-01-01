@@ -162,8 +162,14 @@ const PUPILS: Partial<Record<Folk, Figure>> = {
   child: { top: '#e9e4d6', bottom: '#b8432f', tall: 0.68, scarf: '#c5372a', holds: 'satchel', held: '#4c7391', walks: true },
 };
 
-/** Somebody dressed as people are who do that in this country. */
-export const folk = (who: Folk): Figure => here(FOLK[who], PUPILS[who] ?? FOLK[who]);
+/** In Europe and America they go in what they like. */
+const PUPILS_WEST: Partial<Record<Folk, Figure>> = {
+  pupil: { top: '#4f7a6a', bottom: '#5f6f86', long: true, hair: 'brown', holds: 'rucksack', held: '#c0703a' },
+  child: { top: '#d9a13a', bottom: '#4c6d86', tall: 0.68, hair: 'brown', holds: 'satchel', held: '#b8392f', walks: true },
+};
+
+/** Somebody dressed as people are who do that in this part of the world. */
+export const folk = (who: Folk): Figure => here(FOLK[who], PUPILS[who] ?? FOLK[who], PUPILS_WEST[who] ?? FOLK[who]);
 
 export function dog(b: Site, u: number, w: number, colour: string, turn = 0, v = 0): void {
   const coat: Paint = paint(colour, 'plain', 0.6);

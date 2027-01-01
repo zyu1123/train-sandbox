@@ -266,9 +266,9 @@ export function ss8(livery: Livery): Car {
   for (const s of [1, -1]) kit.paste(slats.canvas, new THREE.PlaneGeometry(wide, y1 - y0).translate(0, (y0 + y1) / 2, HALF + 0.27).rotateY(s > 0 ? 0 : Math.PI));
 
   // three covers, which are lifted off to get at the engine room
-  const cover = (out: number): [number, number][] => [[9, 22.7], [9.24 + out, 22.85], [8.2 + out, 24.6 + out], [-8.2 - out, 24.6 + out], [-9.24 - out, 22.85], [-9, 22.7]];
+  const cover = (out: number): [number, number][] => [[9, 22.7 + out], [9.24 + out, 22.85], [8.2 + out, 24.6 + out], [-8.2 - out, 24.6 + out], [-9.24 - out, 22.85], [-9, 22.7 + out]];
   kit.add(paint('#83868b'), prism(cover(0), -span, span));
-  for (const x of [-span + 0.12, L / 2 - 60.6, L / 2 - 43, span - 0.12]) kit.add(paint('#4d5157', 'bare'), prism(cover(0.04), x - 0.12, x + 0.12));
+  for (const x of [0.08 - span, L / 2 - 60.6, L / 2 - 43, span - 0.08]) kit.add(paint('#4d5157', 'bare'), prism(cover(0.04), x - 0.12, x + 0.12));
   for (const d of [19.7, 37.4, 48.1, 56.1, 66.5, 84.3]) kit.add(M.roof, ...[-7.7, 7.7].map((z) => box(0.9, 0.55, 0.35, L / 2 - d, ROOF + 0.3, z)));
 
   const end = new Assembly();

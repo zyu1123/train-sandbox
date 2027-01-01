@@ -552,7 +552,7 @@ function underfloor(kit: Car, p: Look): void {
       }
     }
     // at the rear the sides come down behind the last wheel
-    kit.add(paint(p.band), slabUp([[-HALF, 4.3], [X(134.1), 4.3], [X(131.56), 7.12], [X(128.58), 7.12], [X(127.9), 7.75], [-HALF, 7.75]], 0.16, s * 10.16));
+    kit.add(paint(p.band), slabUp([[0.04 - HALF, 4.3], [X(134.1), 4.3], [X(131.56), 7.12], [X(128.58), 7.12], [X(127.9), 7.75], [0.04 - HALF, 7.75]], 0.16, s * 10.1));
   });
 }
 

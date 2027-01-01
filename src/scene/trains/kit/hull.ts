@@ -27,9 +27,11 @@ export interface Station {
   hollow?: number;
   /** How far the wall below the belt swells out, for a body that leans in from its waist up to the gutter. */
   swell?: number;
+  /** How much is cut off its crown, which is flat there: the deck of an engine between the shoulders of its roof. */
+  cut?: number;
 }
 
-const FIELDS = ['top', 'bottom', 'half', 'belt', 'e', 'tuck', 'hem', 'hollow', 'swell'] as const;
+const FIELDS = ['top', 'bottom', 'half', 'belt', 'e', 'tuck', 'hem', 'hollow', 'swell', 'cut'] as const;
 
 /** What lies between two stations: of each of the measures how much it is at the first of them and how steep there, and the same at the second. */
 interface Stretch {
@@ -74,7 +76,7 @@ export function stationAt(stations: readonly Station[], d: number): Station {
   const t3 = t2 * t;
   const [a, b, c, e] = [2 * t3 - 3 * t2 + 1, (t3 - 2 * t2 + t) * long, 3 * t2 - 2 * t3, (t3 - t2) * long];
   const at = (k: number): number => a * m[k] + b * m[k + 1] + c * m[k + 2] + e * m[k + 3];
-  return { d, top: at(0), bottom: at(4), half: at(8), belt: at(12), e: at(16), tuck: at(20), hem: at(24), hollow: at(28), swell: at(32) };
+  return { d, top: at(0), bottom: at(4), half: at(8), belt: at(12), e: at(16), tuck: at(20), hem: at(24), hollow: at(28), swell: at(32), cut: at(36) };
 }
 
 const LOWER = 5;
@@ -97,6 +99,9 @@ function widthAt(s: Station, h: number): number {
 /** The same at a part `t` of the height from its lower edge up to its belt. */
 const wallAt = (s: Station, t: number): number => s.half - (1 - t) ** 2 * (s.tuck - (s.swell ?? 0) * t);
 
+/** The highest point of a section, or its deck. */
+const headOf = (s: Station): number => s.top - (s.cut ?? 0);
+
 /** The lowest point of a section, skirt included. */
 const footOf = (s: Station): number => s.bottom - (s.hem ?? 0);
 
@@ -111,14 +116,14 @@ export function halfSection(s: Station): [number, number][] {
     const a = (Math.PI / 2) * (i / UPPER);
     const out = s.e < 2 ? Math.cos(a) : Math.cos(a) ** (2 / s.e);
     const up = Math.sin(a) ** (s.e < 2 ? 2 * bell(s.e) : 2 / s.e);
-    line.push([s.hollow ? widthAt(s, up) : s.half * out, s.belt + (s.top - s.belt) * up]);
+    line.push([s.hollow ? widthAt(s, up) : s.half * out, Math.min(s.belt + (s.top - s.belt) * up, headOf(s))]);
   }
   return line;
 }
 
 /** Half the width of a section at height y, or -1 where it does not reach. */
 function reachOf(s: Station, y: number): number {
-  if (y < footOf(s) || y > s.top) return -1;
+  if (y < footOf(s) || y > headOf(s)) return -1;
   if (y < s.bottom) return s.half - s.tuck;
   if (y <= s.belt) return wallAt(s, (y - s.bottom) / (s.belt - s.bottom));
   return widthAt(s, (y - s.belt) / (s.top - s.belt));
@@ -165,7 +170,7 @@ export class Hull {
     let up = s.e < 2 ? (1 - t * t) ** bell(s.e) : (1 - t ** s.e) ** (1 / s.e);
     // in a hollow it is lower than that: narrow it down
     for (let step = up / 2; s.hollow && step > 1e-4; step /= 2) if (widthAt(s, Math.max(up - step, 0)) < Math.abs(z)) up -= step;
-    return s.belt + (s.top - s.belt) * up;
+    return Math.min(s.belt + (s.top - s.belt) * up, headOf(s));
   }
 
   /** Something seen from in front. Points are (a, y), with a to the viewer's right. */

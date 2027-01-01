@@ -5,6 +5,8 @@ import { pose } from '../../core/math';
 import { PIECES, getDef } from '../../core/pieces';
 import { SAMPLES, sampleById } from '../../core/samples';
 import { Stage, Track } from '../../core/samples/kit';
+import { touched } from '../../core/terrain/brush';
+import type { Terrain } from '../../core/terrain/field';
 import { PIERS, SIGNAL_BOXES, WITH_PIERS, WITH_TRACK, inBox } from './index';
 import { type Line, boxesOf, orderFor } from './order';
 
@@ -73,6 +75,19 @@ describe('an order', () => {
     const third = up.map((piece) => ({ ...piece, id: `${piece.id}-c`, pose: { ...piece.pose, y: -300 } }));
     expect(short(orderOf([...up, ...beside]).piers)[1]).toEqual(['3234', 18, 0, 1]);
     expect(short(orderOf([...up, ...beside, ...third]).piers)[1]).toEqual(['3234', 27, 0, 2]);
+  });
+
+  it('has none for what lies on a hill, and lower ones where the ground comes nearer', () => {
+    const line = (y: number, z: number) => layOut('S280*3').map((piece) => ({ ...piece, id: `${piece.id} ${y}`, pose: { ...piece.pose, x: piece.pose.x + 680, y, z } }));
+    let terrain: Terrain | undefined;
+    for (let i = 0; i < 60; i++) terrain = touched(terrain, { brush: 'level', size: 2, from: { x: -460, y: -300 }, to: { x: 460, y: -300 }, seconds: 0.5, start: 25 });
+    const piers = (pieces: PlacedPiece[]) => orderFor({ pieces, scenery: [], terrain }).piers;
+    expect(piers(line(-300, 25))).toEqual([]);
+    // a viaduct beside the hill has those of the full height, and one over it such as would be half way up a slope
+    const full = piers(line(300, 55)).map(({ no }) => no);
+    const half = piers(line(-300, 55)).map(({ no }) => no);
+    expect([full, half].map((all) => all.length)).toEqual([1, 1]);
+    expect(half).not.toEqual(full);
   });
 
   it('takes the two piers that come with a bridge off the count, and has wide ones under two tracks', () => {

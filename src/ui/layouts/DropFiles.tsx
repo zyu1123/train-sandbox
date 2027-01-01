@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../lang';
-import { takeIn } from './files';
+import { filesIn } from '../archive';
+import { isUseful, takeFiles } from '../own/drop';
 
 const holdsFiles = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes('Files');
 
-/** A file dragged over the window is a layout that somebody has sent: it can be let go of anywhere. */
+/** A file dragged over the window is a layout that somebody has sent, or a model: it can be let go of anywhere. */
 export function DropFiles() {
   const [over, setOver] = useState(false);
 
@@ -22,7 +23,7 @@ export function DropFiles() {
       if (!holdsFiles(e)) return;
       e.preventDefault();
       setOver(false);
-      void takeIn(e.dataTransfer!.files);
+      void filesIn(e.dataTransfer!, isUseful).then((files) => takeFiles(files));
     };
     window.addEventListener('dragover', onOver);
     window.addEventListener('dragleave', onLeave);
@@ -36,7 +37,7 @@ export function DropFiles() {
 
   return over ? (
     <div className="drop-here">
-      <p className="panel">{t('松手，把这张布局铺到桌上')}</p>
+      <p className="panel">{t('松手，把布局或模型放进来')}</p>
     </div>
   ) : null;
 }

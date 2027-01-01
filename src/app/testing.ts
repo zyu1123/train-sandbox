@@ -16,6 +16,14 @@ export const moving = (id: number) => sim.get(id)!;
 /** Seconds from one step to the next. */
 export const DT = 1 / 30;
 
+/** Numbers from 0 to 1 that come as they like, but every time the same ones after the same seed. */
+export const seeded = (seed: number) => (): number => {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
 /** Put up a table of one's own, with trains standing on it. */
 export function lay(stage: Stage, trains: SampleTrain[]): void {
   const table = setTable({ id: 'own', name: '', about: '', build: () => ({ layout: stage.layout, trains }) });

@@ -1,7 +1,7 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { useStore } from '../../app/store';
+import { canPick, tableSeen, useStore } from '../../app/store';
 import type { State } from '../../app/store/state';
 import { type SceneryItem, isSignal } from '../../core/layout';
 import { type Block, blockOf, hasTrack } from '../../core/signals';
@@ -13,10 +13,10 @@ import { chevrons } from './chevrons';
 import { Handles } from './handles';
 import { lampsLit } from './model';
 
-/** A signal can be picked up while building with nothing in hand, and set by hand while the trains run. */
+/** A signal can be picked out by somebody who builds and has nothing else in hand, and set by hand while the trains run. */
 function active(): boolean {
-  const { mode, tool, drawer, placingTrain, seat } = useStore.getState();
-  return drawer !== 'size' && !placingTrain && seat !== 'cab' && (mode === 'run' || tool.type === 'select');
+  const s = useStore.getState();
+  return s.drawer !== 'size' && !s.placingTrain && s.seat !== 'cab' && (s.mode === 'run' || canPick(s));
 }
 
 /** The lamps that are lit. They are apart from the signals, which stay as they are while the trains go by. */
@@ -34,19 +34,24 @@ function Lamps({ signals }: { signals: readonly SceneryItem[] }) {
 }
 
 /** The signal whose block is to be seen: the one that the mouse is over, or else the one that is selected. */
-const pickedOut = ({ topo, hovered, selected }: State): string | null => {
+const pickedOut = (s: State): string | null => {
+  const { hovered, selected } = s;
+  const { topo } = tableSeen(s);
   const isOne = (id: string | null): boolean => id !== null && topo.signals.some((signal) => signal.id === id) && hasTrack(topo, id);
   return isOne(hovered) ? hovered : isOne(selected) ? selected : null;
 };
 
 /** Arrows along the track that a signal guards, the way that the trains go which it is for. */
 function Guarded() {
-  const topo = useStore((s) => s.topo);
+  const topo = useStore((s) => tableSeen(s).topo);
   const switches = useStore((s) => s.switches);
   const picked = useStore(pickedOut);
   const held = useStore((s) => picked !== null && s.held.includes(picked));
   // the one in hand counts as if it stood there already
-  const inHand = useStore((s) => (s.prop && isSignal(s.prop.item) && s.prop.snapped && !s.prop.blocked ? s.prop.item : null));
+  const inHand = useStore(({ prop, aloft }) => {
+    const [item, fits] = prop ? [prop.item, prop.snapped && !prop.blocked] : aloft?.items.length === 1 && !aloft.pieces.length ? [aloft.items[0], aloft.snapped && !aloft.against.size] : [null, false];
+    return item && fits && isSignal(item) ? item : null;
+  });
   const [kind, x, y, h] = inHand ? [inHand.kind, inHand.pose.x, inHand.pose.y, inHand.pose.h] : [null, 0, 0, 0];
   const block = useMemo((): Block | null => {
     if (picked !== null) return blockOf(topo, switches, picked);
@@ -62,7 +67,7 @@ function Guarded() {
 }
 
 export function Signals() {
-  const all = useStore((s) => s.topo.signals);
+  const all = useStore((s) => tableSeen(s).topo.signals);
   const ground = useGround();
   // there are none in a tunnel
   const signals = useMemo(() => (ground.isLevel ? all : all.filter((signal) => !ground.covers(signal))), [all, ground]);

@@ -1,5 +1,6 @@
 import { version } from '../../../package.json';
 import type { ProcessUse } from '../../../desktop/bridge';
+import { canGo } from '../../app/fleet';
 import { type Kept, type Store, gauges } from '../../app/gauges';
 import { useStore } from '../../app/store';
 import { language, t } from '../../lang';
@@ -75,7 +76,7 @@ export function report(lines: readonly Line[]): string {
     [t('显卡'), gauges.card?.() ?? ''],
     [t('系统'), navigator.userAgent],
     [t('窗口'), t('{width} × {height}，屏幕 {ratio} 倍', { width: innerWidth, height: innerHeight, ratio: devicePixelRatio })],
-    [t('桌上'), t('{pieces} 段轨道，{scenery} 件景物，{trains} 列车', { pieces: layout.pieces.length, scenery: layout.scenery.length, trains: trains.length })],
+    [t('桌上'), t('{pieces} 段轨道，{scenery} 件景物，{trains} 列车', { pieces: layout.pieces.length, scenery: layout.scenery.length, trains: trains.filter(({ spec }) => canGo(spec)).length })],
     [t('显卡记录'), String(pace.card)],
   ];
   return [...about, ...lines].map(([name, about]) => t('{name}：{about}', { name, about })).join('\n');

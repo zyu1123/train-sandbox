@@ -197,7 +197,7 @@ export function hangers(kit: Car, coat: Paint, x: number, e: 1 | -1, hopper = fa
     const plate = (line: Point[], a0: number, a1: number): THREE.BufferGeometry => slabUp(line.map(([v, h]): Point => [x + e * v, h]), (a1 - a0) / 2, (s * (a0 + a1)) / 2);
     kit.add(coat, plate([[2.3, 7.6], [-2.7, 7.6], [-2.7, 6.95], [-1.2, 5.25], [1.6, 5.25], [2.4, 6.9]], 8.9, 9.85));
     kit.add(coat, plate([[1.17, 5.3], [-1.27, 5.3], [-0.63, 4.39], [-0.66, 3.96], [0.43, 3.96], [0.47, 4.32]], 9.3, 9.6), rod(0.55, 0.8, 'y', x - e * 0.1, 4.65, s * 9.45, 14));
-    kit.add(coat, rod(0.58, 0.14, 'z', x, 6.6, s * 9.9, 20)).add(HOLE, rod(0.42, 0.04, 'z', x, 6.6, s * 9.97, 18));
+    kit.add(coat, rod(0.58, 0.14, 'z', x, 6.6, s * 9.9, 20)).add(HOLE, rod(0.42, 0.04, 'z', x, 6.6, s * 10, 18));
     kit.add(coat, plate([[-8.62, 7.6], [-10.74, 7.6], [-10.79, 5.82], [-9.79, 5.84], [-8.68, 6.94]], 9.35, 9.75));
     if (hopper) {
       const at = (v: number, h: number, a: number): Spot => [x + e * v, h, s * a];
@@ -277,7 +277,7 @@ export function tank(kit: Car, { coat, long, foot, low, high, top, doors, gauge,
   pen.disc(at(hole[0]), low + hole[1], 0.48, lid);
   const board = new THREE.PlaneGeometry(long, high - low);
   if (s < 0) board.rotateY(Math.PI);
-  kit.paste(pen.canvas, board.translate(x, (low + high) / 2, s * 9.96));
+  kit.paste(pen.canvas, board.translate(x, (low + high) / 2, s * 10));
   const half: Point[] = [[7.4, foot], [9.95, low], [9.95, high], [0, high], [0, foot]];
   kit.add(paint(coat), prism(s > 0 ? half : half.map(([z, y]): Point => [-z, y]).reverse(), x - long / 2, x + long / 2), box(long + 0.2, top - high + 0.05, 0.3, x, (top + high - 0.05) / 2, s * 9.95));
 }

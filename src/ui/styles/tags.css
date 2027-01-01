@@ -44,6 +44,10 @@
   pointer-events: auto;
 }
 
+.number .train-number[data-long] {
+  font-size: 13px;
+}
+
 .number:hover .train-number {
   background: var(--paper-light);
 }

@@ -67,7 +67,8 @@ export function leastOf(train: readonly Coupled[], { reach, pinch }: Strain): nu
   const fits = (radius: number): boolean =>
     train.every((car, i) => {
       const next = train[i + 1];
-      return reachOn(radius, car, car.nose) <= reach && (!next || pinchOn(radius, car, next, car.gap) <= pinch);
+      // parts of an engine that lie over one another are not in each other's way
+      return reachOn(radius, car, car.nose) <= reach && (!next || car.gap < 0 || pinchOn(radius, car, next, car.gap) <= pinch);
     });
   // the wider a curve is, the less it asks: so half of what is left can be left out each time
   let [no, yes] = [TIGHTEST - 1, WIDE];

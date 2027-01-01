@@ -1,4 +1,4 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, lamplit, paint } from '../../drawing/ink';
 import { here } from '../kit/country';
 import { FRAME, P, airCon, bars, bicycle, bush, chillers, easel, hut, parapet, pent, ribbon, sapling, sash, vending, waterTank } from '../kit/parts';
 import { FOLK, figure, folk } from '../kit/people';
@@ -40,9 +40,9 @@ function conbini(): Site {
   };
   b.facing(Math.PI, 0, 0, FRONT);
   bands();
-  b.drawn(sign('mart', 34, 4.8, (pen) => badge(pen.ground('#efe8d4'), 6.6, 2.3, 1.6).text(here(`${TOWN}マート`, '街角便利店'), 20.6, 2.4, 3.6, '#8c3b3f', { type: 'round', max: 25 })), 0, 16.9, 1.4);
+  b.drawn(sign('mart', 34, 4.8, (pen) => badge(pen.ground('#efe8d4'), 6.6, 2.3, 1.6).text(here(`${TOWN}マート`, '街角便利店', 'CORNER MART'), 20.6, 2.4, 3.6, '#8c3b3f', { type: 'round', max: 25 })), 0, 16.9, 1.4);
   // glass along the whole front, papers on the rack behind it
-  b.rect(FRAME, -35, 35, 1.2, 15.2, 0.1).rect(paint('#d8cfb2', 'bare'), -34.4, 34.4, 1.8, 14.8, 0.2);
+  b.rect(FRAME, -35, 35, 1.2, 15.2, 0.1).rect(lamplit('#d8cfb2'), -34.4, 34.4, 1.8, 14.8, 0.2);
   for (let i = 0; i <= 8; i++) if (i !== 4) b.rect(FRAME, -34.6 + i * 8.65 - 0.2, -34.6 + i * 8.65 + 0.2, 1.2, 15.2, 0.4);
   const MAGAZINES = ['#b8432f', '#4c6d86', '#dcae45', '#7f9a5a', '#d98aa0', '#e8e2d1'];
   for (let i = 0; i < 24; i++) {
@@ -51,9 +51,9 @@ function conbini(): Site {
   }
   for (const u of [10.4, 19, 27.6]) for (const v of [3, 6, 9]) for (let i = 0; i < 5; i++) b.rect(paint(MAGAZINES[(i * 3 + v + Math.round(u)) % 6], 'bare'), u + i * 1.35, u + i * 1.35 + 1.1, v, v + 1.8, 0.3);
   slidingDoors(b, 0, 11, 14.8, 0.3, FRAME);
-  b.drawn(sign('24h', 7.4, 2, (pen) => pen.ground('#8c3b3f').text(here('24時間営業', '24 小时营业'), 3.7, 1, 1.25, cream, { type: 'round', max: 6.8 })), -22, 12.4, 0.5);
-  b.drawn(sign('oden', 5, 4.4, (pen) => pen.ground('#c5372a').text(here('おでん', '关东煮'), 2.5, 2.9, 1.7, cream, { type: 'brush', max: 4.4 }).text(here('あつあつ', '热乎乎'), 2.5, 1.1, 0.9, gold, { type: 'round' })), 14, 10.2, 0.5);
-  b.drawn(sign('rice-balls', 5, 4.4, (pen) => pen.ground('#efe6d0').poly([[2.5, 4], [1.1, 1.9], [3.9, 1.9]], '#fbf8ee').fill(1.9, 3.1, 1.9, 2.7, '#3b3a36').text(here('おにぎり', '饭团'), 2.5, 0.95, 0.95, '#3b3a36', { type: 'round', max: 4.4 })), 23, 10.2, 0.5);
+  b.drawn(sign('24h', 7.4, 2, (pen) => pen.ground('#8c3b3f').text(here('24時間営業', '24 小时营业', 'OPEN 24 HOURS'), 3.7, 1, 1.25, cream, { type: 'round', max: 6.8 })), -22, 12.4, 0.5);
+  b.drawn(sign('oden', 5, 4.4, (pen) => pen.ground('#c5372a').text(here('おでん', '关东煮', 'SOUP'), 2.5, 2.9, 1.7, cream, { type: 'brush', max: 4.4 }).text(here('あつあつ', '热乎乎', 'piping hot'), 2.5, 1.1, 0.9, gold, { type: 'round' })), 14, 10.2, 0.5);
+  b.drawn(sign('rice-balls', 5, 4.4, (pen) => pen.ground('#efe6d0').poly([[2.5, 4], [1.1, 1.9], [3.9, 1.9]], '#fbf8ee').fill(1.9, 3.1, 1.9, 2.7, '#3b3a36').text(here('おにぎり', '饭团', 'SANDWICHES'), 2.5, 0.95, 0.95, '#3b3a36', { type: 'round', max: 4.4 })), 23, 10.2, 0.5);
   // bins, a machine, and somebody's bicycle
   for (const [u, colour] of [[-34, '#7f9aa8'], [-31.4, '#c9a24a'], [-28.8, '#8aa06a']] as const) b.block(paint(colour), u - 1.1, u + 1.1, 1.2, 7, 0.8, 3.2, false).rect(P.dark, u - 0.7, u + 0.7, 5.4, 6.1, 3.3);
   vending(b, 31, 0.8, '#4c6d86');
@@ -70,10 +70,10 @@ function conbini(): Site {
   b.facing(Math.PI);
   for (let i = 0; i <= 5; i++) strip(b, LINE, -30 + i * 12.4 - 0.3, -30 + i * 12.4 + 0.3, 9.4, 28);
   for (let i = 0; i < 5; i++) b.block(P.concrete, -27.6 + i * 12.4, -20 + i * 12.4, 0.6, 1.6, 9.4, 10.4, false);
-  motorCar(b, '#e8e2d1', 'kei', { u: -23.8, v: 0.6, w: 17.6, turn: Math.PI });
+  motorCar(b, '#e8e2d1', 'kei', { parked: true, u: -23.8, v: 0.6, w: 17.6, turn: Math.PI });
   // the sign can be seen from down the road
   b.rod(P.white, [38, 0, 25], [38, 24, 25], 0.6, { sides: 8 });
-  const board = sign('mart-post', 8, 8, (pen) => badge(pen.ground('#8c3b3f'), 4, 5.4, 1.7, '#9fbb62').text(here(TOWN, '便利'), 4, 1.9, 2.7, cream, { type: 'round', max: 7 }));
+  const board = sign('mart-post', 8, 8, (pen) => badge(pen.ground('#8c3b3f'), 4, 5.4, 1.7, '#9fbb62').text(here(TOWN, '便利', 'MART'), 4, 1.9, 2.7, cream, { type: 'round', max: 7 }));
   b.block(wine, 34, 42, 22, 30, 24.6, 25.8);
   for (const turn of [0, Math.PI]) b.at(38, 22, 25.2, () => b.drawn(board, 0, 0, 0.65), turn);
   return b;
@@ -93,18 +93,18 @@ function gasStation(): Site {
   b.block(teal, -14.4, 44.4, 14.6, 18.2, 0, 0.8, false);
   ribbon(b, 6, 42, 3.4, 9.6, 6, 'nnhn', {});
   slidingDoors(b, -3, 9, 13.4, 0.15, FRAME);
-  b.drawn(sign('service', 20, 2.6, (pen) => pen.ground('#2f7471').text(here('オイル タイヤ 車検', '机油 轮胎 保养'), 10, 1.3, 1.7, cream, { type: 'round', max: 18 })), 14, 15.1, 0.9);
+  b.drawn(sign('service', 20, 2.6, (pen) => pen.ground('#2f7471').text(here('オイル タイヤ 車検', '机油 轮胎 保养', 'OIL  TYRES  SERVICE'), 10, 1.3, 1.7, cream, { type: 'round', max: 18 })), 14, 15.1, 0.9);
   for (const [u, v] of [[-12, 0.6], [-12, 3.4], [-9, 0.6]]) b.rod(P.dark, [u - 2, v + 1.4, 1.6], [u + 1, v + 1.4, 1.6], 1.4, { sides: 9 });
   b.facing(Math.PI, 0, 0, 12);
   b.rect(paint('#5b5a55', 'bare'), -41, -19, 0.6, 16.4, 0.1).block(teal, -44.4, -15.6, 17, 20.6, 0, 0.7, false);
   for (let i = 0; i < 9; i++) b.rect(paint(i % 2 ? '#4c7f94' : '#5b90a4'), -40.6 + i * 2.4, -38.4 + i * 2.4, 5 + (i % 3) * 0.6, 16.4, 0.25);
-  b.drawn(sign('wash', 12, 2.6, (pen) => pen.ground('#2f7471').text(here('洗車', '洗车'), 6, 1.3, 2, gold, { type: 'heavy', apart: 0.4 })), -30, 17.5, 0.8);
+  b.drawn(sign('wash', 12, 2.6, (pen) => pen.ground('#2f7471').text(here('洗車', '洗车', 'WASH'), 6, 1.3, 2, gold, { type: 'heavy', apart: 0.4 })), -30, 17.5, 0.8);
   // the roof over the pumps
   const [ROOF, CX, CZ] = [30, 3, -9];
   b.facing(0);
   b.block(white, CX - 34, CX + 34, ROOF, ROOF + 4.4, CZ - 17, CZ + 17).block(teal, CX - 34.3, CX + 34.3, ROOF + 0.9, ROOF + 3.5, CZ - 17.3, CZ + 17.3, false).block(paint('#d9d2be', 'boards'), CX - 33, CX + 33, ROOF - 0.3, ROOF, CZ - 16, CZ + 16, false);
   b.facing(Math.PI, 0, 0, CZ - 17.3);
-  b.drawn(sign('petrol', 26, 2.5, (pen) => badge(pen.ground('#2f7471'), 5.4, 1.2, 0.9, '#a9c46a').text(here(`${TOWN}石油`, '加油站'), 15, 1.25, 1.95, cream, { type: 'round', max: 20 })), -3, ROOF + 0.95, 0.1);
+  b.drawn(sign('petrol', 26, 2.5, (pen) => badge(pen.ground('#2f7471'), 5.4, 1.2, 0.9, '#a9c46a').text(here(`${TOWN}石油`, '加油站', 'FILLING STATION'), 15, 1.25, 1.95, cream, { type: 'round', max: 20 })), -3, ROOF + 0.95, 0.1);
   b.facing(Math.PI);
   for (const u of [-20, 14]) {
     b.block(paint('#d3ccba'), u - 11, u + 11, 0.6, 1.9, 6.4, 11.6, false).block(white, u - 1.4, u + 1.4, 1.9, ROOF - 0.3, 7.6, 10.4);
@@ -114,7 +114,7 @@ function gasStation(): Site {
       b.rod(P.dark, [u + x + 1.9, 6.4, 9], [u + x + 2.6, 3, 9.4], 0.2, { sides: 4 }).rod(P.dark, [u + x + 2.6, 3, 9.4], [u + x + 2, 5, 10], 0.2, { sides: 4 });
     }
   }
-  motorCar(b, '#4c6d86', 'hatch', { u: 14, v: 0.6, w: 18.4, turn: Math.PI / 2 });
+  motorCar(b, '#4c6d86', 'hatch', { parked: true, u: 14, v: 0.6, w: 18.4, turn: Math.PI / 2 });
   figure(b, 23.4, 13.2, FOLK.worker, 0.6, 0.6);
   b.facing(0, -15, 0, 30);
   b.rect(P.bronze, -20, -14, 0.6, 13.4, 0.15);
@@ -125,8 +125,8 @@ function gasStation(): Site {
   b.rod(P.steel, [41, 0, 26], [41, 40, 26], 0.8, { sides: 8 });
   b.block(teal, 35.6, 46.4, 27, 43, 25.2, 26.8);
   const board = sign('petrol-post', 10, 15, (pen) => {
-    badge(pen.ground('#2f7471'), 5, 11.4, 2.1, '#a9c46a').text(here(TOWN, '加油'), 5, 6.9, 3.4, cream, { type: 'round', max: 9 }).fill(0.6, 9.4, 0.8, 4.8, '#efe8d4');
-    pen.text(here('セルフ', '92 95'), 5, 3.6, 1.6, '#c5503a', { type: 'heavy' }).text(here('24時間', '24 小时'), 5, 1.7, 1.4, '#2f7471', { type: 'round' });
+    badge(pen.ground('#2f7471'), 5, 11.4, 2.1, '#a9c46a').text(here(TOWN, '加油', 'FUEL'), 5, 6.9, 3.4, cream, { type: 'round', max: 9 }).fill(0.6, 9.4, 0.8, 4.8, '#efe8d4');
+    pen.text(here('セルフ', '92 95', 'SELF'), 5, 3.6, 1.6, '#c5503a', { type: 'heavy' }).text(here('24時間', '24 小时', '24 h'), 5, 1.7, 1.4, '#2f7471', { type: 'round' });
   });
   for (const turn of [0, Math.PI]) b.at(41, 27.5, 26, () => b.drawn(board, 0, 0, 0.85), turn);
   for (const u of [-46, -30, 30]) bush(b, u, 0.6, 30, 1.7);
@@ -173,7 +173,7 @@ function school(): Site {
   for (const u of [-11, 11]) b.block(wall, u - 0.9, u + 0.9, 0.6, 15, 4.2, 6, false);
   slidingDoors(b, 0, 18, 13.6, 0.15, FRAME, 4);
   for (const v of [0.6, 1.2]) b.block(P.concrete, -12, 12, v, v + 0.6, 0, 7.4 - v * 2, false);
-  b.drawn(sign('school', 17, 2.6, (pen) => pen.ground('#e3d8bd').text(here(`${TOWN}小学校`, '实验小学'), 8.5, 1.3, 2.1, '#5b4331', { type: 'clerk', max: 16 })), 0, 17.2, 0.1);
+  b.drawn(sign('school', 17, 2.6, (pen) => pen.ground('#e3d8bd').text(here(`${TOWN}小学校`, '实验小学', 'TOWN SCHOOL'), 8.5, 1.3, 2.1, '#5b4331', { type: 'clerk', max: 16 })), 0, 17.2, 0.1);
   // the back has a passage along every floor, and the ends a stair of iron
   b.facing(0, 0, 0, BACK);
   for (let floor = 0; floor < 3; floor++) {
@@ -200,7 +200,7 @@ function school(): Site {
     b.block(P.concrete, s * 12 - 1.6, s * 12 + 1.6, 0.6, 11, -3.4, -0.4).block(P.concrete, s * 12 - 2, s * 12 + 2, 11, 11.8, -3.8, 0, false);
     b.block(P.hedge, Math.min(s * 14, s * 74), Math.max(s * 14, s * 74), 0.6, 5.4, -3, -0.8);
   }
-  b.drawn(sign('school-gate', 2.4, 8.4, (pen) => pen.ground('#5b4331').down(here(`${TOWN}小学校`, '实验小学'), 1.2, 8, 1.55, cream, { type: 'clerk', max: 7.6 })), -12, 1.6, -0.3);
+  b.drawn(sign('school-gate', 2.4, 8.4, (pen) => pen.ground('#5b4331').down(here(`${TOWN}小学校`, '实验小学', 'SCHOOL'), 1.2, 8, 1.55, cream, { type: 'clerk', max: 7.6 })), -12, 1.6, -0.3);
   b.facing(Math.PI);
   const blossom = paint('#dfb0ac', 'leaves', 0.7);
   for (const u of [-62, -40, 40, 62]) sapling(b, u, 0.6, 21, 17, 7.4, blossom);
@@ -249,11 +249,11 @@ function hospital(): Site {
   for (const u of [-13, 13]) b.rect(FRAME, u - 0.2, u + 0.2, 0.6, 16, 0.4);
   b.block(dark, -22, 22, 16.4, 19, 0, 15).block(P.white, -21, 21, 16, 16.4, 0.6, 14, false);
   for (const u of [-20, 20]) b.block(P.white, u - 0.8, u + 0.8, 0.6, 16, 12.6, 14.2, false);
-  b.drawn(sign('hospital-door', 30, 2.3, (pen) => pen.ground('#6f8a80').text(here('正面玄関  受付  外来', '门诊  急诊  挂号'), 15, 1.15, 1.5, cream, { type: 'round', max: 27 })), 0, 16.6, 15.1);
+  b.drawn(sign('hospital-door', 30, 2.3, (pen) => pen.ground('#6f8a80').text(here('正面玄関  受付  外来', '门诊  急诊  挂号', 'MAIN ENTRANCE'), 15, 1.15, 1.5, cream, { type: 'round', max: 27 })), 0, 16.6, 15.1);
   b.at(0, 0, 0, () => taxi(b, '#48535c'));
   // its name stands on the roof
   b.facing(Math.PI, 6, 0, FRONT + 4);
-  b.board(sign('hospital', 48, 7, (pen) => pen.ground('#eee7d6').round(1, 7.2, 0.4, 6.6, 0.8, '#2f6a8c').text('H', 4.1, 3.4, 5, cream, { type: 'latin' }).text(here(`${TOWN}総合病院`, '人民医院'), 28, 3.5, 4.4, '#2f6a8c', { type: 'round', max: 37 }), 10), P.steel, 2, TALL + 4.4, -4, 0.8);
+  b.board(sign('hospital', 48, 7, (pen) => pen.ground('#eee7d6').round(1, 7.2, 0.4, 6.6, 0.8, '#2f6a8c').text('H', 4.1, 3.4, 5, cream, { type: 'latin' }).text(here(`${TOWN}総合病院`, '人民医院', 'CITY HOSPITAL'), 28, 3.5, 4.4, '#2f6a8c', { type: 'round', max: 37 }), 10), P.steel, 2, TALL + 4.4, -4, 0.8);
   for (const u of [-18, 2, 22]) b.block(P.steel, u - 0.4, u + 0.4, TALL + 0.4, TALL + 4.4, -4, -3.2, false);
   // the back and the ends
   b.facing(0, 6, 0, BACK);
@@ -303,7 +303,7 @@ function fireStation(): Site {
     b.block(paint('#d0503c', 'bare'), u - 5, u + 5, 17, 18.6, 1.4, 2.8, false);
   }
   for (const u of [-24, -12, 0, 12, 24]) ribbon(b, u - 4.6, u + 4.6, GROUND + 5, 8, 3, 'nhn');
-  b.board(sign('fire', 26, 3.6, (pen) => pen.ground('#b7352a').text(here(`${TOWN}消防署`, '消防站'), 13, 1.8, 2.7, cream, { type: 'clerk', max: 24, apart: 0.1 })), stone, 0, TALL - 1.6, 0, 1);
+  b.board(sign('fire', 26, 3.6, (pen) => pen.ground('#b7352a').text(here(`${TOWN}消防署`, '消防站', 'FIRE STATION'), 13, 1.8, 2.7, cream, { type: 'clerk', max: 24, apart: 0.1 })), stone, 0, TALL - 1.6, 0, 1);
   for (const s of [-1, 1]) b.ball(paint('#c4483a', 'bare'), s * 29, 18.4, 1.8, 1.3, 1.6, 1.3, { round: 9, rows: 6 }).block(P.steel, s * 29 - 0.4, s * 29 + 0.4, 19.7, 20.3, 0, 2.2, false);
   // where the engines come out nobody may stand
   b.facing(Math.PI);
@@ -324,7 +324,7 @@ function fireStation(): Site {
   for (const [x, z] of [[24, 5], [36, 5], [24, 17], [36, 17]]) b.block(P.steel, x - 0.6, x + 0.6, 80, 91, z - 0.6, z + 0.6, false);
   b.block(crimson, 21, 39, 91, 92.6, 2, 20).rod(P.steel, [30, 92.6, 11], [30, 96, 11], 0.3, { sides: 5 }).rod(P.steel, [30, 89.6, 11], [30, 91, 11], 0.3, { sides: 5 }).ball(paint('#d9b04a'), 30, 87.6, 11, 2.2, 2.4, 2.2, { round: 10, rows: 5 });
   b.facing(Math.PI, 30, 0, 3);
-  b.drawn(sign('fire-119', 6, 6, (pen) => pen.ground('#b7352a').text(here('火の', '小心'), 3, 4.2, 2.1, cream, { type: 'heavy' }).text(here('用心', '火烛'), 3, 1.8, 2.1, cream, { type: 'heavy' })), 0, 64.4, 0.15);
+  b.drawn(sign('fire-119', 6, 6, (pen) => pen.ground('#b7352a').text(here('火の', '小心', 'STAY'), 3, 4.2, 2.1, cream, { type: 'heavy' }).text(here('用心', '火烛', 'SAFE'), 3, 1.8, 2.1, cream, { type: 'heavy' })), 0, 64.4, 0.15);
   slidingDoors(b, 0, 9, 13.4, 0.15, FRAME);
   pent(b, crimson, -6, 6, 17, 4, 0.6, 0.9);
   b.facing(0, -10, 0, BACK);
@@ -352,11 +352,11 @@ function policeBox(): Site {
   });
   b.facing(Math.PI, 0, 0, -5);
   b.rect(FRAME, -9.4, 4, 0.6, 13.6, 0.1).rect(P.glass, -8.8, -1.2, 3.4, 13, 0.2).rect(P.glass, -0.6, 3.4, 3.4, 13, 0.2).rect(P.white, -8.8, -1.2, 1, 3, 0.2).rect(P.white, -0.6, 3.4, 1, 3, 0.2);
-  b.rect(paint('#d9bd84', 'bare'), -7.6, -4, 6, 11.6, 0.3);
-  b.board(sign('police', 14, 2.6, (pen) => pen.ground('#3d5c78').text(here('KOBAN', 'POLICE'), 4, 1.3, 1.5, cream, { type: 'latin', max: 6 }).text(here('交番', '警务室'), 10.4, 1.3, 1.9, cream, { type: 'heavy', apart: 0.15, max: 6 })), blue, 0, 14.2, 0.1, 0.8);
+  b.rect(lamplit('#d9bd84'), -7.6, -4, 6, 11.6, 0.3);
+  b.board(sign('police', 14, 2.6, (pen) => pen.ground('#3d5c78').text(here('KOBAN', 'POLICE', 'POLICE'), 4, 1.3, 1.5, cream, { type: 'latin', max: 6 }).text(here('交番', '警务室', 'POST'), 10.4, 1.3, 1.9, cream, { type: 'heavy', apart: 0.15, max: 6 })), blue, 0, 14.2, 0.1, 0.8);
   // the red lamp, a board with the numbers of the day, a white bicycle
   b.rod(P.dark, [0, 13.4, 0], [0, 13.4, 3], 0.25, { sides: 5 }).ball(paint('#c4483a', 'bare'), 0, 12.4, 3, 1.1, 1.2, 1.1);
-  b.block(P.white, 5.4, 10, 4, 11.4, 0, 0.5, false).drawn(sign('police-board', 4.2, 6.8, (pen) => pen.ground('#f1ead6').fill(0, 4.2, 5.4, 6.8, '#3d5c78').text(here('お知らせ', '便民服务'), 2.1, 6.1, 0.8, cream, { type: 'round', max: 3.8 }).text(here('道案内', '问路'), 2.1, 4, 1.05, navy, { type: 'round' }).text(here('落し物', '失物招领'), 2.1, 2.5, 1.05, navy, { type: 'round', max: 3.8 }).text(here('相談', '求助'), 2.1, 1, 1.05, navy, { type: 'round' })), 7.7, 4.3, 0.55);
+  b.block(P.white, 5.4, 10, 4, 11.4, 0, 0.5, false).drawn(sign('police-board', 4.2, 6.8, (pen) => pen.ground('#f1ead6').fill(0, 4.2, 5.4, 6.8, '#3d5c78').text(here('お知らせ', '便民服务', 'NOTICES'), 2.1, 6.1, 0.8, cream, { type: 'round', max: 3.8 }).text(here('道案内', '问路', 'Maps'), 2.1, 4, 1.05, navy, { type: 'round' }).text(here('落し物', '失物招领', 'Lost property'), 2.1, 2.5, 1.05, navy, { type: 'round', max: 3.8 }).text(here('相談', '求助', 'Help'), 2.1, 1, 1.05, navy, { type: 'round' })), 7.7, 4.3, 0.55);
   bicycle(b, 8, 4, '#efe8d6', 0.2);
   figure(b, -6.6, 3.6, { top: '#5f7f9c', bottom: '#3a4654', hat: { kind: 'cap', colour: '#3a4654' } }, 0.2, 0.6);
   for (const s of [-1, 1]) {
@@ -375,7 +375,7 @@ function postOffice(): Site {
   const b = new Site();
   const [X, Z, FRONT, BACK] = [32, 23, -12, 20.6];
   // the colour of letters is red in Japan, and green in China
-  const colour = here('#b8392b', '#2f6b4a');
+  const colour = here('#b8392b', '#2f6b4a', '#b8392b');
   const [brick, trim, coat] = [paint('#a9694f', 'bricks'), paint('#e6dcc4'), paint(colour)];
   const TALL = 38;
   b.facing(0).block(P.pavement, -X, X, 0, 0.6, -Z, Z, false).block(brick, -28, 28, 0.6, TALL, FRONT, BACK).block(trim, -28.4, 28.4, 0.6, 3, FRONT - 0.4, BACK + 0.4, false).block(trim, -28.6, 28.6, 20.4, 22, FRONT - 0.5, BACK + 0.5, false).block(trim, -29, 29, TALL - 1.8, TALL - 0.1, FRONT - 1, BACK + 1);
@@ -394,19 +394,19 @@ function postOffice(): Site {
   // the entrance under a gable of its own
   b.block(trim, -8.4, 8.4, 0.6, 19.4, 0, 2.4).prism(trim, [[-9.4, 19.4], [9.4, 19.4], [0, 24.6]], 0, 3).disc(coat, 0, 21.4, 1.5, 3.1, 14);
   slidingDoors(b, 0, 11, 13, 2.55, P.bronze);
-  b.drawn(sign('post', 15.6, 3, (pen) => pen.ground(here('#b8392b', '#2f6b4a')).text(here(`${TOWN}郵便局`, '邮局'), 7.8, 1.5, 2.2, cream, { type: 'mincho', max: 14 })), 0, 14.8, 2.5);
+  b.drawn(sign('post', 15.6, 3, (pen) => pen.ground(here('#b8392b', '#2f6b4a', '#b8392b')).text(here(`${TOWN}郵便局`, '邮局', 'POST OFFICE'), 7.8, 1.5, 2.2, cream, { type: 'mincho', max: 14 })), 0, 14.8, 2.5);
   for (const v of [0.6, 1.2]) b.block(P.concrete, -7.4, 7.4, v, v + 0.6, 2.4, 6.4 - v * 1.6, false);
   b.block(coat, -28.5, 28.5, 18.6, 20, 0, 0.6, false);
   b.block(P.white, -27, -22, 6, 11, 0.4, 0.8, false);
   // a pillar box of the old sort, and the scooters that the letters go round on
-  b.rod(paint(here('#8d2b20', '#23523a')), [15, 0.6, 7], [15, 1.6, 7], 1.9, { sides: 12 }).rod(coat, [15, 1.6, 7], [15, 9.2, 7], 1.6, { sides: 12 }).ball(coat, 15, 9.4, 7, 1.9, 1.3, 1.9, { round: 12, rows: 5 });
+  b.rod(paint(here('#8d2b20', '#23523a', '#8d2b20')), [15, 0.6, 7], [15, 1.6, 7], 1.9, { sides: 12 }).rod(coat, [15, 1.6, 7], [15, 9.2, 7], 1.6, { sides: 12 }).ball(coat, 15, 9.4, 7, 1.9, 1.3, 1.9, { round: 12, rows: 5 });
   for (const u of [-24, -19]) {
     b.at(u, 0.6, 5.6, () => {
       b.block(coat, -0.7, 0.7, 2, 4.6, -3, 2.4, false).block(coat, -1.6, 1.6, 4.6, 7.4, -4.4, -1, false).rod(P.dark, [0, 4.4, 2], [0, 7.4, 1.4], 0.25, { sides: 5 }).rod(P.dark, [-1.6, 7.4, 1.4], [1.6, 7.4, 1.4], 0.25, { sides: 4 });
       for (const w of [-2.8, 2.8]) b.rod(P.dark, [-0.4, 1.3, w], [0.4, 1.3, w], 1.3, { sides: 10 });
     }, 0.4);
   }
-  easel(b, sign('stamps', 4, 5, (pen) => pen.ground('#f1ead6').frame(0.2, 3.8, 0.2, 4.8, 0.2, red).text(here('記念', '纪念'), 2, 3.4, 1.4, red, { type: 'mincho' }).text(here('切手', '邮票'), 2, 1.7, 1.4, green, { type: 'mincho' })), 8.6, 8);
+  easel(b, sign('stamps', 4, 5, (pen) => pen.ground('#f1ead6').frame(0.2, 3.8, 0.2, 4.8, 0.2, red).text(here('記念', '纪念', 'NEW'), 2, 3.4, 1.4, red, { type: 'mincho' }).text(here('切手', '邮票', 'STAMPS'), 2, 1.7, 1.4, green, { type: 'mincho' })), 8.6, 8);
   figure(b, -4, 9.4, FOLK.mother, 2.9, 0.6);
   for (const s of [-1, 1]) {
     b.facing((s * Math.PI) / 2, s * 28, 0, (FRONT + BACK) / 2);

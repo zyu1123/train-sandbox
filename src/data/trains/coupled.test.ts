@@ -28,7 +28,7 @@ describe('the lengths of the trains', () => {
     }
     // the ones that ran with sixteen
     const long = TRAINS.filter((type) => type.liveries.some(({ id }) => lengthsOf(type, id).runs.some(({ cars }) => cars === 16)));
-    expect(long.map(({ id }) => id)).toEqual(['s0', 's200', 's100', 's300', 's500', 's700', 'n700', 'n700s', 'crh2a', 'crh380a', 'crh380b', 'cr400af', 'cr400bf']);
+    expect(long.map(({ id }) => id)).toEqual(['s0', 's200', 's100', 's300', 's500', 's700', 'n700', 'n700s', 'crh2a', 'crh380a', 'crh380b', 'cr400af', 'cr400bf', 'e373', 'ice1']);
   });
 
   it('are made up like the real ones', () => {

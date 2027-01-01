@@ -1,7 +1,7 @@
 import type { Topology } from './layout';
 import { perSetting } from './setting';
 import { type Block, STAND_OFF, blockOf, signalsAt, signalsOn, wayOver, waysFrom } from './signals';
-import { type Hold, type Span, type Stretch, clearWay, join, partOf, sharedAlong, trackBeyond, trackUnder } from './traffic';
+import { type Hold, type Span, type Stretch, WIDEST, clearWay, join, partOf, sharedAlong, trackBeyond, trackUnder } from './traffic';
 import { type Seg, type Switches, type TrainState, type TurnoutThrow, segLength } from './train';
 
 /**
@@ -85,7 +85,7 @@ export function presenceOf(topo: Topology, switches: Switches, hold: Hold, train
     // what is under it is listed from its rear to its front, and all the rest the way it goes
     track.forEach((here, i) => runs.set(here.key, wayOver(here) * (i < under ? facing : 1)));
   }
-  return { id, hold, taken: { id, track }, runs };
+  return { id, hold, taken: { ...hold, track }, runs };
 }
 
 /** Does a train come towards whoever goes into a block, on the line beyond it? */
@@ -100,7 +100,7 @@ const isWithin = ({ runs }: Presence, { track }: Block): boolean => track.some((
 export const comesTowards = (present: readonly Presence[], block: Block): boolean => present.some((other) => isWithin(other, block) || isBeyond(other, block));
 
 /** The number of a train that is in a block, or has been let into it. */
-const takerOf = ({ inside }: Block, present: readonly Presence[]): number | null => clearWay(inside, present.map(({ taken }) => taken)).by;
+const takerOf = (topo: Topology, { inside }: Block, present: readonly Presence[]): number | null => clearWay(inside, present.map(({ taken }) => taken), topo, topo.elbow ?? WIDEST).by;
 
 /**
  * Is this the last free track of a station, with trains on all the others that
@@ -110,14 +110,14 @@ const takerOf = ({ inside }: Block, present: readonly Presence[]): number | null
 const isLastTrack = (topo: Topology, switches: Switches, block: Block, present: readonly Presence[]): boolean =>
   waysFrom(topo, switches, block.id).every(({ block: other }) => {
     if (other.next === block.next || other.next === null) return true;
-    const taker = takerOf(other, present);
+    const taker = takerOf(topo, other, present);
     return taker !== null && !isWithin(present.find(({ id }) => id === taker)!, other);
   });
 
 /** Who keeps a train from going into a block: the number of another one, 0 if somebody keeps its signal at red by hand, and null if nobody does. */
 export function barredBy(topo: Topology, switches: Switches, block: Block, present: readonly Presence[], held: readonly string[]): number | null {
   if (held.includes(block.id)) return 0;
-  const taker = takerOf(block, present);
+  const taker = takerOf(topo, block, present);
   if (taker !== null) return taker;
   const coming = present.find((other) => isBeyond(other, block));
   return coming && (!block.station || isLastTrack(topo, switches, block, present)) ? coming.id : null;

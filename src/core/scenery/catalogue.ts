@@ -1,5 +1,7 @@
 import { type Pose, pose } from '../math';
+import { isOwn, ownDefOf } from './own';
 import { PLATFORMS, PLATFORM_GAP, madeToMeasure, plainKind } from './platforms';
+import { BALES, BEANS, FANS, FRUIT_TREES, HERD, JETTY, PARKED, VINTAGE } from './standing';
 
 /** Everything that can stand on the table besides track: how much ground it takes, how high it is, and where it belongs. */
 
@@ -22,6 +24,9 @@ export type Sort =
   | 'house' | 'shop' | 'tower' | 'hall' | 'works'
   | 'vehicle' | 'boat' | 'person' | 'hill';
 
+/** What a road is covered with that is drawn from spot to spot. */
+export type Surface = 'asphalt' | 'dirt' | 'path';
+
 /** Ends of the same sort run on into each other. */
 export type LinkSort = 'road' | 'field' | 'water' | 'fence';
 
@@ -40,10 +45,10 @@ export interface SceneryDef {
    * The item belongs beside the track: its origin stands `offset` from the
    * centre line and its front (+y) faces the rails. `step` snaps it along the
    * track so that neighbours line up end to end; 0 leaves it where the cursor is.
-   * With `hangs` it may hang on the side of a line up in the air as well, but it
-   * is for plain track only, and has no place beside points or on a bridge.
+   * With `hangs` it may hang on the side of a line up in the air as well. What
+   * is for `plain` track only has no place beside points or on a bridge.
    */
-  trackside?: { offset: number; straightOnly: boolean; step: number; hangs?: boolean };
+  trackside?: { offset: number; straightOnly: boolean; step: number; hangs?: boolean; plain?: boolean };
   /**
    * The track runs through it from front to back, so far to the right of its
    * middle. With `level` the rails lie in it like those in a road, and can lie
@@ -59,6 +64,10 @@ export interface SceneryDef {
   crowds?: boolean;
   /** How near the centre line of a track it may come. TRACK_CLEARANCE unless given. */
   clearance?: number;
+  /** Whoever comes along there needs so much room above the ground. */
+  passes?: number;
+  /** It is open ground: the piers of a line in the air may stand in it, but not on these parts, where there is something already. */
+  open?: readonly Patch[];
   /** What it may stand on. */
   on?: readonly Sort[];
   /** How high above the ground those stand that stand on it. */
@@ -72,6 +81,11 @@ export interface SceneryDef {
   /** One that may stand beside a line on a viaduct as well, and how high that line lies if it does. */
   rises?: boolean;
   level?: number;
+  /** It is a road that is drawn from spot to spot, with its edges so far to either side of its middle. */
+  drawn?: number;
+  surface?: Surface;
+  /** It is in nobody's way, and nobody is in its: a player has said so of something of their own. */
+  free?: true;
 }
 
 /**
@@ -85,7 +99,7 @@ export const TRACK_CLEARANCE = 17.4;
 const BETWEEN_TRACKS = 18.1;
 /** What takes up no more room than its post does. */
 const MAST = { sort: 'post', footprint: { shape: 'circle', r: 1.2 }, clearance: 16.8 } as const;
-const beside = (step: number, hangs = false): SceneryDef['trackside'] => ({ offset: BETWEEN_TRACKS, straightOnly: false, step, ...(hangs && { hangs }) });
+const beside = (step: number, plain = false): SceneryDef['trackside'] => ({ offset: BETWEEN_TRACKS, straightOnly: false, step, hangs: true, ...(plain && { plain }) });
 
 /** Lengths of road are as long as a platform; they are 34 mm wide, a lane each way. */
 export const ROAD_WIDTH = 34;
@@ -94,6 +108,8 @@ export const LANE = 7.4;
 /** A road that turns a corner turns it round a spot so far from its middle. */
 export const ROAD_BEND = 33;
 const ROAD_TOP = 0.6;
+/** How thick those are that are drawn from spot to spot. Where two of them meet the one goes on under the other. */
+export const THICK: Readonly<Record<Surface, number>> = { asphalt: ROAD_TOP, dirt: 0.45, path: 0.3 };
 /** A river is so wide, and turns a corner round a spot so far from its middle. */
 export const RIVER_WIDTH = 60;
 export const RIVER_BEND = 60;
@@ -116,9 +132,13 @@ const bent = (size: number, radius: number): Pose[] => [pose(-size / 2, radius -
 const rect = (w: number, d: number): Footprint => ({ shape: 'rect', w, d });
 const round = (r: number): Footprint => ({ shape: 'circle', r });
 
-const road = (id: string, w: number, d: number, links: Pose[], height = 1): SceneryDef => ({ id, sort: 'road', footprint: rect(w, d), height, links: { sort: 'road', ends: links }, top: ROAD_TOP });
-const river = (id: string, w: number, d: number, links: Pose[]): SceneryDef => ({ id, sort: 'water', footprint: rect(w, d), height: 4, links: { sort: 'water', ends: links }, top: 0.4 });
-const field = (id: string, w: number, d: number, height: number): SceneryDef => ({ id, sort: 'field', footprint: rect(w, d), height, links: { sort: 'field', ends: ends(w, d, ...ALL) }, top: 0.6 });
+/** Under a line there has to be room for a lorry on a road with a lane each way, for a van on a narrow one, and for people on a path and in the fields. */
+const [LORRY, VAN, WALKER, AT_WORK] = [24, 20, 15, 10];
+const road = (id: string, w: number, d: number, links: Pose[], height = 1): SceneryDef => ({ id, sort: 'road', footprint: rect(w, d), height, passes: LORRY, links: { sort: 'road', ends: links }, top: ROAD_TOP });
+/** One that is drawn from spot to spot. Its footprint is that of a short length of it. */
+const drawn = (id: string, half: number, surface: Surface, passes: number): SceneryDef => ({ id, sort: 'road', footprint: rect(120, 2 * half), height: 1, passes, top: THICK[surface], drawn: half, surface });
+const river = (id: string, w: number, d: number, links: Pose[]): SceneryDef => ({ id, sort: 'water', footprint: rect(w, d), height: 4, open: [], links: { sort: 'water', ends: links }, top: 0.4 });
+const field = (id: string, w: number, d: number, height: number, open?: readonly Patch[]): SceneryDef => ({ id, sort: 'field', footprint: rect(w, d), height, passes: AT_WORK, links: { sort: 'field', ends: ends(w, d, ...ALL) }, top: 0.6, ...(open && { open }) });
 /** Trees and what grows like them: the ground that the trunk stands on, and how far from the track the crown keeps it. */
 const tree = (id: string, r: number, clearance: number, height: number, sort: Sort = 'tree'): SceneryDef => ({ id, sort, footprint: round(r), height, crowds: true, clearance });
 const fence = (id: string, w: number, d: number, height: number): SceneryDef => ({ id, sort: 'fence', footprint: rect(w, d), height, links: { sort: 'fence', ends: ends(w, d, ...ALONG) } });
@@ -143,8 +163,8 @@ const JAPAN: readonly SceneryDef[] = [
   { ...plot('bus-stop', 'hall', 40, 13, 20), on: ['road'] },
 
   // along the line
-  { id: 'crossing', sort: 'road', footprint: rect(140, ROAD_WIDTH), height: 28, links: { sort: 'road', ends: ends(140, ROAD_WIDTH, ...ALONG) }, through: { at: [0], level: true }, top: ROAD_TOP },
-  { id: 'crossing-2', sort: 'road', footprint: rect(140, ROAD_WIDTH), height: 28, links: { sort: 'road', ends: ends(140, ROAD_WIDTH, ...ALONG) }, through: { at: [-PAIR, PAIR], level: true }, top: ROAD_TOP },
+  { id: 'crossing', sort: 'road', footprint: rect(140, ROAD_WIDTH), height: 28, passes: LORRY, links: { sort: 'road', ends: ends(140, ROAD_WIDTH, ...ALONG) }, through: { at: [0], level: true }, top: ROAD_TOP },
+  { id: 'crossing-2', sort: 'road', footprint: rect(140, ROAD_WIDTH), height: 28, passes: LORRY, links: { sort: 'road', ends: ends(140, ROAD_WIDTH, ...ALONG) }, through: { at: [-PAIR, PAIR], level: true }, top: ROAD_TOP },
   { id: 'pole', ...MAST, height: 51, trackside: beside(0) },
   // of three lamps and of four: see signals.ts
   { id: 'signal', ...MAST, height: 41, trackside: beside(35, true) },
@@ -168,7 +188,7 @@ const JAPAN: readonly SceneryDef[] = [
   road('road-tee', ROAD_WIDTH, ROAD_WIDTH, ends(ROAD_WIDTH, ROAD_WIDTH, 'right', 'left', 'front')),
   road('road-cross', ROAD_WIDTH, ROAD_WIDTH, ends(ROAD_WIDTH, ROAD_WIDTH, ...ALL)),
   { ...road('road-bridge', 140, ROAD_WIDTH, ends(140, ROAD_WIDTH, ...ALONG), 17), feet: legs(5, 54, 32, ROAD_WIDTH) },
-  road('car-park', 110, 70, ends(110, 70, 'front'), 27),
+  { ...road('car-park', 110, 70, ends(110, 70, 'front'), 27), open: PARKED },
   { ...plot('overpass', 'hall', 108, 62, 44), feet: legs(33, 47, 14, 62), on: ['road'] },
   post('street-lamp', 1, 46),
   post('traffic-light', 1, 39),
@@ -176,7 +196,7 @@ const JAPAN: readonly SceneryDef[] = [
   { ...plot('billboard', 'post', 46, 8, 44) },
   vehicle('car', 30, 12, 11),
   vehicle('taxi', 30, 12, 13),
-  vehicle('van', 30, 12, 14),
+  vehicle('van', 30, 12, 15),
   vehicle('kei-truck', 23, 11, 13),
   vehicle('bus', 72, 18, 22),
   vehicle('truck', 57, 17, 24),
@@ -222,15 +242,15 @@ const JAPAN: readonly SceneryDef[] = [
   plot('pylon', 'works', 40, 40, 235),
 
   // the country
-  field('field', FIELD.w, FIELD.d, 2.5),
-  field('vegetables', 70, 50, 13),
-  field('flowers', FIELD.w, FIELD.d, 15),
-  field('tea', FIELD.w, FIELD.d, 47),
-  field('orchard', FIELD.w, FIELD.d, 27),
+  field('field', FIELD.w, FIELD.d, 2.5, []),
+  field('vegetables', 70, 50, 13, BEANS),
+  field('flowers', FIELD.w, FIELD.d, 15, []),
+  field('tea', FIELD.w, FIELD.d, 45, FANS),
+  field('orchard', FIELD.w, FIELD.d, 27, FRUIT_TREES),
   field('greenhouse', 100, 70, 22),
   plot('thatched-house', 'house', 76, 62, 64),
   plot('storehouse', 'house', 40, 34, 38),
-  plot('barn', 'house', 96, 54, 46),
+  plot('barn', 'house', 96, 54, 47),
   plot('water-mill', 'house', 60, 48, 40),
   { ...plot('rice-rack', 'fence', 56, 8, 14), on: ['field'], links: { sort: 'fence', ends: ends(56, 8, ...ALONG) } },
   { id: 'scarecrow', sort: 'post', footprint: round(1.5), height: 14, on: ['field'] },
@@ -239,28 +259,28 @@ const JAPAN: readonly SceneryDef[] = [
   river('river', 140, RIVER_WIDTH, ends(140, RIVER_WIDTH, ...ALONG)),
   river('river-short', 70, RIVER_WIDTH, ends(70, RIVER_WIDTH, ...ALONG)),
   river('river-bend', 90, 90, bent(90, RIVER_BEND)),
-  { id: 'pond', sort: 'water', footprint: rect(110, 80), height: 11, top: 0.4 },
+  { id: 'pond', sort: 'water', footprint: rect(110, 80), height: 11, open: JETTY, top: 0.4 },
   { id: 'hill', sort: 'hill', footprint: rect(170, 130), height: 73 },
-  { id: 'rocks', sort: 'hill', footprint: round(13), height: 13, crowds: true, on: ['water'] },
+  { id: 'rocks', sort: 'hill', footprint: round(13), height: 16, crowds: true, on: ['water'] },
   plot('camp', 'field', 90, 64, 24),
   { id: 'lighthouse', sort: 'tower', footprint: round(19), height: 124 },
   { id: 'fishing-boat', sort: 'boat', footprint: rect(20, 62), height: 34, on: ['water'] },
   { id: 'rowing-boat', sort: 'boat', footprint: rect(10, 28), height: 13, on: ['water'] },
 
   // what grows: the crown of a tree is much wider than the ground it stands on, and must clear a train too
-  tree('tree', 5, 28, 56),
+  tree('tree', 5, 28, 58),
   tree('conifer', 4, 22, 66, 'conifer'),
   tree('cherry', 5, 28, 46),
   tree('ginkgo', 4, 24, 66),
   tree('maple', 5, 27, 42),
-  tree('pine', 5, 27, 46, 'conifer'),
+  tree('pine', 5, 27, 50, 'conifer'),
   tree('poplar', 4, 22, 80),
-  tree('willow', 5, 27, 48),
-  tree('bamboo', 11, 27, 62),
+  tree('willow', 5, 27, 49),
+  tree('bamboo', 11, 27, 63),
   tree('bush', 4, 18, 9, 'shrub'),
   fence('hedge', 50, 6, 9),
   { id: 'flower-bed', sort: 'shrub', footprint: rect(44, 12), height: 5 },
-  { ...tree('reeds', 8, 19, 13, 'shrub'), on: ['water'] },
+  { ...tree('reeds', 8, 19, 21, 'shrub'), on: ['water'] },
   fence('wooden-fence', 50, 3, 8),
   fence('wall', 50, 4, 12),
 
@@ -275,9 +295,12 @@ const JAPAN: readonly SceneryDef[] = [
   { id: 'statue', sort: 'hall', footprint: round(8), height: 34 },
 ];
 
-/** The names of all that stands in China end so. */
-const CHINESE = '-cn';
-export const isChinese = (kind: string): boolean => kind.endsWith(CHINESE);
+/** The parts of the world that a table can be in. The names of all that stands in China, or in Europe and America, end so. */
+const ENDINGS = { japan: '', china: '-cn', west: '-west' } as const;
+export type Region = keyof typeof ENDINGS;
+export const REGIONS = Object.keys(ENDINGS) as Region[];
+/** Where something is at home, or as it is there. What is the same everywhere has a name like that of the things of Japan. */
+export const regionOf = (kind: string): Region => (kind.endsWith(ENDINGS.china) ? 'china' : kind.endsWith(ENDINGS.west) ? 'west' : 'japan');
 
 /** What there is only in China. */
 const CHINA: readonly SceneryDef[] = [
@@ -298,8 +321,46 @@ const CHINA: readonly SceneryDef[] = [
   { id: 'water-tower-cn', sort: 'works', footprint: round(15), height: 152 },
 ];
 
-/** What there is in both countries, alike but for what is written on it, its colours, and the side of the road that it drives on. */
-const IN_BOTH = [
+/** What there is only in Europe or America. */
+const WEST: readonly SceneryDef[] = [
+  plot('station-west', 'hall', 164, 66, 71),
+  plot('house-west', 'house', 52, 42, 64),
+  plot('building-west', 'shop', 58, 46, 68),
+  plot('flats-west', 'tower', 100, 46, 95),
+  plot('church-west', 'tower', 100, 54, 149),
+  plot('town-hall-west', 'tower', 96, 60, 129),
+  { ...plot('gate-west', 'tower', 64, 40, 121), feet: legs(28, 25.5, 13, 40) },
+  plot('castle-west', 'tower', 160, 120, 156),
+  { id: 'windmill-west', sort: 'works', footprint: round(24), height: 113 },
+  plot('market-west', 'hall', 96, 60, 26),
+  field('vineyard-west', FIELD.w, FIELD.d, 31, VINTAGE),
+  field('pasture-west', FIELD.w, FIELD.d, 35, HERD),
+  field('wheat-west', FIELD.w, FIELD.d, 14.4, BALES),
+  vehicle('combine-west', 61, 40, 26),
+  // America, along the line and out in the desert
+  plot('depot-west', 'hall', 96, 48, 43),
+  plot('main-street-west', 'shop', 104, 46, 62),
+  plot('diner-west', 'shop', 100, 48, 40),
+  plot('motel-west', 'hall', 130, 74, 57),
+  plot('farmhouse-west', 'house', 78, 62, 57),
+  plot('red-barn-west', 'house', 100, 62, 75),
+  { id: 'wind-pump-west', sort: 'works', footprint: round(10), height: 66 },
+  { ...plot('grain-elevator-west', 'works', 110, 52, 128), trackside: { offset: PLATFORM_GAP + 26, straightOnly: true, step: 0 }, clearance: PLATFORM_GAP - 0.2 },
+  { id: 'water-tower-west', sort: 'works', footprint: round(21), height: 180 },
+  { ...plot('water-tank-west', 'works', 30, 30, 61), trackside: { offset: TRACK_CLEARANCE + 15.6, straightOnly: false, step: 0 } },
+  { ...plot('coaling-tower-west', 'works', 64, 64, 152), feet: legs(46, 25.3, 13.4, 64), through: { at: [0] } },
+  plot('brownstone-west', 'house', 84, 46, 85),
+  plot('skyscraper-west', 'tower', 84, 74, 330),
+  { id: 'mesa-west', sort: 'hill', footprint: rect(170, 130), height: 108 },
+  tree('cactus-west', 6, 18, 38),
+  plot('oil-pump-west', 'works', 46, 18, 38),
+  { ...vehicle('school-bus-west', 66, 17, 21), drives: 'right' },
+  { ...vehicle('pickup-west', 34, 13, 12), drives: 'right' },
+  plot('camper-west', 'hall', 44, 17, 17),
+];
+
+/** What there is all over the world, alike but for what is written on it, its colours, and the side of the road that it drives on. */
+const EVERYWHERE = [
   ...PLATFORMS.map(({ id }) => id), 'footbridge', 'cycle-shed', 'bus-stop',
   'crossing', 'crossing-2', 'line-sign', 'signal-box', 'engine-shed', 'goods-shed', 'substation', 'containers', 'gantry', 'track-hut',
   'road-bridge', 'car-park', 'overpass', 'traffic-light', 'power-pole', 'billboard',
@@ -308,14 +369,19 @@ const IN_BOTH = [
   'factory', 'chimney', 'warehouse', 'oil-tank', 'gas-holder', 'silos', 'timber-yard', 'building-site', 'pylon',
   'scarecrow', 'fishing-boat', 'person', 'people', 'post-box', 'vending-machine', 'phone-box',
 ];
-const asInChina = (def: SceneryDef): SceneryDef => ({ ...def, id: def.id + CHINESE, ...(def.drives && { drives: 'right' }) });
+const asIn = (region: Region) => (def: SceneryDef): SceneryDef => ({ ...def, id: def.id + ENDINGS[region], ...(def.drives && { drives: 'right' }) });
+const COMMON = JAPAN.filter(({ id }) => EVERYWHERE.includes(id));
 
-export const SCENERY: readonly SceneryDef[] = [...JAPAN, ...CHINA, ...JAPAN.filter(({ id }) => IN_BOTH.includes(id)).map(asInChina)];
+/** Roads that go wherever somebody draws them: one with a lane each way, a narrow one, one that carts have made, and one for people on foot. */
+const DRAWN: readonly SceneryDef[] = [drawn('road-own', ROAD_WIDTH / 2, 'asphalt', LORRY), drawn('lane-own', 10, 'asphalt', VAN), drawn('dirt-own', 8.5, 'dirt', VAN), drawn('path-own', 4, 'path', WALKER)];
+
+export const SCENERY: readonly SceneryDef[] = [...JAPAN, ...DRAWN, ...CHINA, ...WEST, ...COMMON.map(asIn('china')), ...COMMON.map(asIn('west'))];
 
 /** By their names: all of the above, and those of the platforms made to measure that somebody has asked for. */
 const BY_ID = new Map(SCENERY.map((d) => [d.id, d]));
 
 function defOf(kind: string): SceneryDef | undefined {
+  if (isOwn(kind)) return ownDefOf(kind);
   const known = BY_ID.get(kind);
   if (known) return known;
   const made = madeToMeasure(kind, (plain) => BY_ID.get(plain));
@@ -332,16 +398,22 @@ export function getSceneryDef(kind: string): SceneryDef {
 }
 
 /**
- * What takes the place of this in China: its like there, or the thing itself if that is the same in both countries. The water tower that
- * fills the engines has nothing but the name in common with the one that stands in a Chinese town.
+ * What takes the place of a thing of Japan in another part of the world: its like there, or the thing itself if that is the same everywhere.
+ * The water tower that fills the engines has nothing but the name in common with the one that stands in a Chinese town.
  */
-export const chineseOf = (kind: string): string => (kind !== 'water-tower' && isSceneryKind(kind + CHINESE) ? kind + CHINESE : kind);
-/** What stands in Japan where this does in China. */
-export const japaneseOf = (kind: string): string => (isChinese(kind) ? kind.slice(0, -CHINESE.length) : kind);
-/** Is it the same thing in both countries, but for what each makes of it? */
-export const isInBoth = (kind: string): boolean => IN_BOTH.includes(japaneseOf(plainKind(kind)));
+export const kindIn = (region: Region, kind: string): string => (kind !== 'water-tower' && isSceneryKind(kind + ENDINGS[region]) ? kind + ENDINGS[region] : kind);
+/** What stands in Japan where this does elsewhere. */
+export const japaneseOf = (kind: string): string => kind.slice(0, kind.length - ENDINGS[regionOf(kind)].length);
+/** Is it the same thing all over the world, but for what each part of it makes of it? */
+export const isEverywhere = (kind: string): boolean => EVERYWHERE.includes(japaneseOf(plainKind(kind)));
 
 export const sortOf = (kind: string): Sort => getSceneryDef(kind).sort;
+
+/** Does a thing belong beside a track or round one? Then it is as high as that, whatever the ground does. */
+export const isBound = ({ trackside, through }: SceneryDef): boolean => !!trackside || !!through;
+
+/** Do the piers of a line in the air make room for it: for a road, and in the open for what stands about there? */
+export const makeRoom = (kind: string): boolean => sortOf(kind) === 'road' || !!getSceneryDef(kind).open;
 
 /** These lie on the ground, and do not stand on it. */
 export const isFlat = (kind: string): boolean => ['road', 'water', 'field'].includes(sortOf(kind)) && getSceneryDef(kind).height < 5;

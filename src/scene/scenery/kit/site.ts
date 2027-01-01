@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Assembly, Model } from '../../drawing/build';
 import { facings, isDrawnOn, spots } from '../../drawing/corners';
 import { ALWAYS, type Shown, Solid, between, both } from '../../drawing/fewer';
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, crop, homeAt, paint } from '../../drawing/ink';
 import { arrange, levelled } from '../../drawing/levels';
 import { type Net, type Ring, cells, grid, ringFrom } from '../../drawing/makeup';
 import { type Drawing, STREET, street } from './sheet';
@@ -61,6 +61,8 @@ class Faces {
   readonly solids: { begins: number; nets: Net[]; rings: Ring[]; shown: Shown }[] = [];
   /** When all that is being made is drawn. */
   shown = ALWAYS;
+  /** There is a light on all night in what is being made. */
+  open = false;
 
   /** What comes from here on is another solid, or a patch by itself. */
   another(): this {
@@ -85,6 +87,7 @@ class Faces {
   patch(corners: readonly Spot[], coat: Paint, on?: Drawing): void {
     const normal = facingOf(corners);
     const first = this.position.length / 3;
+    coat = homeAt(coat, ...corners[0], this.open);
     corners.forEach((at, i) => {
       if (!on) this.corner(at, normal, coat);
       else {
@@ -108,6 +111,11 @@ class Faces {
 }
 
 const WHITE = paint('#ffffff');
+const GROWN = crop('#ffffff');
+
+type Hue = readonly [r: number, g: number, b: number];
+/** The light of a lamp in the street. */
+const WARM: Hue = [1, 0.82, 0.5];
 
 interface Rod {
   /** Radius at the far end, when it tapers. */
@@ -127,6 +135,7 @@ export class Site {
   /** What throws a shadow, and what is too small for its shadow to be missed. */
   private readonly mass = new Faces();
   private readonly trim = new Faces();
+  private readonly lamps: number[] = [];
   private from: Spot = [0, 0, 0];
   private right: Spot = [1, 0, 0];
   private up: Spot = [0, 1, 0];
@@ -179,6 +188,24 @@ export class Site {
   /** What many little things add up to is made more plainly for those who see it from further off: `plain` takes the place of `fine` from where a speck is so large. */
   afar(from: number, fine: () => void, plain: () => void): this {
     return this.while({ until: from }, fine).while({ from }, plain);
+  }
+
+  /** It does not close at night: behind all of its windows there is a light on. */
+  open(): this {
+    this.mass.open = this.trim.open = true;
+    return this;
+  }
+
+  /** At night there is light round this spot, or along the way from there to another one. It reaches so far, and `air` says how much of it is seen in the air. */
+  shine(at: Spot, reach: number, { to = at, hue = WARM, strong = 1, air = 0.35 }: { to?: Spot; hue?: Hue; strong?: number; air?: number } = {}): this {
+    this.lamps.push(...this.spot(...at), reach, ...this.spot(...to), -1, hue[0] * strong, hue[1] * strong, hue[2] * strong, air);
+    return this;
+  }
+
+  /** At night there is a beam of light from one spot towards another one, so far and with so wide an angle. */
+  beam(at: Spot, to: Spot, reach: number, wide = 0.7, { hue = WARM, strong = 1, air = 0.2 }: { hue?: Hue; strong?: number; air?: number } = {}): this {
+    this.lamps.push(...this.spot(...at), reach, ...this.spot(...to), Math.cos(wide / 2), hue[0] * strong, hue[1] * strong, hue[2] * strong, air);
+    return this;
   }
 
   /** How much there is of what throws a shadow, to know later what has come since. */
@@ -253,6 +280,13 @@ export class Site {
   drawn(what: Drawing, u: number, v: number, w = 0.15, width = what.width, height = what.height): this {
     const h = width / 2;
     this.trim.another().patch([this.spot(u - h, v, w), this.spot(u + h, v, w), this.spot(u + h, v + height, w), this.spot(u - h, v + height, w)], WHITE, what);
+    return this;
+  }
+
+  /** The same for a drawing of what grows there, which goes by the seasons. */
+  grown(what: Drawing, u: number, v: number, w: number, width: number, height: number): this {
+    const h = width / 2;
+    this.trim.another().patch([this.spot(u - h, v, w), this.spot(u + h, v, w), this.spot(u + h, v + height, w), this.spot(u - h, v + height, w)], GROWN, what);
     return this;
   }
 
@@ -411,6 +445,7 @@ export class Site {
     geometry.setAttribute('paint', new THREE.BufferAttribute(colours, 4, true));
     const corners = before + trim.position.length / 3;
     geometry.setIndex(new THREE.BufferAttribute(new (corners > 65535 ? Uint32Array : Uint16Array)(arranged.faces), 1));
+    if (this.lamps.length) geometry.userData.lamps = this.lamps;
     return { geometry: levelled(geometry, arranged), material: isDrawn ? street() : STREET };
   }
 }

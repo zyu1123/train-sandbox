@@ -1,8 +1,10 @@
+import { BOARD } from '../../core/board';
 import { partsUsed, stepOf } from '../../core/inventory';
 import { type Layout, type PlacedPiece, isSignal } from '../../core/layout';
-import type { Pose } from '../../core/math';
+import { type Pose, pose } from '../../core/math';
 import { type System, getDef } from '../../core/pieces';
 import { type Pier, piersUnder } from '../../core/piers';
+import { groundOf } from '../../core/terrain/ground';
 import { PIERS, SIGNAL_BOXES, WITH_PIERS, WITH_TRACK, inBox } from './index';
 
 /** What to buy to build a layout with real parts. */
@@ -72,15 +74,18 @@ function withBridges(track: readonly Line[], system: System, two: boolean): { fr
   return { from: those.map(({ no }) => no), count: those.reduce((sum, { wanted: [{ count }] }) => sum + 2 * count, 0) };
 }
 
-/** A line for some of the piers, which all stand on the table. */
+/** A line for some of the piers, and where each of them stands. */
 const ofPiers = (no: string, piers: readonly Pier[], boxes: number, rest: Partial<Line> = {}): Line[] =>
-  piers.length ? [line(no, boxes, { wanted: [{ part: no, count: piers.length }], spots: piers.map((pier) => ({ ...pier, z: 0 })), ...rest })] : [];
+  piers.length ? [line(no, boxes, { wanted: [{ part: no, count: piers.length }], spots: piers.map(({ x, y, h, foot }) => pose(x, y, h, onGround(foot))), ...rest })] : [];
+
+/** Whoever builds it has hills as well, but digs no hollows into the table. */
+const onGround = (foot: number): number => Math.max(foot, 0);
 
 /** The piers of one maker under a single line, or under a double one: a box has one of every height or two, and those as high as a viaduct come by themselves. */
 function pierLines(piers: readonly Pier[], track: readonly Line[], system: System, two: boolean): Line[] {
   const { slopes, top } = PIERS[system][two ? 'two' : 'one'];
   const own = piers.filter((pier) => pier.system === system && (pier.form === 'wide') === two);
-  const stepUnder = (pier: Pier): number => Math.min(stepOf(pier), top.step);
+  const stepUnder = ({ z, foot }: Pier): number => Math.min(stepOf({ z: z - onGround(foot) }), top.step);
   const tops = own.filter((pier) => stepUnder(pier) === top.step);
 
   /** So many of the highest are left over from the boxes for slopes, which have these numbers. */
@@ -105,9 +110,10 @@ function pierLines(piers: readonly Pier[], track: readonly Line[], system: Syste
 const SYSTEMS: readonly System[] = ['t', 'k'];
 
 /** Everything that a layout takes, apart from the scenery and from what makes it run. */
-export function orderFor({ pieces, scenery }: Pick<Layout, 'pieces' | 'scenery'>): Order {
+export function orderFor({ pieces, scenery, terrain, board = BOARD }: Pick<Layout, 'pieces' | 'scenery' | 'terrain'> & Partial<Pick<Layout, 'board'>>): Order {
   const lines = trackLines(pieces);
-  const piers = piersUnder(pieces);
+  const ground = groundOf({ pieces, scenery, terrain, board });
+  const piers = piersUnder(pieces, (x, y) => ground.at(x, y));
   const signals = Object.entries(SIGNAL_BOXES).flatMap(([kind, no]) => {
     const those = scenery.filter((item) => isSignal(item) && item.kind === kind);
     return those.length ? [line(no, Math.ceil(those.length / inBox(no, no)), { wanted: [{ part: no, count: those.length }], spots: those.map(({ pose }) => pose) })] : [];

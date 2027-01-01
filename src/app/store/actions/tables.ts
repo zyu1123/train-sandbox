@@ -1,6 +1,7 @@
 import type { Layout } from '../../../core/layout';
 import { sameBoard } from '../../../core/resize';
-import { dropCursor, ghosts } from '../cursor';
+import { dropCursor } from '../cursor';
+import { ghosts } from '../hand';
 import type { Slice } from '../state';
 import { stepHere, withPast, withStep } from '../table';
 

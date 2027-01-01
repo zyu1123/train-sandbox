@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Aspect } from '../../core/interlocking';
 import { Assembly, type Model, bar, box, once, rod } from '../drawing/build';
 import { paint, wash } from '../drawing/ink';
+import { type Stand, standOn } from './stands';
 
 /**
  * What a signal looks like, in model millimetres (1:150). Its rails are on the
@@ -77,22 +78,8 @@ function hood(y: number): THREE.BufferGeometry[] {
   });
 }
 
-/** How far below the foot of the post its stand reaches, where it is not on the ground. */
-const BELOW = 12;
-
-/** What a signal stands on: a stone on the ground, a longer post where the line has only begun to climb, or a bracket on the side of a viaduct. */
-type Stand = 'stone' | 'post' | 'bracket';
-export const standOf = (height: number): Stand => (height >= BELOW ? 'bracket' : height > 0.5 ? 'post' : 'stone');
-
-const STANDS: Record<Stand, (signal: Assembly) => void> = {
-  stone: (signal) => void signal.add(paint('#b8b1a0'), box(3, 1.4, 3, 0, 0.7, 0)),
-  post: (signal) => void signal.add(POST, rod(0.9, BELOW, 'y', 0, -BELOW / 2, 0, 9)),
-  bracket: (signal) => {
-    // beside a sharp curve it stands further off, and the bracket has to reach under the bed of the track there as well
-    signal.add(IRON, box(5, 0.7, 16.2, 0, -0.35, -6.6), bar([0, -8.5, 0.4], [0, -0.7, -8.5], 0.8), rod(0.9, 9, 'y', 0, -4.5, 0, 8));
-    signal.add(IRON, bar([-2.4, 0, 1.4], [-2.4, 7, 1.4], 0.3), bar([2.4, 0, 1.4], [2.4, 7, 1.4], 0.3), bar([-2.4, 7, 1.4], [2.4, 7, 1.4], 0.3), bar([-2.4, 3.6, 1.4], [2.4, 3.6, 1.4], 0.25));
-  },
-};
+/** On the bracket there is a rail, for the man who comes to look after it. */
+const rail = () => [bar([-2.4, 0, 1.4], [-2.4, 7, 1.4], 0.3), bar([2.4, 0, 1.4], [2.4, 7, 1.4], 0.3), bar([-2.4, 7, 1.4], [2.4, 7, 1.4], 0.3), bar([-2.4, 3.6, 1.4], [2.4, 3.6, 1.4], 0.25)];
 
 /** A signal with none of its lamps lit. Its foot is at the height of the track that it is for. */
 export function signal(kind: string, stand: Stand): Assembly {
@@ -113,12 +100,14 @@ export function signal(kind: string, stand: Stand): Assembly {
     made.add(IRON, ...Array.from({ length: Math.floor((up - 2) / 2.4) }, (_, i) => box(0.24, 0.24, 1.8, behind, 2.4 + i * 2.4, 0)));
   }, () => made.add(POST, box(2.6, up, 1.9, -0.6, up / 2, 0)));
   made.add(IRON, box(2.4, 0.3, 4.4, behind + 0.4, up, 0), bar([behind - 0.8, up, -2.1], [behind - 0.8, up + 5, -2.1], 0.24), bar([behind - 0.8, up, 2.1], [behind - 0.8, up + 5, 2.1], 0.24), bar([behind - 0.8, up + 5, -2.1], [behind - 0.8, up + 5, 2.1], 0.24));
-  STANDS[stand](made);
+  if (stand === 'stone') made.add(paint('#b8b1a0'), box(3, 1.4, 3, 0, 0.7, 0));
+  if (stand === 'bracket') made.add(IRON, ...rail());
+  standOn(stand, made);
   return made;
 }
 
 /** A lamp that is lit, and the shine of it round about. It takes no light from outside. */
-const lens = (lamp: Lamp): Model => once(`lamp:${lamp}`, () => ({ geometry: disc(LENS, 0, 0), material: wash(COLOURS[lamp].lit) }));
+const lens = (lamp: Lamp): Model => once(`lamp:${lamp}`, () => ({ geometry: disc(LENS, 0, 0), material: wash(COLOURS[lamp].lit, 1, 1) }));
 const shine = (lamp: Lamp): Model => once(`shine:${lamp}`, () => ({ geometry: disc(LENS + 1.3, 0, 0), material: wash(COLOURS[lamp].lit, 0.42) }));
 
 /** The lamps that a signal has lit with the shine of each, and how high up and how far out they are. */

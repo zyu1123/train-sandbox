@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { bar, box, facePolygon, rod, shade, skin } from '../../drawing/build';
+import { litEnd, plainModel } from '../../../data/trains';
 import { type Paint, paint } from '../../drawing/ink';
 import { type BogieStyle, type Car, type FacePen, GASKET, M, type Shape, type SidePen, buildCar, crown, hung, prism, roofAt, slabUp, tank } from '../kit';
 
@@ -632,11 +633,13 @@ function entrance(kit: Car, look: Look, plan: Kind, x: (d: number) => number, d:
 /** Under the older coaches, with coil springs; under those for 160 km/h, with air springs and no bolster. */
 export const COACH_BOGIE: BogieStyle = { base: 15, wheel: 2.86, frame: 'coil' };
 export const AIR_BOGIE: BogieStyle = { base: 15.6, wheel: 2.86, frame: 'slim' };
-export const coachBogie = (which: string): BogieStyle => (which === 'white25' ? AIR_BOGIE : COACH_BOGIE);
+export const coachBogie = (model: string): BogieStyle => (model.startsWith('white25') ? AIR_BOGIE : COACH_BOGIE);
 
-/** A coach by its livery and its kind. The last of a train has lamps at the end that leads, as it runs turned round. */
-export function coach(which: string, kind: string, last = false): Car {
-  const look = LOOKS[which];
+/** A coach by the name of its model: its livery, and what is in it. The last of a train has lamps at the end that nothing is coupled to. */
+export function coach(model: string): Car {
+  const [livery, kind] = plainModel(model).split('-');
+  const lit = litEnd(model);
+  const look = LOOKS[livery];
   const plan = kindOf(look, kind);
   const L = plan.length ?? look.length;
   const x = (d: number): number => L / 2 - d;
@@ -661,7 +664,7 @@ export function coach(which: string, kind: string, last = false): Car {
       kit.add(M.dark, ...solids, box(L - 16, 0.9, 6, 0, look.shape.bottom - 0.2, 0));
       for (const d of plan.doors) entrance(kit, look, plan, x, d, L);
       (plan.under ?? look.under)(kit, x);
-      if (last) for (const z of [-8.1, 8.1]) kit.add(M.dark, rod(0.75, 0.5, 'x', L / 2 + 0.2, 16.9, z, 16)).lamp('tail', 0.45, L / 2 + 0.5, 16.9, z);
+      if (lit) for (const z of [-8.1, 8.1]) kit.add(M.dark, rod(0.75, 0.5, 'x', lit * (L / 2 + 0.2), 16.9, z, 16)).lamp(lit > 0 ? 'tail' : 'rear-tail', 0.45, lit * (L / 2 + 0.5), 16.9, z);
     },
   });
 }

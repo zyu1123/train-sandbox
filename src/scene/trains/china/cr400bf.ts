@@ -264,7 +264,7 @@ export function cr400bf(model: string, livery: Livery): Car {
       if (kind !== 'pan') return;
       // the pantograph lies in a tray, from where a cable runs along the roof and over to the next car
       const seat = L - 38;
-      kit.add(plate, box(44, 0.5, 12, x(seat), 25.05, 0));
+      kit.add(plate, box(44, 0.5, 12, x(seat), 25.12, 0));
       for (const z of [-6.2, 6.2]) kit.add(paint(WHITE), slabUp([[x(seat) - 22, 24.4], [x(seat) - 20, 25.9], [x(seat) + 19, 25.9], [x(seat) + 23, 24.4]], 0.2, z));
       singleArm(kit, x(seat), 25.3, 1, 4.9);
       kit.add(dark, box(L - 62, 0.7, 0.9, x((L - 62) / 2 + 2), 25.5, 1.6));

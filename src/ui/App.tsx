@@ -9,6 +9,7 @@ import { Layouts } from './layouts/Layouts';
 import { Ledger } from './ledger/Ledger';
 import { Pins } from './ledger/Pins';
 import { Monitor } from './monitor/Monitor';
+import { OwnModels } from './own/OwnModels';
 import { PartsBox } from './parts/PartsBox';
 import { TrainShed } from './shed/TrainShed';
 import { SignalSymbols } from './SignalSymbols';
@@ -35,6 +36,7 @@ function Panels() {
         {(!drawer || drawer === 'size') && <HintBar />}
       </div>
       {drawer === 'shed' && <TrainShed />}
+      {drawer === 'own' && <OwnModels />}
       {(drawer === 'mine' || drawer === 'samples') && <Layouts />}
       {(drawer === 'list' || drawer === 'check') && <Ledger />}
       {drawer === 'size' && <TableSize />}

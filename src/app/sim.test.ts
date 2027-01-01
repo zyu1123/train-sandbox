@@ -10,7 +10,7 @@ import { TRAINS, kmhToModelSpeed, trainType } from '../data/trains';
 import { powerOf, sim } from './fleet';
 import { runSim, stepSim } from './sim';
 import { chosenTrain, useStore } from './store';
-import { DT, between, drive, front, moving, pass, rear, touching, until, withoutSignals } from './testing';
+import { DT, between, drive, front, moving, pass, rear, seeded, touching, until, withoutSignals } from './testing';
 
 const s = () => useStore.getState();
 
@@ -286,13 +286,6 @@ describe('the trains of a sample', () => {
 });
 
 describe('whatever is done to them', () => {
-  const seeded = (seed: number) => () => {
-    seed = (seed + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-
   /** The types that can be coupled to one, or something that cannot. */
   const partners = (id: string): string[] => trainType(id).couples?.with.map(({ type }) => type) ?? [id];
 

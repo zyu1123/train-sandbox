@@ -1,5 +1,6 @@
+import { useAir } from '../app/air';
 import { gauges } from '../app/gauges';
-import { sim } from '../app/fleet';
+import { isLoose, sim } from '../app/fleet';
 import { type State, useStore } from '../app/store';
 import { paces } from '../app/turner';
 import { crossingsOf } from '../core/crossings';
@@ -9,6 +10,7 @@ import { Clock } from './clock';
 import { APART, LOUD, USUAL, eventsOf } from './events';
 import { hear } from './hearing';
 import { Mixer } from './mixer';
+import { nearest } from './nearest';
 import { needsOf } from './needs';
 import { type Volume, useSettings } from './settings';
 import { Shelf } from './shelf';
@@ -37,6 +39,8 @@ const PATIENCE = 0.1;
 const LOOK = 50;
 /** A step that took longer than this was not one: the page was hidden, or the computer was busy. */
 const LONGEST = 0.25;
+/** Seconds in which a train dies away that is still there, but is not one of those that are heard any more. */
+const FADES = 0.4;
 /** So many wheels can be told apart that knock within one step, and those that are this much softer than the loudest are lost in it. */
 const MOST_KNOCKS = 7;
 const LOST = 0.16;
@@ -57,6 +61,8 @@ class Sounding {
   readonly mixer: Mixer;
   private readonly clock = new Clock();
   private readonly voices = new Map<number, TrainVoice>();
+  /** Those that die away, and when that is over. */
+  private readonly fading = new Map<TrainVoice, number>();
   /** What there is besides the trains, unless nobody wants to hear it. */
   private world: { ambience: Ambience; bells: Bells; turntables: Turntables } | null = null;
   private last: number;
@@ -86,13 +92,27 @@ class Sounding {
     clock.step(step, now);
     mixer.step(now);
 
-    const { trains, layout, topo, closed } = useStore.getState();
-    const heard = isLoud('trains') ? trains : [];
-    for (const [id, voice] of voices) {
-      const train = heard.find((t) => t.id === id);
-      if (train?.spec === voice.spec && moment.trains.has(id)) continue;
+    const { trains, layout, topo, closed, chosen } = useStore.getState();
+    const all = isLoud('trains') ? trains.filter(({ id }) => !isLoose(id)) : [];
+    const heard = nearest(all, moment.ears, ({ id }) => {
+      const poses = moment.trains.get(id)?.poses ?? [];
+      return { spot: poses[poses.length >> 1]?.body, goes: !!sim.get(id)?.v, heard: voices.has(id), own: id === chosen || id === moment.aboard };
+    });
+    for (const [voice, end] of this.fading) {
+      if (now < end) continue;
       voice.close();
+      this.fading.delete(voice);
+    }
+    for (const [id, voice] of voices) {
+      const train = all.find((t) => t.id === id);
+      const isThere = train?.spec === voice.spec && moment.trains.has(id);
+      if (isThere && heard.includes(train)) continue;
       voices.delete(id);
+      if (!isThere) voice.close();
+      else {
+        voice.fade(now);
+        this.fading.set(voice, now + FADES);
+      }
     }
     const strikes: Strike[] = [];
     for (const train of heard) {
@@ -111,8 +131,8 @@ class Sounding {
     if (!isLoud('world')) return this.hush();
     const { ambience, bells, turntables } = (this.world ??= { ambience: new Ambience(mixer), bells: new Bells(mixer), turntables: new Turntables(mixer) });
     const inside = moment.aboard !== null;
-    ambience.step(layout, moment.ears, inside, step, now);
-    bells.step(crossingsOf(layout.scenery), closed, moment.ears, inside, dt, now);
+    ambience.step(layout, useAir.getState(), moment.ears, inside, step, now);
+    bells.step(crossingsOf(layout), closed, moment.ears, inside, dt, now);
     turntables.step(paces(), topo, moment.ears, inside, step, now);
   }
 
@@ -161,7 +181,7 @@ let foreseeing = 0;
 /** What is likely to be heard next is made in time, though not for every single tree that somebody puts down. */
 function foresee(): void {
   window.clearTimeout(foreseeing);
-  foreseeing = window.setTimeout(() => isLoud() && shelf.foresee(needsOf(useStore.getState())), 100);
+  foreseeing = window.setTimeout(() => isLoud() && shelf.foresee(needsOf(useStore.getState(), useAir.getState())), 100);
 }
 
 /** What has been done to the table. */
@@ -248,5 +268,6 @@ export function startSound(): void {
   });
 
   useStore.subscribe(changed);
+  useAir.subscribe(foresee);
   document.addEventListener('click', clicked, true);
 }

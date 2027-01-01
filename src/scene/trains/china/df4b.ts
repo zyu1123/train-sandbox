@@ -368,9 +368,9 @@ const BOXED = { middle: (SEAMS[0] + SEAMS[8]) / 2, long: SEAMS[8] - SEAMS[0], lo
 
 /**
  * What hangs from the floor. It looks the same from either side: `along` counts from the middle to the viewer's right, so that the
- * tank with the batteries at its flanks and the two reservoirs for air are alike by a half turn.
+ * tank with the batteries at its flanks and the two reservoirs for air are alike by a half turn. The DF4D has the same, except the fast ones.
  */
-function underfloor(kit: Car, p: Look): void {
+export function underfloor(kit: Car, p: Pick<Look, 'apron'>): void {
   const grey = paint(p.apron);
   const dull = paint(shade(p.apron, 0.86));
   const red = paint('#b0402f');
@@ -380,7 +380,7 @@ function underfloor(kit: Car, p: Look): void {
   for (const s of [1, -1]) {
     const flank = new Car();
     const board = new THREE.PlaneGeometry(long, high - low);
-    flank.paste(doors, board.translate(middle, (low + high) / 2, out + 0.02));
+    flank.paste(doors, board.translate(middle, (low + high) / 2, out + 0.05));
     // the tank draws in towards the rails below them
     flank.add(dull, prism([[0, 1.43], [8.4, 1.43], [out, low], [out, high], [0, high]], SEAMS[0], SEAMS[8]));
     flank.add(grey, box(long + 0.2, 0.12, 0.34, middle, high + 0.05, out - 0.08));
@@ -392,7 +392,7 @@ function underfloor(kit: Car, p: Look): void {
     flank.add(grey, rod(1.74, 5.6, 'z', -15, 4.8, 6.1, 26), rod(1.74, 0.4, 'z', -15, 4.8, 9.1, 26, 1.15), box(0.75, 0.75, 0.14, -14.9, 4.85, 9.34));
     flank.add(dull, ...[-16, -14].map((x) => box(1.5, 1.7, 0.5, x, 2.25, 8)));
     // chains with their hooks, and the pipes of the heating
-    for (const x of [-19.2, 18.3]) flank.add(M.steel, bar([x, 7.2, 9.3], [x, 6.4, 9.3], 0.16)).add(red, bar([x, 6.5, 9.3], [x + 0.12, 5.3, 9.3], 0.32));
+    for (const x of [-19.2, 18.3]) flank.add(M.steel, bar([x, 7.6, 9.3], [x, 6.4, 9.3], 0.16)).add(red, bar([x, 6.5, 9.3], [x + 0.12, 5.3, 9.3], 0.32));
     flank.add(M.black, box(0.36, 3.4, 0.36, 17.2, 5.85, 9.1), box(0.36, 2.3, 0.36, 18.7, 3.5, 9.1));
     kit.include(flank, new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI));
     for (const e of [1, -1]) hangers(kit, grey, red, s, e);
@@ -417,7 +417,7 @@ function hangers(kit: Car, grey: Paint, red: Paint, s: number, e: number): void 
 }
 
 /** The doors in front of the batteries, with three slits in each, on either side of the round lids over the gauges of the tank. */
-function boxes(p: Look): HTMLCanvasElement {
+function boxes(p: Pick<Look, 'apron'>): HTMLCanvasElement {
   const { middle, long, low, high } = BOXED;
   const pen = new FacePen(long / 2, low, high, 16);
   const [dark, light] = [shade(p.apron, 0.5), shade(p.apron, 1.35)];

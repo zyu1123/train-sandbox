@@ -32,6 +32,35 @@ describe('the looks of the scenery', () => {
     expect([...made].sort()).toEqual(['drawn on', 'own', 'plain']);
   });
 
+  it('are no higher than they are said to be, for whatever leads over them', () => {
+    const grown = Array.from({ length: 24 }, (_, i) => (i + 0.5) / 24);
+    for (const { id, height } of SCENERY) {
+      for (const variant of new Set([...variantsOf(id).values(), ...grown])) {
+        const { model, fit } = sceneryLook({ kind: id, variant, pose: pose(0, 0) });
+        const { geometry } = model;
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        expect(geometry.boundingBox!.max.y * (fit?.elements[5] ?? 1), `${id} ${variant}`).toBeLessThan(height + 0.75);
+      }
+    }
+  });
+
+  it('have a longer foot, or a bracket, beside a track that is up in the air', () => {
+    for (const kind of ['pole', 'line-sign', 'signal', 'signal-home']) {
+      const lowest = [0, 6, 30].map((above) => {
+        const { geometry } = sceneryLook({ kind, variant: 0, pose: pose(0, 0, 0, 55) }, above).model;
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        return geometry.boundingBox!.min;
+      });
+      expect(lowest[0].y, kind).toBeGreaterThanOrEqual(-0.01);
+      expect(lowest[1].y, kind).toBeCloseTo(-12, 1);
+      // the bracket reaches under the bed of the track
+      expect(lowest[2].y, kind).toBeLessThan(-8);
+      expect(lowest[2].z, kind).toBeLessThan(-14);
+    }
+    // nothing else has anything of the kind
+    expect(sceneryLook({ kind: 'house', variant: 0, pose: pose(0, 0) }, 30).model).toBe(sceneryLook({ kind: 'house', variant: 0, pose: pose(0, 0) }, 0).model);
+  });
+
   it('are taken from the table for a picture if they are there', () => {
     const [item] = items.filter(({ kind }) => kind === 'conbini');
     const { model } = sceneryLook(item);

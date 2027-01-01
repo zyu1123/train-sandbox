@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ROAD_BEND, ROAD_WIDTH } from '../../../core/scenery';
 import { Assembly, box, sheet } from '../../drawing/build';
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, lamplit, paint } from '../../drawing/ink';
 import { cider, medicine, milk, spa } from '../kit/adverts';
 import { here } from '../kit/country';
 import { P, bars, bush, powerPole } from '../kit/parts';
@@ -179,8 +179,8 @@ function roadBridge(): Site {
         b.shape(dark, [at(p, 0), at(p, 1.7), at(q, 1.7), at(q, 0)], 0.12);
       }
     }
-    for (const u of [-62, 62]) b.block(dark, u - 1.8, u + 1.8, 0, 8.6, -3, 0.6).rod(paint('#f3e7b8', 'bare'), [u, 9.8, -1.2], [u, 12.6, -1.2], 1.1, { sides: 8 }).rod(P.iron, [u, 8.6, -1.2], [u, 9.8, -1.2], 0.4, { sides: 6 }).rod(P.iron, [u, 12.6, -1.2], [u, 13.6, -1.2], 1.4, { to: 0.3, sides: 8 });
-    b.at(-62, 1.4, 0.65, () => b.drawn(drawing('bridge:name', 2.6, 6, (pen) => pen.ground('#5b5348').down(here(`${TOWN}橋`, '平安桥'), 1.3, 5.6, 1.6, cream, { type: 'clerk', max: 5.2 })), 0, 0, 0));
+    for (const u of [-62, 62]) b.block(dark, u - 1.8, u + 1.8, 0, 8.6, -3, 0.6).shine([u, 11.2, -1.2], 50).rod(lamplit('#f3e7b8'), [u, 9.8, -1.2], [u, 12.6, -1.2], 1.1, { sides: 8 }).rod(P.iron, [u, 8.6, -1.2], [u, 9.8, -1.2], 0.4, { sides: 6 }).rod(P.iron, [u, 12.6, -1.2], [u, 13.6, -1.2], 1.4, { to: 0.3, sides: 8 });
+    b.at(-62, 1.4, 0.65, () => b.drawn(drawing('bridge:name', 2.6, 6, (pen) => pen.ground('#5b5348').down(here(`${TOWN}橋`, '平安桥', '1887'), 1.3, 5.6, 1.6, cream, { type: 'clerk', max: 5.2 })), 0, 0, 0));
   }
   // the pier between the arches, with a cutwater at either end
   b.facing(0).block(dark, -1.6, 1.6, 0, 6, -HALF - 1.4, HALF + 1.4, false);
@@ -207,7 +207,7 @@ function carPark(): Site {
     [-46.4, 18.6, Math.PI, '#a8402f', 'kei'], [-23.2, 18.4, Math.PI, '#e4dfd0', 'hatch'], [-11.6, 18.4, 0, '#56707f', 'saloon'], [23.2, 18.6, Math.PI, '#8c9a86', 'kei'], [34.8, 18.4, Math.PI, '#c9c3b2', 'hatch'],
     [34.2, -20, 0, '#d9b45f', 'kei'], [-45.8, -20, Math.PI, '#4d4a47', 'hatch'],
   ];
-  for (const [x, z, turn, colour, shape] of parked) motorCar(b, colour, shape, { u: x, v: TOP, w: z, turn });
+  for (const [x, z, turn, colour, shape] of parked) motorCar(b, colour, shape, { parked: true, u: x, v: TOP, w: z, turn });
   // an arrow on the ground for each way
   for (const [x, s] of [[-7, 1], [7, -1]]) {
     flat(line, x - 0.7, x + 0.7, -28, -20);
@@ -222,7 +222,7 @@ function carPark(): Site {
   b.rod(P.white, [21, 0, -3], [21, 26, -3], 0.7, { sides: 8 });
   const sign = drawing('sign:parking', 9, 13, (pen) => {
     pen.ground('#2f6496').frame(0.2, 8.8, 0.2, 12.8, 0.24, cream).text('P', 4.5, 8.6, 7.4, cream, { type: 'latin' });
-    pen.fill(0.2, 8.8, 0.2, 4.2, '#f1ead6').text('空', 2.7, 2.2, 2.6, '#2c7440', { type: 'heavy' }).text(here('30分', '每小时'), 6.2, 3, 1.4, navy, { type: 'round', max: 4.6 }).text(here('100円', '5 元'), 6.2, 1.4, 1.3, '#c5372a', { type: 'round' });
+    pen.fill(0.2, 8.8, 0.2, 4.2, '#f1ead6').text(here('空', '空', 'FREE'), 2.7, 2.2, 2.6, '#2c7440', { type: 'heavy' }).text(here('30分', '每小时', '1 hour'), 6.2, 3, 1.4, navy, { type: 'round', max: 4.6 }).text(here('100円', '5 元', '1.50'), 6.2, 1.4, 1.3, '#c5372a', { type: 'round' });
   });
   for (const turn of [0, Math.PI]) b.at(21, 13.6, -3, () => b.drawn(sign, 0, 0, 0.62), turn);
   b.block(P.white, 16.5, 25.5, 13.6, 26.6, -3.6, -2.4);
@@ -276,7 +276,7 @@ function overpass(): Site {
     b.facing(turn, 0, DECK, HALF * (turn ? -1 : 1));
     b.block(rail, -41.6, 41.6, 6.9, 7.4, -0.3, 0.3, false).block(rail, -41.6, 41.6, 3.4, 3.7, -0.15, 0.15, false);
     bars(b, rail, -41.6, 41.6, 0, 7, 0.05, 44, 0.3);
-    b.board(drawing('overpass:name', 30, 4.4, (pen) => pen.ground('#2f6496').frame(0.16, 29.84, 0.16, 4.24, 0.2, cream).text(here(`${NAME}駅前歩道橋`, '过街请走天桥'), 15, 2.2, 2.6, cream, { type: 'round', max: 27.6 })), P.steel, 0, -2.6, 0.6, 0.5);
+    b.board(drawing('overpass:name', 30, 4.4, (pen) => pen.ground('#2f6496').frame(0.16, 29.84, 0.16, 4.24, 0.2, cream).text(here(`${NAME}駅前歩道橋`, '过街请走天桥', 'PLEASE CROSS HERE'), 15, 2.2, 2.6, cream, { type: 'round', max: 27.6 })), P.steel, 0, -2.6, 0.6, 0.5);
   }
   return b;
 }
@@ -336,7 +336,7 @@ function footbridge(): Site {
     for (const z of [-5.4, 5.4]) b.block(trim, s * 60.4 - 0.9, s * 60.4 + 0.9, 0, DECK - 2, z - 0.9, z + 0.9);
   }
   b.facing(Math.PI, 0, DECK, -HALF);
-  b.board(drawing('footbridge:name', 25, 3.4, (pen) => pen.ground('#f1ead6').frame(0.12, 24.88, 0.12, 3.28, 0.16, '#24696b').text(here(`${NAME}駅 のりかえ口`, '天桥 往各站台'), 12.5, 1.7, 2, '#24696b', { type: 'round', max: 23 })), P.steel, 0, 0.8, 0, 0.7);
+  b.board(drawing('footbridge:name', 25, 3.4, (pen) => pen.ground('#f1ead6').frame(0.12, 24.88, 0.12, 3.28, 0.16, '#24696b').text(here(`${NAME}駅 のりかえ口`, '天桥 往各站台', 'TO ALL PLATFORMS'), 12.5, 1.7, 2, '#24696b', { type: 'round', max: 23 })), P.steel, 0, 0.8, 0, 0.7);
   return b;
 }
 
@@ -351,11 +351,13 @@ function streetLamp(): Site {
     b.rod(P.concrete, [0, 0, 0], [0, 1.2, 0], 1, { sides: 8 }).rod(steel, [0, 1.2, 0], [0, 41, 0], 0.55, { to: 0.4, sides: 7 });
     for (let i = 0; i < 3; i++) b.rod(steel, curve[i], curve[i + 1], 0.38, { sides: 6, open: true });
   }, () => b.block(steel, -0.9, 0.9, 0, 43, -0.9, 0.9, false).dear(2, () => b.rod(steel, [0, 42.6, 0], [0, 44.8, 7], 0.8, { sides: 4, open: true })));
-  b.block(steel, -1.1, 1.1, 44.4, 45.6, 6.6, 11.4, false).block(paint('#f4e6b0', 'bare'), -0.8, 0.8, 43.9, 44.4, 7.2, 11, false);
+  b.block(steel, -1.1, 1.1, 44.4, 45.6, 6.6, 11.4, false).block(lamplit('#f4e6b0'), -0.8, 0.8, 43.9, 44.4, 7.2, 11, false);
+  b.shine([0, 43, 9.1], 92);
   return b;
 }
 
-const lens = (colour: string): Paint => paint(colour, 'bare');
+/** Of the lamps of a traffic light one is lit. */
+const lens = (colour: string): Paint => (colour === '#3f8f74' ? lamplit(colour) : paint(colour, 'bare'));
 
 /** Lights for the cars on an arm over the road, and beside the post those for whoever is on foot. */
 function trafficLight(): Site {
@@ -377,7 +379,7 @@ function trafficLight(): Site {
     }, turn);
   }
   b.at(0, 7, 0, () => b.block(paint('#e2b238'), -0.8, 0.8, 0, 2.6, 0.6, 1.3, false).disc(lens('#b0382a'), 0, 1.6, 0.4, 1.35, 8));
-  b.drawn(drawing('sign:corner', 8, 2, (pen) => pen.ground('#2f6496').text(here(`${TOWN}一丁目`, '前进路口'), 4, 1, 1.25, cream, { type: 'plain', max: 7.4 })), 0, 27, 0.8);
+  b.drawn(drawing('sign:corner', 8, 2, (pen) => pen.ground('#2f6496').text(here(`${TOWN}一丁目`, '前进路口', 'MILL LANE'), 4, 1, 1.25, cream, { type: 'plain', max: 7.4 })), 0, 27, 0.8);
   return b;
 }
 
@@ -403,6 +405,7 @@ function billboard(which: Hoarding): Site {
     b.block(P.concrete, u - 1.4, u + 1.4, 0, 1, -3.8, 2, false).block(P.steel, u - 0.7, u + 0.7, 1, foot + high, -1.4, -0.2).rod(P.steel, [u, 1, -3.4], [u, foot + high * 0.6, -0.8], 0.4, { sides: 5 });
   }
   b.block(paint('#cfc6b0', 'ribs'), -half - 0.8, half + 0.8, foot - 0.8, foot + high + 0.8, -0.2, 0.9).drawn(picture, 0, foot, 1, 2 * half, high);
+  b.shine([-13, foot + high + 1.4, 5], 34, { to: [13, foot + high + 1.4, 5], strong: 0.9, air: 0.12 });
   for (const u of [-14, 0, 14]) b.rod(P.iron, [u, foot + high + 0.8, 0.4], [u, foot + high + 2, 2.8], 0.22, { sides: 4 }).block(P.iron, u - 1.6, u + 1.6, foot + high + 1.4, foot + high + 2.2, 2.4, 3.5, false);
   bush(b, -19, 0, 1.4, 2);
   bush(b, 9, 0, 1.6, 1.6);
@@ -417,6 +420,7 @@ function busStop(): Site {
   b.facing(0).block(P.pavement, -X, X, 0, 1, -Z, Z, false);
   b.facing(Math.PI, 0, 1, 0);
   for (const u of [-13, 9]) for (const w of [-5, 2.6]) b.block(steel, u - 0.4, u + 0.4, 0, 16.4, w - 0.4, w + 0.4, false);
+  b.shine([-9, 15.4, -1], 32, { to: [5, 15.4, -1], strong: 0.8, air: 0.1 });
   b.block(steel, -14.4, 10.4, 16.4, 17, -5.8, 4.8, false).block(roof, -14.8, 10.8, 17, 18, -6.2, 5.2);
   b.rect(paint('#b9c9c4', 'bare'), -12.6, 8.6, 3.4, 15.4, -4.9).rect(steel, -12.6, 8.6, 9.2, 9.5, -4.8);
   b.at(0, 0, 0, () => b.rect(paint('#b9c9c4', 'bare'), -8.6, 12.6, 3.4, 15.4, 5.1), Math.PI);
@@ -435,7 +439,7 @@ function busStop(): Site {
 
 const timetable = () =>
   drawing('bus:timetable', 3.8, 7.2, (pen: SignPen) => {
-    pen.ground('#f1ead6').fill(0, 3.8, 6.3, 7.2, '#e29a3a').text(here('時刻表', '时刻表'), 1.9, 6.75, 0.62, cream, { type: 'round' });
+    pen.ground('#f1ead6').fill(0, 3.8, 6.3, 7.2, '#e29a3a').text(here('時刻表', '时刻表', 'TIMES'), 1.9, 6.75, 0.62, cream, { type: 'round' });
     for (let r = 0; r < 10; r++) for (let i = 0; i < 2 + ((r * 3) % 3); i++) pen.fill(0.4 + i * 0.8, 0.9 + i * 0.8, 0.4 + r * 0.56, 0.62 + r * 0.56, '#4a4641');
   });
 

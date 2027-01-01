@@ -270,7 +270,7 @@ function hoodGear(kit: Car, p: Look, first: boolean): void {
   const row = (d: number, half: number, foot: number, top: number): Spot[] => arch(half, foot, top).map(([z, y]) => [HALF - d, y, z]);
   kit.add(roof, loft([row(10.2, 1.3, 27, 28.75), row(7.4, 1.45, 26, 28.3), row(5.4, 1.56, 24.5, 27.72), row(4.4, 1.58, 24.3, 27.58)], 0.5));
   kit.add(dark, prism(arch(1.6, 24.4, 27.68), HALF - 4.42, HALF - 4.26), rod(1.38, 0.26, 'x', HALF - 4.18, LAMP, 0, 32));
-  kit.add(paint('#c9cdca'), rod(1.12, 0.1, 'x', HALF - 4.12, LAMP, 0, 28));
+  kit.add(paint('#c9cdca'), rod(1.12, 0.1, 'x', HALF - 4.05, LAMP, 0, 28));
   // horns stand on the front edge of the deck, the one in the middle higher and turned backwards
   for (const a of [4.15, -4.15]) horn(kit, dark, onHood(10.65, a), 29.5, 1);
   horn(kit, dark, onHood(11.1, 0.2), 30.05, -1, 1.2);
@@ -377,7 +377,7 @@ function couplings(kit: Car, p: Look): void {
   const at = HALF - 2.1;
   const [iron, brass, red] = [paint('#4f4a45'), paint('#c79a2b'), paint('#b23a30')];
   kit.add(paint(shade(p.apron, 0.78)), box(1, 3, 3.9, at - 0.05, 5.7, 0.1));
-  kit.add(iron, box(0.6, 0.55, 1.2, at + 0.5, 6.85, 1.45), box(0.6, 0.55, 1.2, at + 0.5, 6.85, -1.25), box(0.5, 2.3, 2.5, at + 0.35, 5.5, 0.1));
+  kit.add(iron, box(0.6, 0.55, 1.28, at + 0.5, 6.85, 1.45), box(0.6, 0.55, 1.28, at + 0.5, 6.85, -1.25), box(0.5, 2.3, 2.5, at + 0.35, 5.5, 0.1));
   janney(kit, HALF + 1.25, 5.5);
   for (const z of [5.95, -6.05]) kit.add(paint('#8f8a80'), rod(0.2, 0.9, 'y', at + 0.45, 6.15, z, 10), box(0.9, 0.24, 0.24, at, 6.4, z)).add(red, box(0.22, 0.2, 0.62, at + 0.5, 6.7, z), bar([at + 0.55, 6.7, z - 0.3], [at + 0.75, 6.1, z - 0.95], 0.1));
   for (const z of [3.7, -3.65]) {
@@ -472,7 +472,7 @@ export function df11(livery: Livery): Car {
     threshold(kit, p, s);
     const at = s > 0 ? '' : 'rear-';
     const lamp = (name: 'head' | 'tail', r: number, x: number, y: number, z: number): Car => kit.lamp(`${at}${name}`, r, s * x, y * TRUE.y, s * z * TRUE.z);
-    lamp('head', 1.06, HALF - 4.2, LAMP, 0);
+    lamp('head', 1.06, HALF - 4.13, LAMP, 0);
     for (const z of [1, -1]) {
       lamp('head', 0.54, HALF + 0.05, LAMPS.y, z * LAMPS.white);
       lamp('tail', 0.54, HALF + 0.05, LAMPS.y, z * LAMPS.red);

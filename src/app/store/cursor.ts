@@ -1,15 +1,18 @@
 import { fitted } from '../../core/check/fitting';
 import { goIn } from '../../core/check/mend';
 import { closing } from '../../core/easing';
+import { gradeOf } from '../../core/gradient';
+import { type Reach, bedOf, reachOf } from '../../core/grading/onto';
 import { type FreePort, type Layout, type PlacedPiece, type PortRef, type SceneryItem, type Topology, nearestFreePort, snapPose } from '../../core/layout';
 import { whyNot } from '../../core/laying';
-import { DEG, type Pose, normAngle, pose, seenFrom } from '../../core/math';
+import { DEG, type Pose, compose, normAngle, pose, seenFrom } from '../../core/math';
 import { NO_PORT } from '../../core/path';
-import { type PieceDef, type System, drawnOut, getDef, pathAt, sloped } from '../../core/pieces';
-import { type Fitted, getSceneryDef, loosePose, placeFor, platformBeside, sceneryConflict } from '../../core/scenery';
-import { wouldBreakIn } from '../../core/terrain/changes';
+import { type PieceDef, type System, canSlope, drawnOut, getDef, levelForm, pathAt, sloped, steepnessOf } from '../../core/pieces';
+import { fittedAt, getSceneryDef, loosePose, sceneryConflict } from '../../core/scenery';
+import { wouldUpset } from '../../core/terrain/changes';
 import { groundOf } from '../../core/terrain/ground';
-import { type Ghost, type Lean, type PropGhost, type State, isChinaHere } from './state';
+import { roadInHand } from './roads';
+import { type Ghost, type Pointer, type PropGhost, type State, regionHere } from './state';
 
 /** Where the mouse is over the table, and what a click there would put down. */
 
@@ -23,8 +26,7 @@ export const slack = (grain: number): number => Math.max(14, 12 * grain);
  * move and nothing renders from it directly, so it is not part of the store.
  */
 export const cursor: {
-  /** Where its line of sight meets the table, how that line leans, and how many millimetres a pixel covers there. */
-  pointer: { x: number; y: number; lean: Lean; grain: number } | null;
+  pointer: Pointer | null;
   /** Set after laying a piece: offer the next one at this open end. */
   chain: { at: { x: number; y: number }; port: PortRef } | null;
   /** Set after putting something down that leaves nothing to carry on from: show no ghost until the cursor moves. */
@@ -67,7 +69,7 @@ function endFor({ ports }: PieceDef, held: number, joint: System): number | null
 const [ASIDE, ASKEW] = [5, 4 * DEG];
 
 /** A piece whose length can be changed, as long as it has to be to reach from one open end to the next. Any other one is as long as it is. */
-function reaching(def: PieceDef, via: number, from: Pose, free: readonly FreePort[]): PieceDef {
+export function reaching(def: PieceDef, via: number, from: Pose, free: readonly FreePort[]): PieceDef {
   if (!def.stretch) return def;
   const joint = def.ports[1 - via].joint;
   let nearest: PieceDef | null = null;
@@ -80,26 +82,47 @@ function reaching(def: PieceDef, via: number, from: Pose, free: readonly FreePor
   return nearest ?? def;
 }
 
-type Held = Pick<State, 'tool' | 'topo' | 'layout' | 'trains' | 'chosen' | 'boxed'>;
+/** All that it takes to tell what would become of something that is in hand. */
+export type Held = Pick<State, 'tool' | 'gradient' | 'follows' | 'topo' | 'layout' | 'trains' | 'chosen' | 'boxed'>;
 
 let last: { layout: Layout; piece: PlacedPiece; via: number; found: Ghost['closing'] } | null = null;
 
 /** Does the piece in hand all but close a line where it is, joined to that end? The mouse may move a good deal while it stays there, and this takes a while to find out. */
-function closingOf(piece: PlacedPiece, via: number, end: FreePort, { layout, topo }: Held): Ghost['closing'] {
+export function closingOf(piece: PlacedPiece, via: number, end: FreePort, { layout, topo }: Pick<Held, 'layout' | 'topo'>): Ghost['closing'] {
   const same = last?.layout === layout && last.via === via && last.piece.def === piece.def && Object.entries(piece.pose).every(([key, value]) => last!.piece.pose[key as keyof Pose] === value);
   if (last && same) return last.found;
   const found = closing(piece, layout, topo);
   // what is cut to measure has one track, so it leads to where that one goes that the piece is held by
   const across = found?.pieces ? undefined : found?.missed?.find(({ port }) => getDef(piece.def).paths.some(({ a, b }) => (a === via && b === port) || (b === via && a === port)));
-  const cut = across ? fitted(topo, end, across.end) : null;
+  const cut = across ? fitted(topo, end, across.end, steepnessOf(getDef(piece.def))) : null;
   last = { layout, piece, via, found: found && { ...found, cut: cut && goIn(cut, layout) ? cut : null } };
   return last.found;
 }
 
-function ghostFor(s: Held): Ghost | null {
+/** Where the near end of a piece lies that is joined to nothing: on the table, or as high as its piers are, under where the mouse points at that height. If the track goes along with the ground, it lies on that. */
+function looseEnd({ layout, follows }: Held, { level = 0, places, paths }: PieceDef, rot: number, { x, y, lean }: Pointer): Pose {
+  const { z: floor } = follows ? groundOf(layout).seenAt(x, y, lean) : { z: 0 };
+  const high = level + Math.max(floor, 0);
+  // a turntable is held in its middle, and everything else by one end
+  const before = places ? paths[0].len / 2 : 0;
+  const at = pose(x + lean.x * high - before * Math.cos(rot), y + lean.y * high - before * Math.sin(rot), rot);
+  return { ...at, z: level + bedOf(layout, follows)(at.x, at.y) };
+}
+
+/** A piece of track on a slope, which goes on with a line from there. Where the track goes along with the ground, that is where the slope ends, and it may be the last piece of it. */
+function onSlope({ layout, follows, gradient }: Held, flat: PieceDef, via: number, slope: number, from: Pose): { def: PieceDef; ends: boolean } {
+  const far = continuationPort(flat, via);
+  const reach: Reach | undefined = follows ? reachOf(from, compose(snapPose(flat, via, from), flat.ports[far].pose), layout) : undefined;
+  const def = sloped(flat, via, slope, from.z, gradeOf(gradient), reach);
+  const gain = Math.abs(def.ports[far].pose.z - def.ports[via].pose.z);
+  return { def, ends: slope > 0 && !!reach?.ends && from.z + gain > reach.most - 0.01 };
+}
+
+/** The piece of track in hand, where a click would put it. */
+export function ghostFor(s: Held): Ghost | null {
   if (s.tool.type !== 'place' || !cursor.pointer) return null;
   const { x, y, lean, grain } = cursor.pointer;
-  const { freePorts } = s.topo;
+  const { layout, topo: { freePorts } } = s;
   const held = getDef(s.tool.def);
   const { port, slope, rot } = s.tool;
   const nearest = (free: FreePort[]): FreePort | null => nearestFreePort(free, x, y, reach(grain), lean);
@@ -107,43 +130,34 @@ function ghostFor(s: Held): Ghost | null {
   // to one that it does not fit it goes as well if there is no other, and is refused there: that says more than if it kept away
   const end = chained ?? nearest(freePorts.filter(({ joint }) => endFor(held, port, joint) !== null)) ?? nearest(freePorts);
   const via = (end && endFor(held, port, end.joint)) ?? port;
-  // joined to nothing, it lies on the table, or as high as its piers are, under where the mouse points at that height
-  const level = held.level ?? 0;
-  // a turntable is held in its middle, and everything else by one end
-  const before = held.places ? held.paths[0].len / 2 : 0;
-  const target = end?.pose ?? pose(x + lean.x * level - before * Math.cos(rot), y + lean.y * level - before * Math.sin(rot), rot, level);
-  const def = sloped(end ? reaching(held, via, target, freePorts) : held, via, slope, target.z);
+  const target = end?.pose ?? looseEnd(s, held, rot, cursor.pointer);
+  const flat = end ? reaching(held, via, target, freePorts) : held;
+  const { def, ends } = slope && canSlope(flat) ? onSlope(s, flat, via, slope, target) : { def: levelForm(flat), ends: false };
   const piece: PlacedPiece = { id: 'ghost', def: def.id, pose: snapPose(def, via, target) };
-  const why = whyNot(piece, s.layout);
+  const why = whyNot(piece, layout);
   // one that is a little too long lies on what it should meet, and there is room for it if that gives way
   const closes = end && (!why || why === 'overlap') ? closingOf(piece, via, end, s) : null;
-  return { piece, via, snapped: !!end, chained: !!chained, blocked: closes?.pieces ? null : why, closing: closes };
+  return { piece, via, snapped: !!end, chained: !!chained, blocked: closes?.pieces ? null : why, closing: closes, ends };
 }
 
-function propFor(s: Held): PropGhost | null {
+/** The same for a piece of scenery. */
+export function propFor(s: Held): PropGhost | null {
   if (s.tool.type !== 'scenery' || !cursor.pointer) return null;
-  const { rot, turn, china } = s.tool;
+  if (getSceneryDef(s.tool.kind).drawn) return roadInHand(s.layout, s.tool, cursor.pointer);
+  const { rot, turn, abroad } = s.tool;
   const { x, y, lean } = cursor.pointer;
   const { pieces, scenery, board } = s.layout;
   const ground = groundOf(s.layout);
+  const [groundAt, bedAt] = [(px: number, py: number): number => ground.at(px, py), bedOf(s.layout, s.follows)];
   const { z: floor } = ground.seenAt(x, y, lean);
   const car = !!getSceneryDef(s.tool.kind).drives;
-  const inChina = isChinaHere(s, x, y, car);
-  const { kind, variant } = (inChina && china) || s.tool;
+  const region = regionHere(s, x, y, car);
+  const { kind, variant } = abroad?.[region] ?? s.tool;
   const def = getSceneryDef(kind);
-  /** Where it belongs, if there is such a place near, and what becomes of it there. */
-  const place = (): Fitted | null => {
-    if (def.sort === 'platform') return platformBeside(kind, s.layout, x, y, { lean, floor, turned: turn % 2 === 1 });
-    // a car keeps to the right in China even if it is the same kind there as in Japan
-    const at = placeFor(inChina && car ? { ...def, drives: 'right' } : def, s.layout, x, y, lean, turn, floor);
-    return at && { kind, pose: at };
-  };
-  const fitted = place();
-  const item: SceneryItem = { id: 'ghost', variant, ...(fitted ?? { kind, pose: loosePose(def, s.layout, x, y, rot, lean, floor, (other) => ground.standing(other)) }) };
+  // a car keeps to the right everywhere but in Japan, even if it is the same kind there
+  const fitted = fittedAt(kind, s.layout, x, y, { lean, floor, turn, right: car && region !== 'japan', groundAt, bedAt });
+  const item: SceneryItem = { id: 'ghost', variant, ...(fitted ?? { kind, pose: loosePose(def, s.layout, x, y, rot, lean, floor, (other) => ground.standing(other), bedAt) }) };
   const standing = (one: SceneryItem): number => (one === item ? ground.wouldStand(one) : ground.standing(one));
-  const blocked = sceneryConflict(item, pieces, scenery, board, standing) ?? (wouldBreakIn(item, s.layout) ? 'track' : null);
+  const blocked = sceneryConflict(item, pieces, scenery, board, standing, groundAt) ?? wouldUpset(item, s.layout);
   return { item, snapped: !!fitted, blocked };
 }
-
-/** The ghosts for whatever is being held, as store fields. */
-export const ghosts = (s: Held): Pick<State, 'ghost' | 'prop'> => ({ ghost: ghostFor(s), prop: propFor(s) });

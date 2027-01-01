@@ -21,6 +21,8 @@ export interface Manner {
 
 /** What a car that is neither pulled nor pushed loses in speed, in millimetres a second every second. */
 const DRAG = 25;
+/** How fast a coupling closes that is further open than there is play for, or the other way round, in millimetres a second: so much at least, and so much more for every millimetre. */
+const [SETTLING, HASTE] = [1, 4];
 /** Times the curvature, how much of the full lean a curve calls for: all of it below this radius. */
 const TIGHT = 400;
 
@@ -73,25 +75,33 @@ export class Ride {
     this.tips = cars.map(() => ({ at: 0, speed: 0 }));
   }
 
+  /** Whatever is coupled to the first so many cars is still `open` millimetres too far behind them, or too near if that is less than nothing. */
+  part(cars: number, open: number): void {
+    if (cars && cars < this.closed.length) this.closed[cars] = -open;
+  }
+
   /**
    * The couplings after `dt` seconds with the first car going at `speed`. The
    * others roll by themselves until a coupling is taut or has no room left, so
    * they start one after the other, and run up on each other when it brakes.
-   * Returns whether any of them is still finding its place.
+   * There is no play in them if they are all to be `taut`. Returns whether any
+   * of them is still finding its place.
    */
-  couple(speed: number, dt: number): boolean {
+  couple(speed: number, dt: number, taut = false): boolean {
     const { slack } = this.manner;
     let ahead = speed;
     let loose = false;
     for (let i = 1; i < this.cars.length; i++) {
       // an engine and its tender are held together by a bar
-      const play = this.cars[i - 1].gap === undefined ? slack : 0;
+      const play = taut || this.cars[i - 1].gap !== undefined ? 0 : slack;
       let own = this.speeds[i];
       own -= clamp(own, -DRAG * dt, DRAG * dt);
-      const closed = this.closed[i] + (own - ahead) * dt;
-      this.closed[i] = clamp(closed, 0, play);
+      const was = this.closed[i];
+      const closed = was + (own - ahead) * dt;
+      const back = (SETTLING + HASTE * Math.abs(was)) * dt;
+      this.closed[i] = clamp(closed, Math.min(was + back, 0), Math.max(was - back, play));
       if (this.closed[i] !== closed) own = ahead;
-      else if (own !== ahead) loose = true;
+      if (own !== ahead || this.closed[i] < 0 || this.closed[i] > play) loose = true;
       this.speeds[i] = own;
       ahead = own;
     }

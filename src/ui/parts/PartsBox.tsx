@@ -1,9 +1,13 @@
 import { type ReactNode, useState } from 'react';
 import { useStore } from '../../app/store';
-import { type PieceDef, type System, canSlope, getDef } from '../../core/pieces';
+import { LEAST, STEEPEST, gradeOf, nextGradient } from '../../core/gradient';
+import { DEG } from '../../core/math';
+import { LEVEL, type PieceDef, canSlope, getDef } from '../../core/pieces';
 import { t } from '../../lang';
 import { SYSTEMS, type SignalLabel, TINTS, describePiece } from '../labels';
+import { Figure } from './Figure';
 import { GroundTools } from './GroundTools';
+import { type Tab, kept } from './kept';
 import { OwnTrack } from './OwnTrack';
 import { PieceIcon } from './PieceIcon';
 import { pulling } from './pulling';
@@ -11,17 +15,13 @@ import { Rules } from './Rules';
 import { SceneryParts } from './SceneryParts';
 import { ShelfNames } from './ShelfNames';
 import { SignalIcon } from './SignalIcon';
-import { LYING, type Lying, OWN_SHELF, SHELVES, bedOn, coloursOf, contents, slopes } from './shelves';
+import { LYING, OWN_SHELF, SHELVES, bedOn, coloursOf, contents, slopes } from './shelves';
 
-type Tab = 'track' | 'scenery' | 'ground';
 const TABS: readonly { tab: Tab; name: string; about: string }[] = [
   { tab: 'track', name: t('轨道'), about: t('点一样拿起来放到桌上，拖过去也行') },
   { tab: 'scenery', name: t('场景'), about: t('点一样拿起来放到桌上，拖过去也行') },
   { tab: 'ground', name: t('地形'), about: t('选一样，按住鼠标在桌面上涂') },
 ];
-
-/** What the box was opened at when it was last put away: that is where it opens again. `colours` has the colour last taken of every bridge that comes in more than one. */
-const kept: { tab: Tab; system: System; shelf: string; bed: Lying; colours: Record<string, string> } = { tab: 'track', system: 't', shelf: 'usual', bed: 'wood', colours: {} };
 
 function useKept<K extends 'tab' | 'system' | 'shelf' | 'bed'>(key: K): [(typeof kept)[K], (value: (typeof kept)[K]) => void] {
   const [value, set] = useState(kept[key]);
@@ -90,12 +90,15 @@ const SLOPES = [
   { slope: 1, name: t('上坡'), title: t('从这里往上铺（↑）') },
 ] as const;
 
-/** Which way the track in hand is laid: level, or up or down a slope. Only plain track can lie on one. */
+/** Which way the track in hand is laid: level, or up or down a slope, and how steep that is. Only plain track can lie on one. */
 function Slope() {
   const tool = useStore((s) => s.tool);
+  const gradient = useStore((s) => s.gradient);
   const setSlope = useStore((s) => s.setSlope);
+  const setGradient = useStore((s) => s.setGradient);
   const able = tool.type === 'place' && canSlope(getDef(tool.def));
   const slope = tool.type === 'place' && able ? tool.slope : 0;
+  const grade = gradeOf(gradient);
   return (
     <div className="slope" data-idle={able ? undefined : true}>
       <div className="segmented wide" role="group" aria-label={t('坡道')}>
@@ -105,7 +108,18 @@ function Slope() {
           </button>
         ))}
       </div>
-      <p className="sub">{able ? t('坡道每 140 mm 升降 5 mm，到 55 mm 的高架为止') : t('拿一段直线或曲线，就能选上坡、下坡')}</p>
+      <Figure name={t('坡度')} unit="‰" note={t('平常的坡道是 36‰。真的铁路上，碓冰峠是 66.7‰，箱根登山铁道是 80‰')} value={gradient} limits={[LEAST, STEEPEST]} next={nextGradient} disabled={!able} onChange={setGradient} />
+      <p className="sub">
+        {able ? (
+          <>
+            {t('约 {degrees} 度，每 140 mm 升降 {mm} mm', { degrees: +(Math.atan(grade) / DEG).toFixed(1), mm: +(140 * grade).toFixed(1) })}
+            <br />
+            {t('升到 {level} mm 的高架要铺 {length} mm', { level: LEVEL, length: Math.round(LEVEL / grade) })}
+          </>
+        ) : (
+          t('拿一段直线或曲线，就能选上坡、下坡')
+        )}
+      </p>
     </div>
   );
 }

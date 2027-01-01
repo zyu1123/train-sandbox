@@ -1,6 +1,8 @@
 import { useStore } from '../../app/store';
+import { LEAST, STEEPEST, nextGradient } from '../../core/gradient';
 import { BRUSHES, type Brush, type Size } from '../../core/terrain/brush';
-import { t } from '../../lang';
+import { t, together } from '../../lang';
+import { Figure } from './Figure';
 import { Rules } from './Rules';
 
 /** What each of them is called and does, and a picture of the ground when it is done: where it is grass, earth, water, and lines, of which some are only what was there before. */
@@ -55,6 +57,13 @@ const RULES = [
   [t('房子和树'), t('跟着地面升降。挖河时站在河里的会收起来，撤销就回来。')],
 ];
 
+/** What is so besides that as long as the track goes along with the ground. */
+const FOLLOWING = [
+  [t('哪些会跟着'), t('躺在地上的轨道，整平时连路堑里的也会上来。从桌面架起来的高架和隧道里的轨道留在原处，挖河也不会带动轨道。')],
+  [t('两块高地之间'), t('离得近的直接架桥过去，离得远的先下坡再上坡。')],
+  [t('新铺的轨道'), t('也放在地面上，能直接铺在高地上；坡道铺到地面就停。')],
+];
+
 function Tool({ brush }: { brush: Brush }) {
   const held = useStore((s) => s.tool.type === 'terrain' && s.tool.brush === brush);
   const pickBrush = useStore((s) => s.pickBrush);
@@ -75,6 +84,32 @@ function Tool({ brush }: { brush: Brush }) {
   );
 }
 
+/** Whether the track goes along with the ground, and how steep it becomes where that is higher or lower than beside it. */
+function Follows() {
+  const follows = useStore((s) => s.follows);
+  const gradient = useStore((s) => s.gradient);
+  const setFollows = useStore((s) => s.setFollows);
+  const regrade = useStore((s) => s.regrade);
+  return (
+    <div className="follows">
+      <div className="segmented wide" role="group" aria-label={t('地形变了，铺好的轨道怎么办')}>
+        <button aria-pressed={!follows} title={t('铺好的轨道都留在原来的高度，山堆过来就开路堑、钻隧道')} onClick={() => setFollows(false)}>
+          {t('轨道不动')}
+        </button>
+        <button aria-pressed={follows} title={t('躺在地上的轨道跟着地面升降，两头自动接上坡道')} onClick={() => setFollows(true)}>
+          {t('轨道跟着升降')}
+        </button>
+      </div>
+      {follows && (
+        <>
+          <Figure name={t('坡度')} unit="‰" note={t('两头的坡道有多陡。刚接好的坡道，改了坡度会马上重铺')} value={gradient} limits={[LEAST, STEEPEST]} next={nextGradient} onChange={regrade} />
+          <p className="sub">{together(t('躺在地上的轨道、站台和信号机跟着地面升降，两头自动接上坡道。'), t('远处的轨道也被带起来，就把坡度调陡些。'))}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** What the ground is worked on with. */
 export function GroundTools() {
   const brush = useStore((s) => (s.tool.type === 'terrain' ? s.tool.brush : null));
@@ -82,6 +117,7 @@ export function GroundTools() {
   const setBrushSize = useStore((s) => s.setBrushSize);
   const uneven = useStore((s) => !!s.layout.terrain);
   const levelAll = useStore((s) => s.levelAll);
+  const follows = useStore((s) => s.follows);
   return (
     <div className="parts-list ground-tools">
       <div className="stamps">
@@ -97,7 +133,8 @@ export function GroundTools() {
         ))}
       </div>
       <p className="sub">{brush ? TOOLS[brush].about : t('一次涂抹算一步，能撤销')}</p>
-      <Rules rules={RULES} />
+      <Follows />
+      <Rules rules={follows ? [...FOLLOWING, ...RULES] : RULES} />
       <button className="btn quiet" disabled={!uneven} onClick={levelAll}>
         {t('整张推平')}
       </button>

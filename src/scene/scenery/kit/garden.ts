@@ -187,6 +187,15 @@ export function kitchenGarden(b: Site, u0: number, u1: number, w0: number, w1: n
   }
 }
 
+const [COMB, BEAK] = [paint('#c2392b'), paint('#d9b04a')];
+
+export function hen(b: Site, u: number, w: number, turn: number, coat = paint('#a8683f')): void {
+  b.at(u, 0.5, w, () => {
+    b.ball(coat, 0, 1.25, 0, 0.7, 0.75, 1.05, { round: 7, rows: 4 }).ball(coat, 0, 2.2, 0.9, 0.38, 0.5, 0.42, { round: 6, rows: 4 }).block(COMB, -0.1, 0.1, 2.5, 3, 0.7, 1.2, false);
+    b.block(coat, -0.15, 0.15, 1.4, 2.5, -1.5, -0.8, false).rod(BEAK, [0, 0, 0], [0, 0.7, 0], 0.18, { sides: 4 });
+  }, turn);
+}
+
 /** The corner of a roof held up over a parked car. */
 export function carport(b: Site, u0: number, u1: number, w0: number, w1: number, high = 14.4): void {
   const sheet = paint('#b9c0b0', 'ribs');

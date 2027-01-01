@@ -29,7 +29,7 @@ export function presenceFor(train: Train, moving: Moving, { topo, switches }: Ra
   const from = [train.id, track, switches, at, claim, facing, going];
   const last = known.get(moving);
   if (last && from.every((one, i) => one === last.from[i])) return last.presence;
-  const presence = presenceOf(track, switches, holdFor(topo, switches, train.id, moving), at, facing, going);
+  const presence = presenceOf(track, switches, holdFor(topo, switches, train, moving), at, facing, going);
   known.set(moving, { from, presence });
   return presence;
 }
@@ -80,8 +80,9 @@ export function whoGoesFirst(train: Train, moving: Moving, going: 1 | -1, others
   return ({ at, block }) => {
     if (moving.cleared.includes(block.id)) return null;
     const there = advance(own, switches, moving.at, going * (at - 2 * STAND_OFF)).train;
-    const stopped = presenceOf(own, switches, { id: train.id, track: trackUnder(topo, there) }, there, going, true);
-    const taken = { id: train.id, track: block.track };
+    const { elbow } = own;
+    const stopped = presenceOf(own, switches, { id: train.id, track: trackUnder(topo, there), elbow }, there, going, true);
+    const taken = { id: train.id, track: block.track, elbow };
     const gone = { id: train.id, hold: taken, taken, runs: new Map(block.track.map((here) => [here.key, wayOver(here)])) };
     for (const other of waiting) {
       const [present, standing] = [others.filter(({ id }) => id !== other.id), sim.get(other.id)!];

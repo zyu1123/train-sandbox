@@ -14,7 +14,7 @@ const { cream, gold } = INKS;
 
 /** A high hall between two wings, its name in red on the roof and a clock under it. */
 function station(): Site {
-  const b = new Site();
+  const b = new Site().open();
   const [X, Z] = [82, 33];
   const [HALL, WING, FRONT, BACK] = [54, 31, -10, 29];
   b.facing(0).block(PAVING, -X, X, 0, 0.6, -Z, Z, false);

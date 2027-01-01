@@ -1,4 +1,4 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, lamplit, paint } from '../../drawing/ink';
 import { CREAM, GILT, GREY, LACQUER, RED, STONE, TILES, lantern, lattice, sign, sunHeater } from '../kit/china';
 import { P, airCon, awning, bars, chillers, easel, hut, pent, potted, ribbon, washing, waterTank } from '../kit/parts';
 import { FOLK, figure, folk } from '../kit/people';
@@ -173,7 +173,7 @@ function chemist(): Site {
     for (const x of [-16, -5]) sunHeater(up, x, 0, 3);
   } });
   b.drawn(packets('medicine', 26, 11, 5, ['#c5372a', '#2f6fb0', '#2c7440', '#e8a13a', '#efe9d8']), -10, 0.6, -6.7);
-  slidingDoors(b, 12, 12, 13.8, -1.6, P.alu, 2, paint('#b9cdc6', 'bare'));
+  slidingDoors(b, 12, 12, 13.8, -1.6, P.alu, 2, lamplit('#b9cdc6'));
   for (const u of [-half + 1.2, -14, -4, 5.4]) b.rect(P.alu, u - 0.3, u + 0.3, 0.6, 15, -1.2);
   b.rect(P.alu, -half + 1, 5.4, 4.2, 4.8, -1.2);
   b.drawn(sign('chemist:glass', 17, 2, (pen) => pen.ground('#c3d6c9').text('免费量血压 代客煎药', 8.5, 1, 1.35, '#2c7440', { type: 'hei', max: 16 })), -14, 2, -1.05);
@@ -210,8 +210,8 @@ function grocer(): Site {
     b.block(paint(CRATES[(i * 3) % 4], 'ribs'), u - 2.2, u + 2.2, v, v + 2.8, 0.4, 3.8, false);
     for (const x of [-1.3, 0, 1.3]) b.rod(paint('#5f7a4a', 'bare'), [u + x, v + 2.8, 2.1], [u + x, v + 3.6, 2.1], 0.35, { sides: 6 });
   }
-  b.block(P.white, -3.4, 5.4, 0.6, 5.4, 1, 4.6).rect(paint('#93b5c4', 'bare'), -3, 5, 5.45, 5.5, 4.4).drawn(sign('ices', 8, 3.6, (pen) => pen.ground('#6fa3c0').text('雪糕 冰棍', 4, 1.8, 1.6, cream, { type: 'yuan', max: 7.4 })), 1, 1.4, 4.65);
-  b.facet(paint('#93b5c4', 'bare'), [[-3, 5.45, 4.2], [5, 5.45, 4.2], [5, 5.45, 1.4], [-3, 5.45, 1.4]], false);
+  b.block(P.white, -3.4, 5.4, 0.6, 5.4, 1, 4.6).rect(lamplit('#93b5c4'), -3, 5, 5.45, 5.5, 4.4).drawn(sign('ices', 8, 3.6, (pen) => pen.ground('#6fa3c0').text('雪糕 冰棍', 4, 1.8, 1.6, cream, { type: 'yuan', max: 7.4 })), 1, 1.4, 4.65);
+  b.facet(lamplit('#93b5c4'), [[-3, 5.45, 4.2], [5, 5.45, 4.2], [5, 5.45, 1.4], [-3, 5.45, 1.4]], false);
   for (const [u, w] of [[21, 1.6], [23.6, 2.6], [21.6, 4]]) b.ball(paint('#5f7f45', 'ribs'), u, 2, w, 1.5, 1.35, 1.35, { round: 10, rows: 6 });
   b.at(13.6, 0.6, 4.2, () => {
     const grey = paint('#9fb0b8');

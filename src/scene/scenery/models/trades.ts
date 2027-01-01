@@ -1,4 +1,4 @@
-import { paint } from '../../drawing/ink';
+import { lamplit, paint } from '../../drawing/ink';
 import type { Site } from '../kit/site';
 import { P, aerial, airCon, awning, balcony, banner, bedding, bicycle, bush, chillers, cloth, easel, guard, hippedGable, hut, ivy, noren, pent, posy, potted, powerPole, sash, washing, waterTank } from '../kit/parts';
 import { DEPTH, GROUND, INKS, MIDDLE, STOREY, fascia, flagSign, onRoof, packets, shell, slidingDoors } from '../kit/shell';
@@ -29,9 +29,9 @@ const castors = (b: Site, wide: number, high: number, ...depths: readonly number
 export function barber(): Site {
   const tiles = paint('#c2d3c6', 'bricks');
   const { b } = shell({ width: 42, floors: 2, wall: tiles, open: 15, deep: 2.6, inside: P.dim });
-  slidingDoors(b, 9.6, 9, 13.8, -2.2, P.alu, 1, paint('#a9bcb9', 'bare'));
+  slidingDoors(b, 9.6, 9, 13.8, -2.2, P.alu, 1, lamplit('#a9bcb9'));
   // a wide pane with a lace curtain along its foot
-  b.block(tiles, -19.4, 4, 0.6, 4.2, -2.6, -0.3).rect(P.alu, -19.4, 4, 4.2, 14.4, -1.6).rect(paint('#a9bcb9', 'bare'), -18.7, 3.3, 4.8, 13.8, -1.45);
+  b.block(tiles, -19.4, 4, 0.6, 4.2, -2.6, -0.3).rect(P.alu, -19.4, 4, 4.2, 14.4, -1.6).rect(lamplit('#a9bcb9'), -18.7, 3.3, 4.8, 13.8, -1.45);
   b.rect(P.white, -18.7, 3.3, 4.8, 7.6, -1.3).rect(P.alu, -7.9, -7.5, 4.2, 14.4, -1.2);
   b.drawn(drawing('glass:yamane', 9, 3.4, (pen) => pen.ground('#a9bcb9').text('カット・顔そり', 4.5, 2.35, 1.25, '#2b5d73', { type: 'round', max: 8 }).text('パンチパーマ', 4.5, 0.9, 1.15, red, { type: 'round', max: 7 })), -13.2, 9.4, -1.3);
   pent(b, P.concrete, -21.6, 21.6, 16.6, 4, 0.4, 0.9);
@@ -81,7 +81,7 @@ export function chemist(): Site {
   const wall = paint('#d8cfb8');
   const { b, height } = shell({ width: 50, floors: 3, wall, open: 15.4, deep: 7, inside: paint('#dfe6dc') });
   b.drawn(packets('inside', 22, 11, 5, ['#c5372a', '#2f6fb0', '#2c7440', '#e8a13a', '#7a4d86']), -11, 0.6, -6.7);
-  slidingDoors(b, 11, 12, 13.8, -2.4, P.alu, 2, paint('#b9cdc6', 'bare'));
+  slidingDoors(b, 11, 12, 13.8, -2.4, P.alu, 2, lamplit('#b9cdc6'));
   b.block(wall, 17, 23.4, 0.6, 15.4, -7, -0.4);
   b.rect(P.alu, -1, -0.5, 0.6, 15.4, -2.4).rect(P.alu, 4.5, 5, 0.6, 15.4, -2.4);
   // goods that are pushed out on the pavement every morning
@@ -157,7 +157,7 @@ export function bookshop(): Site {
   });
   for (const u of [-14, 1]) b.drawn(spines('wall', 14, 12, 5), u, 0.6, -6.7);
   b.block(P.brown, -8, -4.4, 0.6, 9, -6, -1.6).at(-8.05, 0.6, -3.8, () => b.drawn(spines('case', 4.4, 8, 4), 0, 0.2, 0), -Math.PI / 2);
-  slidingDoors(b, 14, 13, 13.8, -2.6, P.bronze, 2, paint('#bccac0', 'bare'));
+  slidingDoors(b, 14, 13, 13.8, -2.6, P.bronze, 2, lamplit('#bccac0'));
   // racks on wheels, out on the pavement
   for (const u of [-15.6, -2.4]) {
     b.at(u, 0.6, 2.2, () => {
@@ -220,7 +220,7 @@ export function florist(): Site {
   for (let i = 0; i < 4; i++) posy(b, -11.4 + i * 4.4, 7.5, -5.4, 1.9, kinds[(i + 4) % 5]);
   bucket(16, 2.6, 1, 4.2, 0.6, 2);
   bucket(12.4, 3.6, 3, 2.8, 0.6, 1.6);
-  slidingDoors(b, 11.6, 9, 13.6, -6, P.white, 1, paint('#b5cbbf', 'bare'));
+  slidingDoors(b, 11.6, 9, 13.6, -6, P.white, 1, lamplit('#b5cbbf'));
   awning(b, ['#d9788c', cream], -half - 0.4, half + 0.4, 18, 6.8, 3.8);
   b.board(
     fascia('mimosa', 33, 6.8, (pen) => {
@@ -284,7 +284,7 @@ export function bathHouse(): Site {
   noren(b, cloth('matsunoyu', 21, 7, 6, '#24477c', (pen) => {
     pen.text('ゆ', 10.5, 3.6, 6, cream, { type: 'brush' }).text('男', 3, 3.7, 2.6, cream, { type: 'brush' }).text('女', 18, 3.7, 2.6, cream, { type: 'brush' });
   }), 0, 15.6, 5.6);
-  slidingDoors(b, 0, 20, 13.8, -3, P.timber, 4, paint('#d9cba0', 'bare'));
+  slidingDoors(b, 0, 20, 13.8, -3, P.timber, 4, lamplit('#d9cba0'));
   b.block(P.concrete, -11.4, 11.4, 0.6, 1.4, 0, 4.4, false);
   // boards with the name and the hours
   b.board(drawing('board:matsunoyu', 4.6, 12, (pen) => {

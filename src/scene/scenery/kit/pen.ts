@@ -23,11 +23,17 @@ const TYPES = {
   kai: ['700', '"Kaiti SC", "STKaiti", "KaiTi", "Noto Serif CJK SC", serif'],
   latin: ['700', '"Avenir Next", "Helvetica Neue", "Arial", sans-serif'],
   roman: ['700', '"Palatino", "Palatino Linotype", "Georgia", serif'],
+  /** Close and thick, with feet, and as if written by hand. */
+  poster: ['800', '"Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", "Arial", sans-serif'],
+  slab: ['700', '"Rockwell", "Roboto Slab", "Georgia", serif'],
+  script: ['700', '"Snell Roundhand", "Segoe Script", "Lucida Handwriting", cursive'],
 } as const;
 type Type = keyof typeof TYPES;
 
 /** What the sign writers of China take instead: a typeface made for Japan lacks many of their letters, and writes others in its own way. */
 const CHINESE: Partial<Record<Type, Type>> = { heavy: 'hei', plain: 'hei', round: 'yuan', mincho: 'song', clerk: 'li', brush: 'xing', school: 'kai' };
+/** And those of Europe and America, who have no use for any letters but their own. */
+const WESTERN: Partial<Record<Type, Type>> = { heavy: 'poster', plain: 'latin', round: 'latin', mincho: 'roman', clerk: 'slab', brush: 'script', school: 'script' };
 
 export interface Lettering {
   type?: Type;
@@ -147,8 +153,8 @@ export class SignPen {
 
   /** Take the letters of this hand. */
   private letters(type: Type): void {
-    const chinese = CHINESE[type];
-    const [weight, family] = TYPES[chinese ? here(type, chinese) : type];
+    const [chinese, western] = [CHINESE[type], WESTERN[type]];
+    const [weight, family] = TYPES[chinese && western ? here(type, chinese, western) : type];
     this.ctx.font = `${weight} ${EM}px ${family}`;
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';

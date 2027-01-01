@@ -42,6 +42,23 @@
   border: 0;
 }
 
+/* ---- the sign of what there is in the sky ---- */
+
+.sky-sign {
+  width: 20px;
+  height: 16px;
+  margin: 0 1px -2.5px 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sky-sign .filled {
+  fill: var(--ochre);
+}
+
 /* ---- the sound: its mark, and a dial for each kind ---- */
 
 .speaker {

@@ -1,8 +1,11 @@
+import { broughtBy } from '../../app/own/known';
 import { japaneseOf, plainKind } from '../../core/scenery';
+import { isOwn } from '../../core/scenery/own';
 import { t } from '../../lang';
 import { SIGNALS } from '../labels';
 import { CHINESE } from './chinese';
 import { CIVIC, COUNTRY, HILLS_AND_WATER, HOUSES, PLANTS, RAILWAY, ROADS, SHOPS, SMALL_THINGS, STATION, TOWERS, VEHICLES, WORKS } from './things';
+import { WESTERN } from './western';
 
 /** What everything is called that can stand on the table, and the shelves that it lies on in the parts box. */
 
@@ -35,6 +38,7 @@ export const SHELVES: readonly SceneryShelf[] = [
   { name: '山水', parts: HILLS_AND_WATER },
   { name: '花木', parts: PLANTS },
   { name: '中式', parts: CHINESE },
+  { name: '欧美', parts: WESTERN },
   { name: '小物', parts: SMALL_THINGS },
 ];
 
@@ -42,6 +46,7 @@ const ALL: readonly SceneryLabel[] = [...SHELVES.flatMap(({ parts }) => parts), 
 
 /** What something is called that stands on the table with this look, whatever its size. What is as it is in China goes by the same name as anywhere else. */
 export function sceneryName(kind: string, look: string): string {
+  if (isOwn(kind)) return broughtBy(kind)?.words.name ?? t('这里没有的模型');
   const plain = plainKind(kind);
   const of = [plain, japaneseOf(plain)].map((one) => ALL.filter((part) => part.kind === one)).find((parts) => parts.length) ?? [];
   return t((of.find(({ looks }) => looks?.includes(look)) ?? of[0])?.name ?? kind);

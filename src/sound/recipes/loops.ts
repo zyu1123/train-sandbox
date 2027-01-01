@@ -49,6 +49,25 @@ export const LOOPS = {
   },
   /** A town that goes about its business, streets away. */
   town: { seconds: 10, make: (t) => void t.wash([45, 210], 0.5, sway(t, 0.35, 1, 3)).wash([160, 620], 0.26, sway(t, 0.4, 2, 5)).wash([500, 1900], 0.08, sway(t, 0.6, 1, 4, 7)) },
+  /** Rain on the ground and on the roofs, with single drops in it that fall near by. */
+  rain: {
+    seconds: 8,
+    make: (t) => {
+      t.wash([260, 1500], 0.2, sway(t, 0.2, 1, 3)).wash([1100, 4200], 0.13, sway(t, 0.25, 2, 5)).wash([3400, 12000], 0.09, sway(t, 0.25, 1, 4));
+      for (let i = 0; i < 700; i++) {
+        const hz = 620 * 6 ** t.roll();
+        t.ring(t.between(0, t.seconds), [[hz, 7 / hz, 1], [hz * 1.7, 4 / hz, 0.5]], 0.1 + t.roll() ** 4);
+      }
+    },
+  },
+  /** Wind, which whistles the higher the harder it blows. */
+  wind: {
+    seconds: 13,
+    make: (t) => {
+      const gust = sway(t, 0.9, 1, 2, 5);
+      t.wash([80, 360], 0.5, gust).wash([260, 640], 0.26, (s) => gust(s) ** 1.7).wash([540, 1100], 0.12, (s) => gust(s) ** 2.8);
+    },
+  },
 } satisfies Record<string, Loop>;
 
 export type LoopName = keyof typeof LOOPS;

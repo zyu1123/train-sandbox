@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { OPEN, TRAINS, type TrainType, type Unit, driveOf, plainModel, wagonOf } from '../../data/trains';
+import { OPEN, TRAINS, type TrainType, type Unit, driveOf, lengthsOf, litEnd, litModels, plainModel, unlit, wagonOf } from '../../data/trains';
 import { Assembly } from '../drawing/build';
 import { type Faces, Solid } from '../drawing/fewer';
 import { makeupOf } from '../drawing/makeup';
@@ -61,11 +61,13 @@ function* pointsOf(body: THREE.Object3D): Generator<[x: number, y: number, z: nu
   }
 }
 
-/** One of each of the vehicles that trains of a type are made up of, in any of their lengths. */
-function kindsOf(type: TrainType): Unit[] {
-  const { min, max, step = 1 } = type.cars;
+/** One of each of the vehicles that trains of a type are made up of, in any of their lengths, or in any that they have in certain colours. Whatever has its lamps on at one end may have them on at the other. */
+function kindsOf(type: TrainType, livery?: string): Unit[] {
+  const { min, max, step = 1 } = livery ? lengthsOf(type, livery) : type.cars;
   const kinds = new Map<string, Unit>();
-  for (let count = min; count <= max; count += step) for (const unit of type.units(count)) kinds.set(unit.model, unit);
+  for (let count = min; count <= max; count += step) {
+    for (const unit of type.units(count)) for (const model of litEnd(unit.model) ? litModels(unlit(unit.model)) : [unit.model]) kinds.set(model, { ...unit, model });
+  }
   return [...kinds.values()];
 }
 /** No vehicle is as high as this, with its pantograph up. */
@@ -130,9 +132,10 @@ describe('the models of the trains', () => {
       const { alike = {}, body } = STOCK[type.id];
       for (const livery of type.liveries) {
         const sheets = new Map<string, string>();
-        for (const { model } of kindsOf(type)) {
-          if (type.goods && wagonOf(type.goods, model)) continue; // there is little on most of them
-          const [name, whose, drawn] = [`${type.id} ${livery.id} ${model}`, alike[model] ?? model, drawnOn(() => body(model, livery))];
+        for (const { model } of kindsOf(type, livery.id)) {
+          const wagon = type.goods && wagonOf(type.goods, plainModel(model));
+          if (wagon && !wagon.lamps) continue; // there is little on most goods wagons
+          const [name, whose, drawn] = [`${type.id} ${livery.id} ${model}`, alike[model] ?? unlit(model), drawnOn(() => body(model, livery))];
           if (sheets.has(whose)) expect(sheets.get(whose) === drawn, `${name} looks like ${whose}`).toBe(true);
           else expect([...sheets].find(([, other]) => other === drawn)?.[0], `${name} looks like another`).toBeUndefined();
           sheets.set(whose, drawn);

@@ -210,7 +210,7 @@ function casing(b: Site, size: Size): void {
     };
     slanted(paint(LINE), foot, x0, 2.2, 3.4, 0.1);
     const panes = Math.floor((x0 - foot - 3) / 8);
-    for (let i = 0; i < panes; i++) slanted(P.glass, foot + 3 + i * 8, foot + 9.2 + i * 8, 6.2, 11.4, 0.12);
+    for (let i = 0; i < panes; i++) slanted(P.pane, foot + 3 + i * 8, foot + 9.2 + i * 8, 6.2, 11.4, 0.12);
     // the way in, from under the line only if there is one on both sides
     if (way < 0 && !island) continue;
     const [u0, u1] = way > 0 ? [end + 1, end + 7.4] : [-end - 7.4, -end - 1];
@@ -308,7 +308,7 @@ export function canopy(b: Site, { wide, island }: Size, posts: readonly number[]
   const row = island ? rowsOf(wide) : -4;
   b.block(white, -LONG, LONG, EAVE + 0.8, EAVE + 2.6, -far, near);
   const [pane, back] = island ? [wide / 6, -wide / 6] : [2.5, -4.5];
-  for (const u of BAYS) b.block(P.steel, u - 9.4, u + 9.4, EAVE + 2.6, EAVE + 3, back - 0.5, pane + 0.5, false).block(P.glass, u - 9, u + 9, EAVE + 3, EAVE + 3.2, back, pane, false);
+  for (const u of BAYS) b.block(P.steel, u - 9.4, u + 9.4, EAVE + 2.6, EAVE + 3, back - 0.5, pane + 0.5, false).block(P.pane, u - 9, u + 9, EAVE + 3, EAVE + 3.2, back, pane, false);
   for (const w of row > 0 ? [-row, row] : [row]) {
     b.block(FRAME, -BEAM, BEAM, EAVE - 0.4, EAVE + 0.8, w - 0.5, w + 0.5);
     for (const u of posts) {

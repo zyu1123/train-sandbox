@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AIR } from './air';
 import { WRITES, uPage } from './ink';
 
 /**
@@ -39,10 +40,12 @@ void main() {
 }`,
   fragmentShader: `${WRITES}
 flat varying vec3 vColour;
+uniform float uNight;
 void main() {
   gl_FragColor = vec4(vColour, 0.0);
   inkSurface = vec4(0.5, 0.5, 1.0, 1.0);
-  inkChanges = vec4(1.0);
+  // at night it keeps some of its colour, but it is no lamp
+  inkChanges = vec4(uNight > 0.0 ? ${((15 + 16 * 5) / 255).toFixed(6)} : 1.0);
 }`,
-  uniforms: { uPage },
+  uniforms: { uPage, uNight: AIR.uNight },
 });

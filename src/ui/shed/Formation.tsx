@@ -22,7 +22,8 @@ export function Formation() {
   const type = trainType(spec.type);
   const { runs } = lengthsOf(type, livery);
   const partners = partnersOf(type, livery);
-  if (!runs.length && !partners.length && !type.pairs) return null;
+  // one that somebody has coupled together in their own way has nothing to do with any of that
+  if (spec.row || (!runs.length && !partners.length && !type.pairs)) return null;
 
   const other = behind && trainType(behind.type);
   const colours = other?.liveries.filter((l) => canCouple(type, livery, other, l.id)) ?? [];

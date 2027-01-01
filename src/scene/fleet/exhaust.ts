@@ -31,12 +31,13 @@ const aside = new THREE.Vector3();
 
 /** Lets smoke out of a train's chimneys as it works. */
 export class Exhaust {
-  private before = 0;
   private wait = 0;
 
   constructor(
     private readonly train: TrainModel,
     private readonly smoke: Smoke,
+    /** How far the train had come before. */
+    private before: number,
   ) {}
 
   /** What comes out in `dt` seconds. */

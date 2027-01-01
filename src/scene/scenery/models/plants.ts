@@ -300,4 +300,5 @@ export const GROWTH: Readonly<Record<string, readonly [smallest: number, range: 
   bush: [0.75, 0.5],
   reeds: [0.85, 0.35],
   rocks: [0.8, 0.45],
+  'cactus-west': [0.8, 0.4],
 };

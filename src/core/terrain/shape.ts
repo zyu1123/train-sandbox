@@ -1,8 +1,8 @@
 import { isAlike } from '../math';
-import { CELL, SPAN, columnOf, rowOf } from './field';
-import { type Stand, leastRound, mostRound, offStand } from './stands';
+import { CELL, DEEPEST, SPAN, columnOf, rowOf } from './field';
+import { type Stand, heldRound, leastRound, mostRound, offStand } from './stands';
 import type { Gate, Part } from './tunnels';
-import { CUTTING, FALL, type Foot, MARGIN, REACH, type Way, filled, footOn, isRaised, leastBeside, mayReach, mostBeside } from './ways';
+import { CUTTING, FALL, type Foot, MARGIN, REACH, type Rectangle, type Way, filled, footOn, isRaised, leastBeside, mayReach, mostBeside, raisedTo, raisesBeside, saysWithin } from './ways';
 
 /** How high the ground lies, with all that is near having its way: what stands on it, the tracks, and the tunnels under it. */
 
@@ -150,18 +150,59 @@ export interface AskedOfTile {
   raised: readonly Open[];
 }
 
+/** Ground that is nowhere higher nor lower than that before the tracks have had their say. What they ask for beyond it makes no difference. */
+export interface Extent {
+  top: number;
+  low: number;
+}
+const ALL: Extent = { top: Infinity, low: -Infinity };
+
+/** The corners of a tile that lie no further than so far from a rectangle: the first and the last column, and the first and the last row. */
+function cornersRound([west, south, east, north]: Rectangle, far: number, key: number): readonly [from: number, to: number, first: number, last: number] {
+  const [a0, b0] = [columnOf(key) * SPAN, rowOf(key) * SPAN];
+  return [Math.max(Math.ceil((west - far) / CELL) - a0, 0), Math.min(Math.floor((east + far) / CELL) - a0, SPAN - 1), Math.max(Math.ceil((south - far) / CELL) - b0, 0), Math.min(Math.floor((north + far) / CELL) - b0, SPAN - 1)];
+}
+
+/** What is asked of a tile by one of the tracks as far as that makes a difference. */
+function askFor(part: Open, key: number, { top, low }: Extent, { most, least }: AskedOfTile): void {
+  const { way, from, to } = part;
+  const [high, deep] = saysWithin(part, top, low);
+  const far = Math.max(high, deep);
+  if (far < 0) return;
+  const [a0, b0] = [columnOf(key) * SPAN, rowOf(key) * SPAN];
+  const [west, east, south, north] = cornersRound(way.round, far, key);
+  for (let j = south; j <= north; j++) {
+    for (let i = west; i <= east; i++) {
+      const [x, y] = [(a0 + i) * CELL, (b0 + j) * CELL];
+      const foot = footOn(way, x, y, from, to);
+      if (foot.dist > far || !mayReach(way.piece, x, y, REACH) || isBeyond(part, foot, x, y, 1)) continue;
+      const at = j * SPAN + i;
+      // no track lies below the table, but for what is lost in adding up
+      most[at] = Math.min(most[at], Math.max(mostBeside(way, foot), 0));
+      if (deep >= 0) least[at] = Math.max(least[at], leastBeside(way, foot, x, y));
+    }
+  }
+}
+
 /** Null if they ask nothing of it. */
-export function askedOf(tracks: Tracks, key: number): AskedOfTile | null {
+function askedOf(tracks: Tracks, key: number, ground: Extent): AskedOfTile | null {
   const { open, roofed, gates } = tracks;
   if (!open.length && !roofed.length && !gates.length) return null;
-  const [a0, b0] = [columnOf(key) * SPAN, rowOf(key) * SPAN];
-  const [most, least] = [new Float32Array(SPAN * SPAN), new Float32Array(SPAN * SPAN)];
-  for (let at = 0; at < most.length; at++) {
-    const asked = askedAt(tracks, (a0 + (at & 15)) * CELL, (b0 + (at >> 4)) * CELL);
-    most[at] = asked.most;
-    least[at] = asked.least;
+  const asked = { most: new Float32Array(SPAN * SPAN).fill(Infinity), least: new Float32Array(SPAN * SPAN).fill(-Infinity), raised: open.filter(isRaised) };
+  if (!roofed.length && !gates.length) {
+    // what is raised to one of them may be too high for another
+    let [top, was] = [ground.top, -1];
+    while (top > was) [top, was] = [asked.raised.reduce((high, part) => raisedTo(part, high), top), top];
+    for (const part of open) askFor(part, key, { top, low: ground.low }, asked);
+    return asked;
   }
-  return { most, least, raised: open.filter(isRaised) };
+  const [a0, b0] = [columnOf(key) * SPAN, rowOf(key) * SPAN];
+  for (let at = 0; at < SPAN * SPAN; at++) {
+    const { most, least } = askedAt(tracks, (a0 + (at & 15)) * CELL, (b0 + (at >> 4)) * CELL);
+    asked.most[at] = most;
+    asked.least[at] = least;
+  }
+  return asked;
 }
 
 /** All that is asked for by the one or the other. */
@@ -171,21 +212,33 @@ const byBoth = (a: AskedOfTile, b: AskedOfTile): AskedOfTile => ({
   raised: [...a.raised, ...b.raised],
 });
 
-/** What was asked of a tile, and by which tracks. */
-export interface Known {
+/** What was asked of a tile, by which tracks, and for which ground that will do. */
+export interface Known extends Extent {
   tracks: Tracks;
   asked: AskedOfTile | null;
 }
 
+/** Ground that grows is asked about again only after so many millimetres. */
+const ROOM = 16;
+const roomy = ({ top, low }: Extent): Extent => ({ top: top > 0 ? (Math.floor(top / ROOM) + 1) * ROOM : 0, low: low < 0 ? DEEPEST : 0 });
+
 /** What is asked of a tile now, if it is known what was `before`. Whoever lays track adds to that, and then only what is new has to be looked at. */
-export function askedNow(tracks: Tracks, key: number, before?: Known): AskedOfTile | null {
+export function knownNow(tracks: Tracks, key: number, ground: Extent, before?: Known): Known {
   const { open, roofed, gates } = tracks;
-  if (!before || !isAlike(before.tracks.roofed, roofed) || !isAlike(before.tracks.gates, gates)) return askedOf(tracks, key);
+  const anew = (): Known => {
+    const extent = roofed.length || gates.length ? ALL : roomy(ground);
+    return { tracks, asked: askedOf(tracks, key, extent), ...extent };
+  };
+  if (!before || ground.top > before.top || ground.low < before.low || !isAlike(before.tracks.roofed, roofed) || !isAlike(before.tracks.gates, gates)) return anew();
   const old = before.tracks.open;
-  if (old.length > open.length || !old.every((one, i) => one === open[i])) return askedOf(tracks, key);
-  if (old.length === open.length) return before.asked;
-  const more = askedOf({ open: open.slice(old.length), roofed: [], gates }, key)!;
-  return before.asked ? byBoth(before.asked, more) : more;
+  if (old.length > open.length || !old.every((one, i) => one === open[i])) return anew();
+  const { top, low, asked } = before;
+  if (old.length === open.length) return { tracks, asked, top, low };
+  const added = open.slice(old.length);
+  // ground that is raised to one of them may be too high for those that were there
+  if (top < Infinity && added.some(isRaised)) return anew();
+  const more = askedOf({ open: added, roofed: [], gates }, key, before)!;
+  return { tracks, asked: asked ? byBoth(asked, more) : more, top, low };
 }
 
 /** The ground at a spot after the tracks have had their say. */
@@ -194,37 +247,58 @@ export function forTracks(h: number, { most, least }: Asked, raised: readonly Op
   return Math.max(Math.min(h, most), least);
 }
 
+const RAISED = new Float64Array(SPAN * SPAN);
+
+/** The same for all of a tile. */
+export function tileForTracks(heights: Float32Array, { most, least, raised }: AskedOfTile, key: number): void {
+  const [a0, b0] = [columnOf(key) * SPAN, rowOf(key) * SPAN];
+  RAISED.set(heights);
+  for (const { way, from, to } of raised) {
+    const far = raisesBeside(way);
+    const [west, east, south, north] = cornersRound(way.round, far, key);
+    for (let j = south; j <= north; j++) {
+      for (let i = west; i <= east; i++) {
+        const h = RAISED[j * SPAN + i];
+        if (h <= 0) continue;
+        const foot = footOn(way, (a0 + i) * CELL, (b0 + j) * CELL, from, to);
+        if (foot.dist < far) RAISED[j * SPAN + i] = Math.max(h, filled(way, foot, h));
+      }
+    }
+  }
+  for (let at = 0; at < heights.length; at++) heights[at] = Math.max(Math.min(RAISED[at], most[at]), least[at]);
+}
+
 // ---------------------------------------------------------------------------
 // Terraces
 
 /** The ground at a spot after all that stands near has had its say. */
 export function forTerraces(h: number, terraces: readonly Terrace[], x: number, y: number): number {
-  let [most, least] = [Infinity, -Infinity];
+  let [most, least, held] = [Infinity, -Infinity, -Infinity];
   for (const { stand, z } of terraces) {
     const off = offStand(stand, x, y);
     if (stand.cuts) most = Math.min(most, mostRound(z, off));
     least = Math.max(least, leastRound(z, off));
+    held = Math.max(held, heldRound(stand, z, off));
   }
   // where two of them meet, nothing may stand in the air
-  return Math.max(Math.min(h, most), least);
+  return Math.max(Math.min(Math.max(h, least), most), held);
 }
 
-const [MOST, LEAST] = [new Float32Array(SPAN * SPAN), new Float32Array(SPAN * SPAN)];
+const [MOST, LEAST, HELD] = [new Float32Array(SPAN * SPAN), new Float32Array(SPAN * SPAN), new Float32Array(SPAN * SPAN)];
 
 /** The same for all of a tile, whose heights are no more than `top` and no less than `low`. */
 export function levelTile(heights: Float32Array, terraces: readonly Terrace[], key: number, top: number, low: number): void {
   const [a0, b0] = [columnOf(key) * SPAN, rowOf(key) * SPAN];
   let any = false;
   for (const { stand, z } of terraces) {
-    const { x, y } = stand.item.pose;
     // no further than its banks go down to the lowest ground here, and its cuttings up to the highest
-    const far = stand.radius + MARGIN + Math.max(stand.cuts ? (top - z) / CUTTING : 0, (z - low) / FALL, 0);
-    const [west, east] = [Math.max(Math.ceil((x - far) / CELL) - a0, 0), Math.min(Math.floor((x + far) / CELL) - a0, SPAN - 1)];
-    const [south, north] = [Math.max(Math.ceil((y - far) / CELL) - b0, 0), Math.min(Math.floor((y + far) / CELL) - b0, SPAN - 1)];
+    const far = MARGIN + Math.max(stand.cuts ? (top - z) / CUTTING : 0, (z - low) / FALL, 0);
+    const [west, east, south, north] = cornersRound(stand.within, far, key);
     if (west > east || south > north) continue;
     if (!any) {
       MOST.fill(Infinity);
       LEAST.fill(-Infinity);
+      HELD.fill(-Infinity);
       any = true;
     }
     for (let j = south; j <= north; j++) {
@@ -233,8 +307,9 @@ export function levelTile(heights: Float32Array, terraces: readonly Terrace[], k
         const off = offStand(stand, (a0 + i) * CELL, (b0 + j) * CELL);
         if (stand.cuts) MOST[at] = Math.min(MOST[at], mostRound(z, off));
         LEAST[at] = Math.max(LEAST[at], leastRound(z, off));
+        HELD[at] = Math.max(HELD[at], heldRound(stand, z, off));
       }
     }
   }
-  if (any) for (let at = 0; at < heights.length; at++) heights[at] = Math.max(Math.min(heights[at], MOST[at]), LEAST[at]);
+  if (any) for (let at = 0; at < heights.length; at++) heights[at] = Math.max(Math.min(Math.max(heights[at], LEAST[at]), MOST[at]), HELD[at]);
 }

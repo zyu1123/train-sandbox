@@ -21,7 +21,7 @@ export const pass: Sample = {
     // under the bridge, past the halt and up round the outer one
     const up = track.line(down.end, 'R541 S280 L541 S140*2 S70 L354+*4 S280+ S99+ S72.5+ HS99 DT280 HS140 HL354*4 AR70 HL541');
 
-    const stage = new Stage(track.pieces, 81, { board, china: true });
+    const stage = new Stage(track.pieces, 81, { board, region: 'china' });
     // ---- along the front: the halt, and the road past it
     const { x: haltX, y: haltY } = up.laid[4].piece.pose;
     stage.platforms([[haltX, haltY - 22]]);

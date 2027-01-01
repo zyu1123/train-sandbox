@@ -1,8 +1,8 @@
-import type { SceneryItem, Topology, TrackPoint } from './layout';
+import { type SceneryItem, type Topology, type TrackPoint, portKey } from './layout';
 import { isStraight } from './path';
 import { getDef } from './pieces';
 import { getSceneryDef } from './scenery';
-import { type Hold, type Stretch, PASSING, inTheWay, isOverItself, nearestOnStretch, spotOn, trackBeyond, trackUnder } from './traffic';
+import { type Hold, type Stretch, PASSING, WIDEST, inTheWay, isOverItself, nearestOnStretch, spotOn, trackBeyond, trackUnder } from './traffic';
 import { type Switches, type TrainState, type TurnoutThrow, advance, placeTrain, tooTight, turnedRound } from './train';
 
 /**
@@ -27,12 +27,19 @@ export interface Berth {
   clear: boolean;
 }
 
-/** Why there is no berth: the track is not long enough for the train, or its curves are too tight, or other trains are in the way. */
-export type NoBerth = 'short' | 'tight' | 'taken';
+/**
+ * Why there is no berth: what is free of the track is not long enough for the
+ * train, or its curves are too tight, or other trains are in the way. Where
+ * somebody points, that is one that stands on the very spot, or `beside` it on
+ * a line that is too near.
+ */
+export type NoBerth = 'short' | 'tight' | 'taken' | 'beside';
 
 /** How far apart the places are that are tried, on the whole table and round a given spot. */
 const COARSE = 40;
 const FINE = 20;
+/** How far from a given spot a train may be put, if it is in somebody's way there and not further along the same track. */
+const FURTHER = 1200;
 /** How far to follow a line to find out who runs on it and whether it comes to an end. */
 const LINE = 8000;
 /** Tracks no further apart than this belong together, as the two of a double line. */
@@ -42,12 +49,12 @@ const AT_PLATFORM = 3;
 
 const lengthOf = (track: Iterable<Stretch>): number => [...track].reduce((sum, { from, to }) => sum + Math.abs(to - from), 0);
 
-/** The length of track beyond one end of a train until there are points, a crossing or the end of the line, or `most` if that is less. */
+/** The length of track beyond one end of a train until there are points, a crossing, a turntable or the end of the line, or `most` if that is less. */
 function runOf(topo: Topology, switches: Switches, train: TrainState, dir: 1 | -1, most: number): number {
   let run = 0;
   for (const { piece, from, to } of trackBeyond(topo, switches, train, dir, most)) {
     const { kind } = getDef(piece.def);
-    if (kind === 'turnout' || kind === 'crossing') break;
+    if (kind === 'turnout' || kind === 'crossing' || kind === 'turntable') break;
     run += Math.abs(to - from);
   }
   return run;
@@ -58,7 +65,21 @@ export function standsClear(topo: Topology, switches: Switches, train: TrainStat
   const own = new Set(trackUnder(topo, train).map(({ key }) => key));
   // the piece it would go on to is near, of course
   for (const dir of [1, -1] as const) for (const s of trackBeyond(topo, switches, train, dir, 2 * PASSING)) own.add(s.key);
-  return inTheWay(topo, train, [{ id: 0, track: all.filter(({ key }) => !own.has(key)) }]) === null;
+  return inTheWay(topo, train, [{ id: 0, track: all.filter(({ key }) => !own.has(key)), elbow: WIDEST }]) === null;
+}
+
+/** Who has a spot already, before any train is put there: one that stands on it, or one on the line beside it. */
+function whoHas(topo: Topology, switches: Switches, spot: TrainState, holds: readonly Hold[]): 'taken' | 'beside' | null {
+  const [{ piece, path }] = spot.route;
+  const here = portKey(piece, path);
+  const on = ({ key, from, to }: Stretch): boolean => key === here && spot.front >= Math.min(from, to) && spot.front <= Math.max(from, to);
+  if (holds.some(({ track }) => track.some(on))) return 'taken';
+  const line = new Set([here]);
+  for (const dir of [1, -1] as const) for (const { key } of trackBeyond(topo, switches, spot, dir, 2 * PASSING)) line.add(key);
+  const beside = holds.map((hold) => ({ ...hold, track: hold.track.filter(({ key }) => !line.has(key)) }));
+  // something has to stand there to be in the way
+  const small: TrainState = { ...spot, front: Math.max(spot.front, 1), length: 1 };
+  return inTheWay(topo, small, beside) === null ? null : 'beside';
 }
 
 /** All the track there is. */
@@ -126,7 +147,8 @@ function faced(topo: Topology, switches: Switches, train: TrainState, others: re
 
 /**
  * The best place for a train of a certain length: anywhere on the table, or as
- * near as can be to `near`, with that spot under it.
+ * near as can be to `near`: with that spot under it, or further along the same
+ * track if it would be in the way there.
  */
 export function findBerth(
   topo: Topology,
@@ -145,11 +167,12 @@ export function findBerth(
 
   let why: NoBerth = 'short';
   let best: (Berth & { cost: number }) | null = null;
+  const clearNow = (): boolean => !!best?.clear;
   /** Lower is better. What takes long to find out is left to the end, for those that could still win. */
   const consider = (train: TrainState, throws: TurnoutThrow[], cost: number): void => {
     if (best && cost >= best.cost) return;
     if (inTheWay(topo, train, holds) !== null) {
-      why = 'taken';
+      if (!near) why = 'taken';
       return;
     }
     if (isOverItself(topo, train)) return;
@@ -173,20 +196,35 @@ export function findBerth(
   if (near) {
     const first = placeTrain(topo, switches, near, length);
     if (!first) return onTightCurve(topo, near) ? 'tight' : 'short';
-    for (let on = 0; on <= length; on += FINE) {
+    /** So much further on than with its front there. Says whether there is any more track that way. */
+    const at = (on: number): boolean => {
       const { train, blocked, throws } = advance(topo, switches, first.train, on);
       consider(train, [...first.throws, ...throws], Math.abs(on - length / 2));
-      if (blocked) break;
+      return !blocked;
+    };
+    const spot: TrainState = { route: [{ piece: near.piece, path: near.path, dir: 1 }], front: near.s, length: 0 };
+    const has = whoHas(topo, switches, spot, holds);
+    if (has === 'taken') return has;
+    why = has ?? 'short';
+    // with a hundred wagons there are so many places that it does not have to be exactly the nearest one
+    const step = Math.max(FINE, length / 200);
+    for (let on = 0; on <= length && at(on); on += step);
+    for (const dir of clearNow() ? [] : ([1, -1] as const)) {
+      const most = runOf(topo, switches, spot, dir, FURTHER);
+      for (let on = Math.min(step, most); on && at(dir > 0 ? length + on : -on) && on < most; on = Math.min(on + step, most));
     }
   } else {
     for (const piece of topo.pieces.values()) {
       getDef(piece.def).paths.forEach((track, path) => {
         const { len } = track;
         if (tooTight(topo, track) && why === 'short') why = 'tight';
-        for (let s = Math.min(COARSE, len); s <= len; s += COARSE) {
+        const at = (s: number): void => {
           const placed = placeTrain(topo, switches, { piece: piece.id, path, s }, length);
           if (placed) consider(placed.train, placed.throws, 0);
-        }
+        };
+        for (let s = Math.min(COARSE, len); s <= len; s += COARSE) at(s);
+        // a siding may be just long enough for it, right up to the buffers
+        if (len % COARSE && !topo.joints.has(portKey(piece.id, track.b))) at(len);
       });
     }
   }

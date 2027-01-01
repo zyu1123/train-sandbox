@@ -1,8 +1,8 @@
 import { fileNameOf } from '../core/save';
 
-/** Hand a text to the browser as a file, which asks where to put it. */
-export function saveAs(name: string, type: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+/** Hand something to the browser as a file, which asks where to put it. */
+export function saveAs(name: string, type: string, what: BlobPart): void {
+  const url = URL.createObjectURL(new Blob([what], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileNameOf(name);

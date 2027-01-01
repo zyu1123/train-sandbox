@@ -1,14 +1,18 @@
 import { goIn, wantedId } from '../../../core/check/mend';
+import { LEAST, STEEPEST } from '../../../core/gradient';
 import { type Layout, type PlacedPiece, type SceneryItem, nearestOnPiece, nearestTrackPoint } from '../../../core/layout';
-import type { Blocked } from '../../../core/laying';
-import { DEG } from '../../../core/math';
+import { DEG, clamp } from '../../../core/math';
 import { ADAPTER, canSlope, getDef } from '../../../core/pieces';
-import { type SceneryConflict, settled } from '../../../core/scenery';
+import { getSceneryDef, settled } from '../../../core/scenery';
 import { SIZES, type Size } from '../../../core/terrain/brush';
 import { tableAt } from '../../../core/turntable';
 import { t } from '../../../lang';
-import { continuationPort, cursor, dropCursor, ghosts, slack } from '../cursor';
-import type { InHand, Lean, Slice, Tool, Wish } from '../state';
+import { heldOtherwise } from '../aloft';
+import { CONFLICT_TEXT, toldOfGap } from '../conflicts';
+import { continuationPort, cursor, dropCursor, slack } from '../cursor';
+import { ghosts } from '../hand';
+import { beginningAt, pulledRoad, withRoad } from '../roads';
+import type { Abroad, InHand, Lean, Slice, Tool, Wish } from '../state';
 import { called, remember, trainsOver, withLayout } from '../table';
 
 /** What a hand does over the table: take something out of the box, turn it, put it down, pick it up again. */
@@ -19,12 +23,12 @@ const ROTATE_STEP = 15 * DEG;
 /** Scenery comes out of the box with its front towards the side of the table the camera starts on. */
 const FACING_VIEWER = Math.PI;
 
-/** What is wished for, and what it is in China, both with one of the looks that they may have, or any at all. */
-function anyOf(what: Wish, china?: Wish): InHand & { china?: InHand } {
+/** What is wished for, and what it is elsewhere, all with one of the looks that they may have, or any at all. */
+function anyOf(what: Wish, abroad: Abroad<Wish> = {}): InHand & { abroad: Abroad<InHand> } {
   const at = Math.random();
   // those that have the same looks here and there have the same one
   const take = ({ kind, looks }: Wish): InHand => ({ kind, looks, variant: looks ? looks[Math.floor(at * looks.length)] : at });
-  return { ...take(what), china: china && take(china) };
+  return { ...take(what), abroad: Object.fromEntries(Object.entries(abroad).map(([region, one]) => [region, take(one)])) };
 }
 
 /** The end to hold a piece by after the one that it is held by now. Those of a turntable are all alike. */
@@ -33,35 +37,20 @@ function endAfter({ def, port }: { def: string; port: number }): number {
   return places ? port : (port + 1) % ports.length;
 }
 
-/** So many millimetres in words. A gap this small wants the tenth as well. */
-const inWords = (gap: number): string => t('{mm} mm', { mm: +gap.toFixed(1) });
+/** The same names without this one, or with it if it is not among them. */
+const toggled = (names: readonly string[], id: string): string[] => (names.includes(id) ? names.filter((name) => name !== id) : [...names, id]);
 
 const newId = (prefix: string): string => `${prefix}${Math.random().toString(36).slice(2, 10)}`;
 
 /** Where the mouse points if nobody says how its line of sight leans: straight down. */
 const UPRIGHT: Lean = { x: 0, y: 0 };
 
-const CONFLICT_TEXT: Record<Blocked | SceneryConflict, string> = {
-  outside: t('超出桌面了，放不下：桌子可以在“桌面大小”里加大'),
-  overlap: t('这里已经有轨道，放不下'),
-  headroom: t('上下两条线离得太近，车过不去：升到高架的高度再跨过去'),
-  pier: t('桥墩会压到下面的轨道：挪一挪，或者换成桥跨过去'),
-  hill: t('隧道的山体会盖住旁边的轨道，放不下'),
-  joint: t('T 轨和 K 轨的接头不一样，直接接不上：按 T 换成转接轨，先放它'),
-  raised: t('隧道、路面轨道、转车台和机车库要铺在地面上，接不到架高的轨道上'),
-  table: t('这座机车库配的不是这种转车台，三条股道对不上：换另一种'),
-  scenery: t('这里有别的场景挡着，放不下'),
-  track: t('压到轨道了，放不下'),
-  edge: t('要整个站在站台上，再往里挪一点'),
-  water: t('这里是水，只有船、石头和芦苇站得住'),
-};
-
 export const building: Slice<
-  | 'pickPart' | 'pickScenery' | 'turn' | 'flip' | 'setSlope' | 'pointerAt' | 'pointerLeft'
-  | 'clickTable' | 'makeFit' | 'letGo' | 'clickPiece' | 'clickScenery' | 'clickTrain' | 'hover' | 'deleteSelected' | 'layAll'
+  | 'pickPart' | 'pickScenery' | 'turn' | 'flip' | 'setSlope' | 'setGradient' | 'pointerAt' | 'pointerLeft'
+  | 'clickTable' | 'endRoad' | 'pullRoad' | 'setRoadDown' | 'makeFit' | 'letGo' | 'clickPiece' | 'clickScenery' | 'clickTrain' | 'hover' | 'deleteSelected' | 'layAll'
 > = (set, get) => {
-  /** Change the layout, remembering what it was so the change can be undone. */
-  const commit = (layout: Layout): void => set((s) => ({ ...remember(s), ...withLayout(layout, s) }));
+  /** Change the layout, remembering what it was so the change can be undone. What is in hand may be another tool after that. */
+  const commit = (layout: Layout, tool = get().tool): void => set((s) => ({ ...remember(s), ...withLayout(layout, { ...s, tool }) }));
 
   return {
     pickPart: (def) => {
@@ -74,12 +63,12 @@ export const building: Slice<
       });
     },
 
-    pickScenery: (what, china) => {
+    pickScenery: (what, abroad) => {
       dropCursor();
       set((s) => {
         const held = s.tool.type === 'scenery' ? s.tool : null;
         const same = held?.kind === what.kind && held.looks?.join() === what.looks?.join();
-        const tool: Tool = same ? { type: 'select' } : { type: 'scenery', rot: held?.rot ?? FACING_VIEWER, turn: 0, ...anyOf(what, china) };
+        const tool: Tool = same ? { type: 'select' } : { type: 'scenery', rot: held?.rot ?? FACING_VIEWER, turn: 0, ...anyOf(what, abroad) };
         return { tool, selected: null, ...ghosts({ ...s, tool }) };
       });
     },
@@ -91,8 +80,12 @@ export const building: Slice<
         if (s.tool.type === 'place') {
           tool = s.ghost?.snapped ? { ...s.tool, port: endAfter(s.tool) } : { ...s.tool, rot: s.tool.rot + sign * ROTATE_STEP };
         } else if (s.tool.type === 'scenery') {
+          // a road lies the way it is drawn
+          if (getSceneryDef(s.tool.kind).drawn) return s;
           // there is no way back but on round, for whatever has only a few ends to join by
           tool = s.prop?.snapped ? { ...s.tool, turn: s.tool.turn + 1 } : { ...s.tool, rot: s.tool.rot + sign * ROTATE_STEP };
+        } else if (s.tool.type === 'lift') {
+          tool = heldOtherwise(s.tool, s.aloft, sign * ROTATE_STEP);
         } else {
           return s;
         }
@@ -101,8 +94,8 @@ export const building: Slice<
 
     flip: () =>
       set((s) => {
-        if (s.tool.type !== 'place') return s;
-        const tool: Tool = { ...s.tool, port: endAfter(s.tool) };
+        if (s.tool.type !== 'place' && s.tool.type !== 'lift') return s;
+        const tool: Tool = s.tool.type === 'lift' ? heldOtherwise(s.tool, s.aloft, Math.PI) : { ...s.tool, port: endAfter(s.tool) };
         return { tool, ...ghosts({ ...s, tool }) };
       }),
 
@@ -117,10 +110,16 @@ export const building: Slice<
       set({ tool, ...ghosts({ ...s, tool }) });
     },
 
+    setGradient: (wanted) =>
+      set((s) => {
+        const gradient = clamp(wanted, LEAST, STEEPEST);
+        return { gradient, ...ghosts({ ...s, gradient }) };
+      }),
+
     pointerAt: (x, y, lean = UPRIGHT, grain = 0) => {
       cursor.pointer = { x, y, lean, grain };
       const s = get();
-      if (s.tool.type === 'select' || s.tool.type === 'terrain') return;
+      if (s.tool.type === 'select' || s.tool.type === 'terrain' || s.tool.type === 'area') return;
       if (cursor.holdAt) {
         if (Math.hypot(x - cursor.holdAt.x, y - cursor.holdAt.y) < slack(grain)) return;
         cursor.holdAt = null;
@@ -129,6 +128,8 @@ export const building: Slice<
     },
 
     pointerLeft: () => {
+      // what has been picked up stays where it was last
+      if (get().tool.type === 'lift') return;
       cursor.pointer = null;
       dropCursor();
       if (get().ghost || get().prop) set({ ghost: null, prop: null });
@@ -152,17 +153,29 @@ export const building: Slice<
           s.notify(CONFLICT_TEXT[prop.blocked]);
           return;
         }
+        if (prop.road) {
+          const { tool } = s;
+          const { step } = prop.road;
+          if (step === 'begin') {
+            const begun: Tool = { ...tool, begun: { id: newId('c'), from: beginningAt(s.layout, cursor.pointer) } };
+            set({ tool: begun, ...ghosts({ ...s, tool: begun }) });
+          } else if (step === 'go') commit({ ...s.layout, scenery: settled(withRoad(s.layout.scenery, prop)) });
+          // where it is joined to something there is nothing to go on to
+          if (step === 'end' || (step === 'go' && prop.snapped)) get().endRoad();
+          return;
+        }
         const item: SceneryItem = { ...prop.item, id: newId('c') };
         // nothing is offered on top of what was just put down
         cursor.holdAt = { x, y };
         commit({ ...s.layout, scenery: [...s.layout.scenery, item] });
         // the next one may look different
-        set({ prop: null, tool: { ...s.tool, ...anyOf(s.tool, s.tool.china) } });
+        set({ prop: null, tool: { ...s.tool, ...anyOf(s.tool, s.tool.abroad) } });
         return;
       }
 
       if (s.tool.type !== 'place') {
         if (s.selected) set({ selected: null });
+        if (s.tool.type === 'area' && s.tool.picked.length) s.pickOut([]);
         return;
       }
       const ghost = s.ghost;
@@ -178,18 +191,39 @@ export const building: Slice<
       const port = continuationPort(getDef(piece.def), ghost.via);
       cursor.chain = { at: { x, y }, port: { piece: piece.id, port } };
       cursor.holdAt = null;
-      commit({ ...s.layout, pieces: pieces?.map((one) => (one.id === ghost.piece.id ? { ...one, id: piece.id } : one)) ?? [...s.layout.pieces, piece] });
-      // less than this is as good as joined
-      if (gap >= 1) {
-        if (pieces) s.notify(t('差的 {gap} 匀进了各个接头，接上了', { gap: inWords(gap) }), true);
-        else if (cut) s.notify(t('另一头还差 {gap}，没有接上：撤销，再按 T，就裁一块正好的', { gap: inWords(gap) }));
-        else s.notify(t('另一头还差 {gap}，没有接上：换一块长短不同的试试', { gap: inWords(gap) }));
-      }
+      // up there the line goes on level, until somebody wants it to climb again
+      const tool: Tool = ghost.ends ? { ...s.tool, slope: 0 } : s.tool;
+      commit({ ...s.layout, pieces: pieces?.map((one) => (one.id === ghost.piece.id ? { ...one, id: piece.id } : one)) ?? [...s.layout.pieces, piece] }, tool);
+      const told = toldOfGap(gap, !!pieces, !!cut);
+      if (told) s.notify(...told);
       // That end may have been joined already, as when the piece closes a loop.
       if (!get().ghost?.chained) {
         cursor.holdAt = { x, y };
         set({ ghost: null });
       }
+    },
+
+    endRoad: () => {
+      const { tool } = get();
+      if (tool.type !== 'scenery' || !tool.begun) return;
+      const { pointer } = cursor;
+      cursor.holdAt = pointer && { x: pointer.x, y: pointer.y };
+      const { begun: _, ...idle } = tool;
+      set({ tool: idle, prop: null });
+    },
+
+    pullRoad: (id, which, x, y, lean = UPRIGHT, grain = 0) =>
+      set(({ mode, layout }) => {
+        const road = mode === 'build' && layout.scenery.find((item) => item.id === id);
+        return road ? { prop: pulledRoad(layout, road, which, { x, y, lean, grain }) } : {};
+      }),
+
+    setRoadDown: () => {
+      const { layout, prop, notify } = get();
+      if (prop?.road?.step !== 'pull') return;
+      set({ prop: null });
+      if (prop.blocked) notify(CONFLICT_TEXT[prop.blocked]);
+      else commit({ ...layout, scenery: settled(withRoad(layout.scenery, prop)) });
     },
 
     makeFit: () => {
@@ -230,6 +264,7 @@ export const building: Slice<
       const s = get();
       if (s.mode === 'build') {
         if (s.tool.type === 'select') set({ selected: id });
+        else if (s.tool.type === 'area') s.pickOut(toggled(s.tool.picked, id));
         return;
       }
       if (s.placingTrain) {
@@ -248,6 +283,7 @@ export const building: Slice<
       if (s.mode === 'run') {
         if (s.topo.signals.some((signal) => signal.id === id)) s.toggleSignal(id);
       } else if (s.tool.type === 'select') set({ selected: id });
+      else if (s.tool.type === 'area') s.pickOut(toggled(s.tool.picked, id));
     },
 
     clickTrain: (id) => {
@@ -261,18 +297,16 @@ export const building: Slice<
 
     deleteSelected: () => {
       const s = get();
-      const id = s.selected;
-      if (s.mode !== 'build' || !id) return;
-      if (s.layout.scenery.some((item) => item.id === id)) {
-        commit({ ...s.layout, scenery: settled(s.layout.scenery.filter((item) => item.id !== id)) });
-        return;
-      }
-      const [over] = trainsOver(id);
+      const { tool, layout: { pieces, scenery } } = s;
+      const names = tool.type === 'lift' || tool.type === 'area' ? tool.picked : s.selected ? [s.selected] : [];
+      if (s.mode !== 'build' || !names.length) return;
+      const [over] = names.flatMap(trainsOver);
       if (over) {
         s.notify(t('{train}正停在这段轨道上，先把车开走或收回', { train: called(over, s) }));
         return;
       }
-      commit({ ...s.layout, pieces: s.layout.pieces.filter((p) => p.id !== id) });
+      const isLeft = ({ id }: { id: string }): boolean => !names.includes(id);
+      commit({ ...s.layout, pieces: pieces.every(isLeft) ? pieces : pieces.filter(isLeft), scenery: scenery.every(isLeft) ? scenery : settled(scenery.filter(isLeft)) });
     },
 
     layAll: (wanted, track) => {

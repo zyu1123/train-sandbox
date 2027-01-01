@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD as board } from './board';
 import { HEADROOM, trackConflict } from './conflict';
+import { STEEPEST, gradeOf } from './gradient';
 import { type PlacedPiece, buildTopology, nearestFreePort, portPose, snapPose } from './layout';
 import { type Pose, pose } from './math';
 import { GRADE, LEVEL, PIECES, canSlope, getDef, isPieceId, levelForm, sloped } from './pieces';
@@ -57,6 +58,16 @@ describe('a piece on a slope', () => {
     const down = new Track().line(pose(0, 0, 0, LEVEL), 'R317-*8');
     expect(down.end.z).toBeCloseTo(0, 6);
     expect(down.laid.at(-1)?.piece.def).toBe('C317-45');
+  });
+
+  it('takes much less room if it is steeper', () => {
+    const track = new Track();
+    const run = track.line(pose(-800, 0), 'S140+*4 HS140 S140-*4 S140', STEEPEST);
+    expect(run.laid.map(({ piece }) => piece.def)).toEqual(['S140^14', 'S140^14', 'S140^14', 'S140^13', 'HS140', 'S140^-14', 'S140^-14', 'S140^-14', 'S140^-13', 'S140']);
+    expect(buildTopology({ pieces: track.pieces }).freePorts).toHaveLength(2);
+    expect(run.end.z).toBe(0);
+    // what lies on the table can pass below after three and a half of them
+    expect(HEADROOM / gradeOf(STEEPEST)).toBeLessThan(3.5 * 140);
   });
 
   it('does not join an end that is at another height', () => {
@@ -236,11 +247,11 @@ describe('under a truss that hangs down', () => {
     expect(trackConflict(put('g', 'S280', pose(0, -140, Math.PI / 2)), [truss])).toBe('headroom');
     expect(trackConflict(truss, [put('g', 'S280', pose(0, -140, Math.PI / 2))])).toBe('headroom');
     const road = { id: 'r', kind: 'road', pose: pose(0, 0, Math.PI / 2), variant: 0 };
-    expect(sceneryConflict(road, [truss], [], board)).toBe('track');
+    expect(sceneryConflict(road, [truss], [], board)).toBe('low');
     expect(sceneryConflict(road, [put('t', 'TB280', pose(-140, 0, 0, LEVEL))], [], board)).toBeNull();
     // the road goes between the legs of an arch too, but not through them
     expect(sceneryConflict(road, [put('a', 'AR140', pose(-70, 0, 0, LEVEL))], [], board)).toBeNull();
-    expect(sceneryConflict(road, [put('a', 'AR140', pose(-30, 0, 0, LEVEL))], [], board)).toBe('track');
+    expect(sceneryConflict(road, [put('a', 'AR140', pose(-30, 0, 0, LEVEL))], [], board)).toBe('pillar');
   });
 });
 
@@ -248,19 +259,17 @@ describe('under a viaduct', () => {
   const viaduct = [put('a', 'HS280', pose(-280, 0, 0, LEVEL)), put('b', 'HS280', pose(0, 0, 0, LEVEL))];
   const item = (kind: string, x: number, h = Math.PI / 2) => ({ id: 'i', kind, pose: pose(x, 0, h), variant: 0 });
 
-  it('a road or a field may lie, between the piers, and nothing that stands up', () => {
-    expect(sceneryConflict(item('road', 140), viaduct, [], board)).toBeNull();
-    expect(sceneryConflict(item('field', 140), viaduct, [], board)).toBeNull();
-    // the piers stand at -280, 0 and 280
-    expect(sceneryConflict(item('road', 0), viaduct, [], board)).toBe('track');
-    expect(sceneryConflict(item('house', 140), viaduct, [], board)).toBe('track');
-    expect(sceneryConflict(item('tree', 140), viaduct, [], board)).toBe('track');
+  it('a road or a field may lie, and nothing that stands up as high', () => {
+    // the piers stand at -280, 0 and 280, and make room if they have to
+    for (const x of [140, 0]) for (const kind of ['road', 'field']) expect(sceneryConflict(item(kind, x), viaduct, [], board)).toBeNull();
+    expect(sceneryConflict(item('house', 140), viaduct, [], board)).toBe('low');
+    expect(sceneryConflict(item('tree', 140), viaduct, [], board)).toBe('low');
   });
 
   it('and not where the line is still on its way up', () => {
     const slope = new Track();
     slope.line(pose(-280, 0), 'S280+*2');
-    expect(sceneryConflict(item('road', 140), slope.pieces, [], board)).toBe('track');
+    expect(sceneryConflict(item('road', 140), slope.pieces, [], board)).toBe('low');
     expect(tracksidePose(viaduct, 140, 25, getSceneryDef('platform'), 48)).toBeNull();
   });
 });

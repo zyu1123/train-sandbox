@@ -3,6 +3,7 @@ import { BrowserWindow, Menu, app, dialog, nativeTheme, screen, session } from '
 import { serveLayouts } from './layouts.ts';
 import { serveMemoryUse } from './memory.ts';
 import { macMenu } from './menu.ts';
+import { serveModels } from './models.ts';
 import { PAGE, servePage } from './page.ts';
 import { choosePlace, placeFor } from './places.ts';
 import { serveWords, t } from './words.ts';
@@ -83,9 +84,9 @@ async function leavesWrongVersion(): Promise<boolean> {
 const writeDown = (): void => session.defaultSession.flushStorageData();
 
 /** The files that the page makes, by how their names end. */
-const FILES: Record<string, () => string> = { json: () => t('火车沙盘的布局'), csv: () => t('零件清单（表格）') };
+const FILES: Record<string, () => string> = { json: () => t('火车沙盘的布局'), csv: () => t('零件清单（表格）'), tsm: () => t('火车沙盘的模型'), zip: () => t('布局和它的模型') };
 
-/** A layout that is sent out becomes a file, and so does the list of its parts. Whoever sends it says where, beginning with where the last one went. */
+/** A layout that is sent out becomes a file, and so do the list of its parts and one's own models. Whoever sends one says where, beginning with where the last one went. */
 function askWhere(): void {
   session.defaultSession.on('will-download', (_, item) => {
     const name = item.getFilename();
@@ -114,6 +115,7 @@ async function start(): Promise<void> {
   if (await leavesWrongVersion()) return app.quit();
   servePage();
   serveLayouts();
+  serveModels();
   serveMemoryUse();
   askWhere();
   openWindow();

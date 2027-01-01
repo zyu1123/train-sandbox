@@ -43,6 +43,9 @@ export const MAT = {
   hoverAll: over(STRAW, 0.42),
   selectedAll: over('#6f9df0', 0.45),
   blockedAll: over(VERMILION, 0.42),
+  /** Track that has been picked up, where it is joined to nothing, and where it cannot go. */
+  aloftFree: over(BROWN, 0.5),
+  aloftBlocked: over(VERMILION, 0.5),
   /** Track with something wrong about it, or with something to mind when it is built. */
   wrong: over('#d9663f', 0.62),
   minded: over('#ddb03c', 0.55),

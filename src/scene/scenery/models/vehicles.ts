@@ -35,11 +35,11 @@ const CARS: Readonly<Record<string, readonly [colour: string, shape: CarShape, r
 const lettered = (name: string, ground: string, draw: (pen: SignPen) => void): Drawing => drawing(`van:${name}`, 18, 5.4, (pen) => draw(pen.ground(ground)), 12);
 
 const VANS: Looks = {
-  parcels: () => standing((b) => van(b, '#e8e0cb', lettered('parcels', '#e8e0cb', (pen) => pen.disc(3, 2.7, 2.1, '#d9782f').text(here('急', '快'), 3, 2.7, 2.6, cream, { type: 'brush' }).text(here(`${TOWN}便`, '快递'), 11.4, 3.3, 2.5, '#8a4a22', { type: 'heavy', max: 12 }).text(here('きょう送って、あしたとどく', '今天寄 明天到'), 11.4, 1.1, 0.95, '#8a4a22', { type: 'round', max: 12 })), { stripe: '#d9782f' })),
-  bakery: () => standing((b) => van(b, '#d9b98c', lettered('bakery', '#d9b98c', (pen) => pen.disc(3.2, 2.7, 2, '#a8642f', 1.5).disc(3.2, 3, 1.3, '#c98a4c', 0.7).text(here(`${TOWN}パン`, '面包房'), 11, 3.1, 2.9, brown, { type: 'round', max: 12 }).text(here('焼きたて', '现烤现卖'), 11, 0.95, 1, brown, { type: 'round' })))),
-  laundry: () => standing((b) => van(b, '#7fa3a5', lettered('laundry', '#7fa3a5', (pen) => pen.text(here('クリーニング', '洗衣店'), 9, 3.4, 2.3, cream, { type: 'round', max: 16 }).text(here('しらゆき舎', '上门取送'), 9, 1.2, 1.5, cream, { type: 'round', max: 14 })))),
+  parcels: () => standing((b) => van(b, '#e8e0cb', lettered('parcels', '#e8e0cb', (pen) => pen.disc(3, 2.7, 2.1, '#d9782f').text(here('急', '快', 'P'), 3, 2.7, 2.6, cream, { type: 'brush' }).text(here(`${TOWN}便`, '快递', 'PARCELS'), 11.4, 3.3, 2.5, '#8a4a22', { type: 'heavy', max: 12 }).text(here('きょう送って、あしたとどく', '今天寄 明天到', 'here today, there tomorrow'), 11.4, 1.1, 0.95, '#8a4a22', { type: 'round', max: 12 })), { stripe: '#d9782f' })),
+  bakery: () => standing((b) => van(b, '#d9b98c', lettered('bakery', '#d9b98c', (pen) => pen.disc(3.2, 2.7, 2, '#a8642f', 1.5).disc(3.2, 3, 1.3, '#c98a4c', 0.7).text(here(`${TOWN}パン`, '面包房', 'BAKERY'), 11, 3.1, 2.9, brown, { type: 'round', max: 12 }).text(here('焼きたて', '现烤现卖', 'fresh every day'), 11, 0.95, 1, brown, { type: 'round' })))),
+  laundry: () => standing((b) => van(b, '#7fa3a5', lettered('laundry', '#7fa3a5', (pen) => pen.text(here('クリーニング', '洗衣店', 'LAUNDRY'), 9, 3.4, 2.3, cream, { type: 'round', max: 16 }).text(here('しらゆき舎', '上门取送', 'white as snow'), 9, 1.2, 1.5, cream, { type: 'round', max: 14 })))),
   passengers: () => standing((b) => van(b, '#a9ada3')),
-  ambulance: () => standing((b) => van(b, '#efeadc', lettered('ambulance', '#efeadc', (pen) => pen.text(here('救急車', '急救 120'), 9, 2.7, 3.2, red, { type: 'heavy', max: 15 })), { stripe: '#c5372a', blue: true })),
+  ambulance: () => standing((b) => van(b, '#efeadc', lettered('ambulance', '#efeadc', (pen) => pen.text(here('救急車', '急救 120', 'AMBULANCE'), 9, 2.7, 3.2, red, { type: 'heavy', max: 15 })), { stripe: '#c5372a', blue: true })),
 };
 
 /** What farmers and builders take along. */
@@ -57,12 +57,12 @@ const LOADS: Readonly<Record<string, ((b: Site) => void) | undefined>> = {
   },
 };
 
-/** Their colours, and where they go to in Japan and in China. */
-const BUSES: Readonly<Record<string, readonly [livery: Livery, japan: string, china: string]>> = {
-  green: [{ body: '#e6dcc0', band: '#4f7f69' }, 'ゴブリン駅', '1路 火车站'],
-  red: [{ body: '#e8dfca', band: '#b0402f', line: '#d9a13a' }, '市民病院', '2路 人民医院'],
-  blue: [{ body: '#b9c8c6', band: '#35607f' }, 'はなぞの', '5路 花园'],
-  orange: [{ body: '#d9a35a', band: '#a8522f' }, 'かぜのおか', '8路 风口'],
+/** Their colours, and where they go to in Japan, in China and in the West. */
+const BUSES: Readonly<Record<string, readonly [livery: Livery, japan: string, china: string, west: string]>> = {
+  green: [{ body: '#e6dcc0', band: '#4f7f69' }, 'ゴブリン駅', '1路 火车站', '1 STATION'],
+  red: [{ body: '#e8dfca', band: '#b0402f', line: '#d9a13a' }, '市民病院', '2路 人民医院', '2 HOSPITAL'],
+  blue: [{ body: '#b9c8c6', band: '#35607f' }, 'はなぞの', '5路 花园', '5 HARBOUR'],
+  orange: [{ body: '#d9a35a', band: '#a8522f' }, 'かぜのおか', '8路 风口', '8 HILLSIDE'],
 };
 
 const side = (name: string, ground: string, draw: (pen: SignPen) => void): Drawing => drawing(`truck:${name}`, 38, 12, (pen) => draw(pen.ground(ground)), 9);
@@ -71,17 +71,17 @@ const TRUCKS: Looks = {
   removals: () =>
     standing((b) => boxTruck(b, '#3f7d86', '#e7dfca', side('removals', '#e7dfca', (pen) => {
       pen.poly([[2, 1.4], [13, 1.4], [13, 7], [7.5, 11], [2, 7]], '#3f7d86').fill(6, 9, 1.4, 5.4, '#e7dfca').disc(4.4, 1.6, 1.1, brown).disc(10.6, 1.6, 1.1, brown);
-      pen.text(here('てんとう引越社', '搬家公司'), 25.6, 7.6, 3.4, '#a8402f', { type: 'heavy', max: 22 }).text(here('まごころ こめて', '轻拿轻放'), 25.6, 3, 2.1, '#3f7d86', { type: 'round', max: 20 });
+      pen.text(here('てんとう引越社', '搬家公司', 'REMOVALS'), 25.6, 7.6, 3.4, '#a8402f', { type: 'heavy', max: 22 }).text(here('まごころ こめて', '轻拿轻放', 'handled with care'), 25.6, 3, 2.1, '#3f7d86', { type: 'round', max: 20 });
     }))),
   milk: () =>
     standing((b) => boxTruck(b, '#e8e2d1', '#e8e2d1', side('milk', '#e8e2d1', (pen) => {
-      pen.fill(0, 38, 0, 3.4, '#5f8f5a').disc(8, 7, 3.6, '#5f7fa0').text(here('牛乳', '牛奶'), 8, 7, 3.2, cream, { type: 'heavy' }).text(here(`${TOWN}牧場`, '草原牧场'), 25, 7.6, 3.6, navy, { type: 'round', max: 22 });
+      pen.fill(0, 38, 0, 3.4, '#5f8f5a').disc(8, 7, 3.6, '#5f7fa0').text(here('牛乳', '牛奶', 'M'), 8, 7, 3.2, cream, { type: 'heavy' }).text(here(`${TOWN}牧場`, '草原牧场', 'MEADOW DAIRY'), 25, 7.6, 3.6, navy, { type: 'round', max: 22 });
     }))),
   plain: () => standing((b) => boxTruck(b, '#c9803c', '#b9b7aa')),
   vegetables: () =>
     standing((b) => boxTruck(b, '#5f7f55', '#dfd8bd', side('vegetables', '#dfd8bd', (pen) => {
       for (const [x, colour] of [[4, '#d9782f'], [8.6, '#7f9a4a'], [13.2, '#b8432f']] as const) pen.disc(x, 5, 2.1, colour).fill(x - 0.3, x + 0.3, 6.9, 8.4, green);
-      pen.text(here(`青果 ${TOWN}市場`, '蔬菜 批发市场'), 26.4, 6, 3.6, green, { type: 'heavy', max: 20 });
+      pen.text(here(`青果 ${TOWN}市場`, '蔬菜 批发市场', 'FRUIT & VEG'), 26.4, 6, 3.6, green, { type: 'heavy', max: 20 });
     }))),
 };
 
@@ -108,8 +108,8 @@ export const VEHICLES: Kinds = {
   van: VANS,
   'kei-truck': each(Object.keys(LOADS), (name) => standing((b) => keiTruck(b, name === 'timber' ? '#8fa7ab' : '#e8e2d1', LOADS[name]))),
   bus: each(Object.keys(BUSES), (name) => {
-    const [livery, japan, china] = BUSES[name];
-    return standing((b) => bus(b, livery, here(japan, china)));
+    const [livery, japan, china, west] = BUSES[name];
+    return standing((b) => bus(b, livery, here(japan, china, west)));
   }),
   truck: TRUCKS,
   trailer: { red: () => standing((b) => trailer(b, '#e6dfcc', container('#a34a3a'))), blue: () => standing((b) => trailer(b, '#b8402f', container('#4f7691'))), green: () => standing((b) => trailer(b, '#3f6f8a', container('#5d8068'))) },

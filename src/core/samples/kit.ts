@@ -1,4 +1,5 @@
 import { BOARD, type Board } from '../board';
+import { USUAL, gradeOf } from '../gradient';
 import {
   type Layout,
   type PlacedPiece,
@@ -11,7 +12,7 @@ import {
 import { type Pose, pose } from '../math';
 import { NO_PORT } from '../path';
 import { getDef, isPieceId, sloped } from '../pieces';
-import { besideAt, chineseOf, getSceneryDef, lanePose, loosePose, sceneryConflict, tracksidePose } from '../scenery';
+import { type Region, besideAt, getSceneryDef, kindIn, lanePose, loosePose, onTheGround, sceneryConflict, tracksidePose } from '../scenery';
 import { type Brush, type Size, touched } from '../terrain/brush';
 import { Cells } from '../terrain/cells';
 import type { Terrain } from '../terrain/field';
@@ -95,9 +96,9 @@ export class Track {
    * Lay a line from an open end: `'S280*3 L317*4'` is three straights and then
    * a half turn to the left. `END` puts buffers there. A `+` after the name of
    * a piece lays it uphill and a `-` downhill, as far as there is anywhere to
-   * climb or to fall to.
+   * climb or to fall to, and all of them as steep as the `gradient` says.
    */
-  line(from: Pose, plan: string): Run {
+  line(from: Pose, plan: string, gradient = USUAL): Run {
     const laid: Laid[] = [];
     let end = from;
     for (const word of plan.split(' ')) {
@@ -105,7 +106,7 @@ export class Track {
       const slope = part.endsWith('+') ? 1 : part.endsWith('-') ? -1 : 0;
       const [def, via, out] = partOf(slope ? part.slice(0, -1) : part);
       for (let i = 0; i < Number(count); i++) {
-        const piece = this.add(sloped(getDef(def), via, slope, end.z).id, end, via);
+        const piece = this.add(sloped(getDef(def), via, slope, end.z, gradeOf(gradient)).id, end, via);
         laid.push({ piece, via, out });
         if (out !== NO_PORT) end = portPose(piece, out);
       }
@@ -203,8 +204,8 @@ export const BESIDE = 150;
 
 interface Setting {
   board?: Board;
-  /** It is in China: all that is put on it is taken as it is there. */
-  china?: boolean;
+  /** Where in the world it is, if not in Japan: all that is put on it is taken as it is there. */
+  region?: Region;
   /** What has been made of its ground. */
   terrain?: Terrain;
 }
@@ -226,11 +227,11 @@ export class Stage {
   constructor(
     private readonly pieces: PlacedPiece[],
     seed: number,
-    { board = BOARD, china = false, terrain }: Setting = {},
+    { board = BOARD, region = 'japan', terrain }: Setting = {},
   ) {
     this.random = seeded(seed);
     this.board = board;
-    this.local = china ? chineseOf : (kind) => kind;
+    this.local = (kind) => kindIn(region, kind);
     this.terrain = terrain;
     this.ground = terrain ? new Ground({ board, pieces, scenery: [], terrain }) : null;
     for (const piece of pieces) {
@@ -287,14 +288,16 @@ export class Stage {
     });
   }
 
-  /** Catenary masts along a run, to the left or to the right of the way it leads. */
+  /** Catenary masts along a run, to the left or to the right of the way it leads, wherever it lies on the ground. */
   masts(run: Run, side: 'left' | 'right', every = 140): void {
     let next = every / 2;
     run.laid.forEach(({ piece }, n) => {
       const { path, dir } = placeOn(run, n, 0);
-      const { len } = getDef(piece.def).paths[path];
+      const track = getDef(piece.def);
+      const { len } = track.paths[path];
+      const grounded = onTheGround(track, pieceTrace(piece));
       for (; next < len; next += every) {
-        this.put('pole', besideAt(piece, { path, s: dir === 1 ? next : len - next }, (dir === 1) === (side === 'left'), getSceneryDef('pole')), 0.5);
+        if (grounded) this.put('pole', besideAt(piece, { path, s: dir === 1 ? next : len - next }, (dir === 1) === (side === 'left'), getSceneryDef('pole')), 0.5);
       }
       next -= len;
     });

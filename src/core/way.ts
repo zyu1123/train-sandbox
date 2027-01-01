@@ -112,7 +112,7 @@ export function wayAhead(
     if (length > limit) break;
   }
 
-  const clear = clearWay(way, others);
+  const clear = clearWay(way, others, topo);
   let [room, by]: [number, number | null] = clear.room >= limit ? [limit, null] : [clear.room, clear.by];
   // the way has come to an end before the bridge of a turntable
   if (by === null && room === length && endsAtTable(topo, way[way.length - 1])) room = Math.max(room - OFF_THE_RIM, 0);

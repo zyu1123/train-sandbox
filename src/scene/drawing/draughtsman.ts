@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { PRINT } from '../scenery/kit/sheet';
+import { AIR } from './air';
 import { uPage, uRatio } from './ink';
+import { Lamplight } from './lamplight';
 import { Pass } from './pass';
 import { oneOfEach } from './oneOfEach';
 import { SETTLED, isNear } from './quality';
@@ -38,6 +40,21 @@ uniform float uFocus; // distance to what the camera is looking at
 uniform float uView;  // height of the picture at that distance, in millimetres
 uniform float uLens;  // CSS pixels taken up by one millimetre at a distance of one
 uniform float uSky;   // where the sky begins, as a part of the height of the picture
+uniform mat3 uAround; // which way every spot of the picture looks, in the world
+uniform vec4 uLens3;  // how the picture widens with the distance, and where its middle is
+
+uniform vec3 uDim;    // how much of each colour the hour leaves, and what it adds
+uniform vec3 uVeil;
+uniform vec3 uShade;  // what is left of it in the shade
+uniform vec3 uLow;    // the sky above the horizon, and high up
+uniform vec3 uHigh;
+uniform float uOwn;   // how much of the sky is that, and not the one of a fine day
+uniform vec4 uFog;    // what is in the air: its colour, and how soon everything vanishes in it
+uniform float uLying; // and how much of that lies on the ground
+uniform float uEye;   // how high above the table the camera is
+uniform float uNight;
+uniform sampler2D tShine; // the light of lamps, and what is left of it in the air
+uniform sampler2D tHalo;  // what glows, spread out
 
 const vec3 INK = vec3(0.180, 0.140, 0.105);
 const vec3 PAPER = vec3(0.905, 0.868, 0.768);
@@ -45,6 +62,65 @@ const vec3 SKY = vec3(0.810, 0.830, 0.780);
 
 float luma(vec3 c) {
   return dot(c, vec3(0.30, 0.59, 0.11));
+}
+
+/** What the hour makes of a colour. */
+vec3 atThisHour(vec3 c) {
+  return c * uDim + uVeil;
+}
+
+/** Any number between nought and one for each of these places. */
+float dice(vec2 at) {
+  return fract(sin(dot(at, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+/** The sky as the hour and the weather have it, and at night with a few stars and the moon. */
+vec3 ownSky(vec2 uv) {
+  vec3 way = normalize(uAround * vec3((uv * 2.0 - 1.0 + uLens3.zw) / uLens3.xy, -1.0));
+  float up = clamp(way.y, 0.0, 1.0);
+  vec3 sky = mix(uLow, uHigh, smoothstep(0.0, 0.48, up));
+  float clear = uNight * (1.0 - smoothstep(0.02, 0.2, uFog.a)) * smoothstep(0.75, 1.0, uNight);
+  if (clear <= 0.0) return sky;
+  // stars keep their places in the sky: one to every cell of a net, and not in every one of them
+  vec2 net = vec2(atan(way.z, way.x) * 26.0, asin(way.y) * 26.0);
+  vec2 cell = floor(net);
+  float chance = dice(cell);
+  if (way.y > 0.02 && chance > 0.58) {
+    vec2 at = fract(net) - 0.5 - 0.6 * (vec2(dice(cell + 7.0), dice(cell + 13.0)) - 0.5);
+    at.x *= max(cos(asin(way.y)), 0.2);
+    float large = mix(0.018, 0.052, pow(dice(cell + 3.0), 4.0));
+    float far = length(at);
+    float star = 1.0 - smoothstep(large * 0.6, large * 1.1, far);
+    // the brightest of them have rays, as they are drawn
+    star = max(star, step(0.94, dice(cell + 3.0)) * (1.0 - smoothstep(0.004, 0.016, min(abs(at.x), abs(at.y)))) * (1.0 - smoothstep(0.03, 0.15, far)));
+    sky = mix(sky, vec3(0.98, 0.95, 0.82), star * smoothstep(0.02, 0.14, way.y) * clear * mix(0.55, 1.0, dice(cell + 5.0)));
+  }
+  const vec3 MOON = vec3(-0.420, 0.300, -0.857);
+  vec3 off = way - MOON;
+  float far = length(off);
+  if (dot(way, MOON) > 0.0) {
+    float disc = 1.0 - smoothstep(0.0315, 0.0330, far);
+    // the shadow on it, and the pen round it
+    float dark = 1.0 - smoothstep(0.0300, 0.0320, length(off - vec3(-0.016, 0.010, 0.0)));
+    vec3 moon = mix(vec3(0.985, 0.945, 0.800), sky * 1.12, dark);
+    sky += vec3(0.30, 0.28, 0.20) * clear * exp(-max(far - 0.03, 0.0) * 16.0) * (1.0 - disc);
+    sky = mix(sky, moon, disc * clear);
+  }
+  return sky;
+}
+
+/** How small things are drawn here: nothing for a window that fills some pixels, 1 for one that is hardly one of them. */
+float tiny(float here) {
+  float speck = 2.0 / (here * uLens3.y * float(textureSize(tDepth, 0).y));
+  return smoothstep(0.45, 1.6, speck);
+}
+
+/** How strongly a change of colour is drawn as a line here (x), and how much of a light there is (y). */
+vec2 marks(vec2 uv) {
+  float both = textureLod(tChanges, uv, 0.0).r;
+  if (uNight == 0.0) return vec2(both, 0.0);
+  both = floor(both * 255.0 + 0.5);
+  return vec2(mod(both, 16.0), floor(both / 16.0)) / 15.0;
 }
 
 /** One over the distance. Unlike the distance itself, it changes evenly across a flat surface. */
@@ -62,18 +138,46 @@ float reach(float here, float far) {
   return clamp(0.80 + 0.36 * uLens * here, 1.0, 2.5) * (1.0 - 0.4 * far);
 }
 
+/** How much of what is in the air there is before a place. */
+float mistAt(vec2 uv, float here) {
+  if (uFog.a + uLying == 0.0) return 0.0;
+  float off = (1.0 / here - uFocus) / uView;
+  float clear = exp(-uFog.a * pow(max(off + 1.0, 0.0), 1.5));
+  if (uLying > 0.0) {
+    float high = uEye + (uAround * vec3((uv * 2.0 - 1.0 + uLens3.zw) / uLens3.xy, -1.0)).y / here;
+    clear *= 1.0 - 0.85 * uLying * exp(-max(high - 4.0, 0.0) / 34.0) * smoothstep(-1.1, 0.9, off);
+  }
+  return 1.0 - clear;
+}
+
 /** The colour of the wash at a place, with the strokes that belong to the surface. */
 vec3 washed(vec2 uv, float here, float far) {
   // past the edge of everything there is only the paper, with a breath of sky on it
-  if (here * uClip.y < 1.001) return mix(PAPER, SKY, 0.62 * smoothstep(uSky, uSky + 0.45, uv.y));
+  if (here * uClip.y < 1.001) {
+    vec3 sky = mix(PAPER, SKY, 0.62 * smoothstep(uSky, uSky + 0.45, uv.y));
+    return uOwn > 0.0 ? mix(sky, ownSky(uv), uOwn) : sky;
+  }
   vec4 seen = textureLod(tColour, uv, 0.0);
   vec3 wash = seen.rgb;
   float light = textureLod(tSurface, uv, 0.0).a;
   wash = mix(vec3(luma(wash)), wash, 0.70);          // quiet pigments
   wash = mix(wash, vec3(1.0), 0.10);                 // thin enough for the paper to show
   wash *= mix(vec3(1.0), PAPER / 0.90, 0.75);
-  wash *= mix(vec3(0.83, 0.80, 0.77), vec3(1.0), smoothstep(0.05, 0.36, light));
-  return mix(mix(wash, PAPER, 0.62 * far), INK, 0.56 * seen.a * (1.0 - 0.8 * far));
+  wash *= mix(uShade, vec3(1.0), smoothstep(0.05, 0.36, light));
+  wash = mix(wash, PAPER, 0.62 * far);
+  float mist = mistAt(uv, here);
+  wash = mix(wash, uFog.rgb, mist);
+  float lost = uOwn * smoothstep(1500.0, 12500.0, 1.0 / here); // the sheet turns into the sky somewhere out there
+  if (uNight > 0.0) {
+    // where a lamp shines the colours come back, but they are never brighter than by day
+    vec3 shine = 1.0 - exp(-1.8 * textureLod(tShine, uv, 0.0).rgb);
+    wash = mix(atThisHour(wash), wash * vec3(1.0, 0.96, 0.86), shine);
+    wash = mix(wash, seen.rgb, marks(uv).y * (1.0 - 0.75 * mist));
+  } else {
+    wash = atThisHour(wash);
+  }
+  wash = mix(wash, uLow, lost);
+  return mix(wash, INK, 0.56 * seen.a * (1.0 - 0.8 * far) * (1.0 - mist) * (1.0 - lost));
 }
 
 /** What is drawn at one spot, which is the middle of a pixel of step one. */
@@ -120,9 +224,12 @@ vec3 drawn(vec2 at, int spot, bool edges, bool changes) {
     float ways = float(uFines);
     float inside = 1.0 - smoothstep(0.0, 0.25, before / ways);
     ink = max(ink, 0.88 * inside * smoothstep(0.12, 0.60, crease / ways));
-    ink = max(ink, 0.80 * inside * textureLod(tChanges, uv, 0.0).r * smoothstep(0.12, 0.62, change / ways));
+    ink = max(ink, 0.80 * inside * marks(uv).x * smoothstep(0.12, 0.62, change / ways));
   }
   ink *= 1.0 - 0.70 * far;
+  if (ink > 0.0) ink *= 1.0 - 0.88 * mistAt(uv, here);
+  // the pen leaves a small light alone, or there would be nothing left of it
+  if (uNight > 0.0 && ink > 0.0) ink *= 1.0 - 0.85 * marks(uv).y * tiny(here);
   ink *= smoothstep(0.6, 0.8, max(14000.0, 1.2 * uFocus) * here); // the sheet ends somewhere out there, and not with a line
   return mix(washed(uv, here, far), INK, 0.93 * ink);
 }
@@ -144,6 +251,10 @@ void main() {
     col /= float(uSpots);
   } else {
     col = washed(uv, here, far);
+  }
+  if (uNight > 0.0) {
+    vec3 air = textureLod(tHalo, uv, 0.0).rgb * mix(0.85, 2.4, tiny(here)) + vec3(1.0, 0.86, 0.60) * textureLod(tShine, uv, 0.0).a;
+    col = 1.0 - (1.0 - min(col, 1.0)) * (1.0 - min(air, 0.85));
   }
   result = vec4(col, 1.0);
 }
@@ -202,8 +313,10 @@ export class InkRenderer {
     tDepth: { value: this.written.depthTexture },
     uClip: { value: new THREE.Vector2(1, 2) },
   };
+  private readonly lamplight = new Lamplight(this.known);
   private readonly drawing = {
     ...this.known,
+    ...this.lamplight.given,
     tBusy: { value: this.busy.texture },
     uFine: { value: new THREE.Vector2(1, 1) },
     uPixel: { value: new THREE.Vector2(1, 1) },
@@ -218,6 +331,18 @@ export class InkRenderer {
     uView: { value: 1 },
     uLens: { value: 1 },
     uSky: { value: 0.55 },
+    uAround: { value: new THREE.Matrix3() },
+    uLens3: { value: new THREE.Vector4() },
+    uDim: AIR.uDim,
+    uVeil: AIR.uVeil,
+    uShade: AIR.uShade,
+    uLow: AIR.uLow,
+    uHigh: AIR.uHigh,
+    uOwn: AIR.uOwn,
+    uFog: AIR.uFog,
+    uLying: AIR.uLying,
+    uEye: { value: 0 },
+    uNight: AIR.uNight,
   };
   private readonly survey = new Pass(SURVEY, this.known);
   private readonly spread = new Pass(SPREAD, { tFound: { value: this.found.texture } });
@@ -246,7 +371,7 @@ export class InkRenderer {
     const { scenery, shades } = oneOfEach();
     // they depend on what sort of picture they are for
     gl.setRenderTarget(this.written);
-    const made = [scenery, shades, ...[this.survey, this.spread, this.draw, PRINT, ...Object.values(SHRINK)].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
+    const made = [scenery, shades, ...this.lamplight.parts, ...[this.survey, this.spread, this.draw, PRINT, ...Object.values(SHRINK)].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
     gl.setRenderTarget(null);
     await Promise.all(made);
     // Direct3D goes over them again when they are really used, and better now than later
@@ -288,6 +413,12 @@ export class InkRenderer {
     this.first = null;
     this.survey.draw(gl, this.found);
     this.spread.draw(gl, this.busy);
+    this.drawing.uAround.value.setFromMatrix4(camera.matrixWorld);
+    this.drawing.uEye.value = camera.matrixWorld.elements[13];
+    const { elements: e } = camera.projectionMatrix;
+    this.drawing.uLens3.value.set(e[0], e[5], e[8], e[9]);
+    if (AIR.uNight.value) this.lamplight.draw(gl, camera, this.view);
+    else this.lamplight.rest();
     this.draw.draw(gl, onto);
     gl.setRenderTarget(null);
   }
@@ -342,6 +473,7 @@ export class InkRenderer {
     this.written.depthTexture?.dispose();
     this.found.dispose();
     this.busy.dispose();
+    this.lamplight.dispose();
     for (const pass of [this.survey, this.spread, this.draw]) pass.dispose();
     this.shades.dispose();
   }

@@ -1,4 +1,4 @@
-import { useStore } from '../app/store';
+import { tableSeen, useStore } from '../app/store';
 import { symbols } from '../scene/signals/symbols';
 
 /**
@@ -7,7 +7,7 @@ import { symbols } from '../scene/signals/symbols';
  * signal that has four. It is of one size however far off the signal is.
  */
 export function SignalSymbols() {
-  const signals = useStore((s) => s.topo.signals);
+  const signals = useStore((s) => tableSeen(s).topo.signals);
   const aspects = useStore((s) => s.aspects);
   const held = useStore((s) => s.held);
   const inCab = useStore((s) => s.seat === 'cab');

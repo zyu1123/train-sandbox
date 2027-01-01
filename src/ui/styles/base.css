@@ -134,9 +134,27 @@ p {
   cursor: pointer;
 }
 
+/* the frame that is drawn round part of the table */
+.marquee {
+  position: absolute;
+  border: 2px dashed #2c5fb8;
+  border-radius: 4px;
+  background: rgba(111, 157, 240, 0.16);
+  pointer-events: none;
+}
+
 /* until the first picture is there, nothing but paper is to be seen, and after a while a word about it */
 .scene:not([data-drawn]) canvas {
   visibility: hidden;
+}
+
+/* rain and snow, in front of the picture */
+.falling {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .laying {

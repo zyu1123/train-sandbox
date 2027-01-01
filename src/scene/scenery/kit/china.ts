@@ -22,10 +22,13 @@ export const GILT = paint('#d9b04a');
 
 export const sign = (name: string, width: number, height: number, draw: (pen: SignPen) => void, px = 14): Drawing => drawing(`china:${name}`, width, height, draw, px);
 
+const silk = [...paint(RED, 'plain', 0.4)] as unknown as Paint;
+
 /** A lantern of red silk. Its string goes up to `top`, which has to be something: if there is nothing, `arm` puts an arm there that comes out of the wall. */
 export function lantern(b: Site, u: number, v: number, w: number, r = 1.7, top = v + r * 1.7, arm = false): void {
   if (arm) b.block(P.dark, u - 0.2, u + 0.2, top, top + 0.4, 0, w + 0.4, false);
-  b.rod(P.dark, [u, v + r * 0.9, w], [u, top, w], 0.14, { sides: 4 }).ball(paint(RED, 'plain', 0.4), u, v, w, r, r * 0.86, r, { round: 11, rows: 6 });
+  b.rod(P.dark, [u, v + r * 0.9, w], [u, top, w], 0.14, { sides: 4 }).ball(silk, u, v, w, r, r * 0.86, r, { round: 11, rows: 6 });
+  b.shine([u, v, w], 24, { hue: [1, 0.5, 0.3], strong: 0.7, air: 0.25 });
   for (const y of [-0.82, 0.76]) b.rod(GILT, [u, v + y * r, w], [u, v + (y + 0.16) * r, w], r * 0.5, { sides: 9 });
   b.rod(GILT, [u, v - r * 0.8, w], [u, v - r * 1.8, w], 0.24, { to: 0.4, sides: 5 });
 }

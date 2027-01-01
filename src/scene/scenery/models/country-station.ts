@@ -42,7 +42,7 @@ function bench(b: Site, u: number, v: number, w: number, half: number): void {
 }
 
 /** The one who is really in charge here. */
-function cat(b: Site, u: number, v: number, w: number, turn: number): void {
+export function cat(b: Site, u: number, v: number, w: number, turn: number): void {
   const [coat, white] = [paint('#cf9a55', 'plain', 0.5), paint('#f1e8d6', 'bare')];
   b.at(u, v, w, () => {
     b.ball(coat, 0, 0.95, -0.2, 0.85, 1, 1.15, { round: 8, rows: 5 }).ball(white, 0, 1, 0.55, 0.5, 0.7, 0.45, { round: 6, rows: 4 }).ball(coat, 0, 2.35, 0.5, 0.75, 0.68, 0.68, { round: 8, rows: 5 });
@@ -52,7 +52,7 @@ function cat(b: Site, u: number, v: number, w: number, turn: number): void {
 }
 
 export function woodenStation(): Site {
-  const b = new Site();
+  const b = new Site().open();
   const middle = (FRONT + REAR) / 2;
   b.facing(0).block(paint('#c6b792', 'ground'), -PLOT[0], PLOT[0], 0, 0.5, -PLOT[1], PLOT[1], false);
   b.block(paint('#b3a88f', 'bricks'), -HALF - 0.7, HALF + 0.7, 0.5, 2, FRONT - 0.7, REAR + 0.7).block(PLASTER, -HALF, HALF, 2, EAVE, FRONT, REAR);
