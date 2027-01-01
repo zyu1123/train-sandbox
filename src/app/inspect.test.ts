@@ -16,8 +16,8 @@ describe('what is said about a layout', () => {
     s().loadSample(id);
     const { faults, real } = reportOn(s());
     expect(faults).toEqual([]);
-    // only one of them has two lines that are not joined to each other
-    expect(real.map(({ kind }) => kind)).toEqual(id === 'hub' ? ['feeds'] : []);
+    // these have two lines that are not joined to each other
+    expect(real.map(({ kind }) => kind)).toEqual(['alps', 'hub', 'red-rock'].includes(id) ? ['feeds'] : []);
   });
 
   it('is asked again once something has changed, and not before', () => {

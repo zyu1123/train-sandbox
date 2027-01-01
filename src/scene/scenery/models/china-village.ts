@@ -1,6 +1,6 @@
 import { type Paint, paint } from '../../drawing/ink';
 import { GILT, GREEN, GREY_DARK, PAVING, RED, STONE, TILES, VERGE, couplets, lantern, lattice, luck, sign, sunHeater } from '../kit/china';
-import { car, fruitTree, kitchenGarden } from '../kit/garden';
+import { car, fruitTree, hen, kitchenGarden } from '../kit/garden';
 import { P, airCon, bars, bicycle, gable, hip, hut, parapet, pent, posy, potted, sapling, sash, washing, waterTank } from '../kit/parts';
 import { FOLK, dog, figure } from '../kit/people';
 import { INKS, slidingDoors } from '../kit/shell';
@@ -24,13 +24,6 @@ const plot = (coat: Paint): Site => new Site().facing(0).block(coat, -X, X, 0, 0
 /** Cobs of corn or chillies on a string, hung up to dry. */
 function string(b: Site, coat: Paint, u: number, v: number, w: number, count = 4): void {
   for (let i = 0; i < count; i++) b.ball(coat, u, v - i * 1.6, w, 0.62, 0.98, 0.55, { round: 6, rows: 4 });
-}
-
-function hen(b: Site, u: number, w: number, turn: number, coat = paint('#a8683f')): void {
-  b.at(u, 0.5, w, () => {
-    b.ball(coat, 0, 1.25, 0, 0.7, 0.75, 1.05, { round: 7, rows: 4 }).ball(coat, 0, 2.2, 0.9, 0.38, 0.5, 0.42, { round: 6, rows: 4 }).block(CHILLI, -0.1, 0.1, 2.5, 3, 0.7, 1.2, false);
-    b.block(coat, -0.15, 0.15, 1.4, 2.5, -1.5, -0.8, false).rod(GILT, [0, 0, 0], [0, 0.7, 0], 0.18, { sides: 4 });
-  }, turn);
 }
 
 /** A door of two leaves with lines of luck round it. It stands before the foot of the wall. */

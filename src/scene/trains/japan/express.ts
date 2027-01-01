@@ -583,7 +583,7 @@ export function e353(model: string, livery: Livery): Car {
       const x = L / 2;
       const along = (d: number): number => x - d;
       const roof = paint(ROOF_353);
-      kit.add(roof, prism([[7.9, 23.2], [7.85, 23.46], [6.4, 23.74], [0, 23.92], [-6.4, 23.74], [-7.85, 23.46], [-7.9, 23.2]], -x + 0.05, cab ? along(38) : x - 0.05));
+      kit.add(roof, prism([[7.9, 23.2], [7.85, 23.52], [6.4, 23.8], [0, 23.98], [-6.4, 23.8], [-7.85, 23.52], [-7.9, 23.2]], -x + 0.05, cab ? along(38) : x - 0.05));
       if (cab) hood353(kit, along(49.5), along(92));
       else hood353(kit, along(kind === 'green' ? 24 : 28), along(kind === 'green' ? 69.5 : 74));
       if (kind === 'motor') singleArm(kit, along(9), 23.6, 1, 8.8);

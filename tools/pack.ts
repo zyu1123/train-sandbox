@@ -33,8 +33,8 @@ const config = (artifactName: string): Configuration => ({
   appId: 'io.github.zyu1123.train-sandbox',
   copyright: 'Copyright © 2026 zyu1123',
   directories: { output: WORK },
-  // the page has the code of its libraries in it already
-  files: ['desktop/*.{ts,cjs}', '!desktop/*.test.ts', 'src/lang/{words.ts,*.json}', '!src/lang/template.json', 'dist', '!node_modules'],
+  // the page has the code of its libraries in it already, but there is a little of its own that the application needs as well
+  files: ['desktop/*.{ts,cjs}', '!desktop/*.test.ts', 'src/lang/{words.ts,*.json}', '!src/lang/template.json', 'src/core/own/bytes.ts', 'dist', '!node_modules'],
   extraResources: [
     { from: 'LICENSE', to: 'licenses/LICENSE.txt' },
     { from: 'dist/licenses.md', to: 'licenses/libraries.md' },

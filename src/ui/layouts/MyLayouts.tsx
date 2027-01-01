@@ -1,12 +1,14 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { canGo } from '../../app/fleet';
 import { homeOf, useStore } from '../../app/store';
 import type { Kept } from '../../app/store/kept';
 import { isBare } from '../../core/layout';
 import { sampleById } from '../../core/samples';
 import { LONGEST_NAME } from '../../core/save';
 import { language, t } from '../../lang';
+import { USEFUL, takeFiles } from '../own/drop';
 import { LayoutMap } from './LayoutMap';
-import { sendOut, takeIn } from './files';
+import { sendOut } from './files';
 import { usePlan } from './plans';
 
 const when = (time: number): string => {
@@ -53,11 +55,11 @@ function Bar() {
       <input
         ref={picker}
         type="file"
-        accept=".json,application/json"
+        accept={USEFUL.join()}
         multiple
         hidden
         onChange={(e) => {
-          void takeIn(e.currentTarget.files ?? []);
+          void takeFiles([...(e.currentTarget.files ?? [])]);
           e.currentTarget.value = ''; // or the same file could not be picked again
         }}
       />
@@ -134,7 +136,8 @@ function Card({ kept }: { kept: Kept }) {
   // what is thrown away does not come back, so it takes a second click
   const [sure, setSure] = useState(false);
   const plan = usePlan(kept.data);
-  const { board, pieces, trains } = kept.data;
+  const { board, pieces } = kept.data;
+  const trains = kept.data.trains.filter(({ spec }) => canGo(spec));
   return (
     <article className="card kept" data-on-table={onTable || undefined}>
       <button className="card-open" onClick={() => openKept(kept.id)} title={t('铺到桌上')}>
@@ -165,7 +168,7 @@ function Card({ kept }: { kept: Kept }) {
           <button className="btn small" onClick={() => setNaming(kept.id)}>
             {kept.spare ? t('取名留下') : t('改名')}
           </button>
-          <button className="btn small" onClick={() => sendOut(kept)} title={t('存成文件，可以发给别人')}>
+          <button className="btn small" onClick={() => void sendOut(kept)} title={t('存成文件，可以发给别人')}>
             {t('导出')}
           </button>
           <button className="btn small" onClick={() => setSure(true)}>

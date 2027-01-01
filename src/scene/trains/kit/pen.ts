@@ -95,16 +95,27 @@ class Pen {
     return g;
   }
 
+  /** Where there is a lamp behind the glass at night: the least bit of it is taken away again, which nobody can see. */
+  protected lamplit(glass: () => void): void {
+    glass();
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.0157)';
+    ctx.fill();
+    ctx.restore();
+  }
+
   /** A window: glass inside a frame `rim` wide. */
   pane(x0: number, x1: number, y0: number, y1: number, r = 0.5, frame = GASKET, rim = 0.15): void {
     if (rim) this.round(x0 - rim, x1 + rim, y0 - rim, y1 + rim, r + rim, frame);
-    this.round(x0, x1, y0, y1, r, this.glassFill(y0, y1));
+    this.lamplit(() => this.round(x0, x1, y0, y1, r, this.glassFill(y0, y1)));
   }
 
   /** A window of any shape in a thin frame. */
   glazed(points: ReadonlyArray<readonly [number, number]>, frame = GASKET, rim = 0.16): void {
     const heights = points.map(([, y]) => y);
-    this.poly(points, this.glassFill(Math.min(...heights), Math.max(...heights)));
+    this.lamplit(() => this.poly(points, this.glassFill(Math.min(...heights), Math.max(...heights))));
     this.line([...points, points[0], points[1]], rim, frame);
   }
 
@@ -114,7 +125,7 @@ class Pen {
     this.fill(x0 - 0.3, x0 + total + 0.3, y0 - 0.3, y1 + 0.3, frame);
     for (let i = 0; i < count; i++) {
       const a = x0 + i * (each + post);
-      this.fill(a, a + each, y0, y1, this.glassFill(y0, y1));
+      this.lamplit(() => this.round(a, a + each, y0, y1, 0, this.glassFill(y0, y1)));
       this.fill(a, a + each, (y0 + y1) / 2 - 0.14, (y0 + y1) / 2 + 0.14, frame);
     }
   }
@@ -183,6 +194,11 @@ export class FacePen extends Pen {
 
   protected override at(x: number): number {
     return x + this.width / 2;
+  }
+
+  // whoever drives a train has it dark round about, or there would be nothing to be seen of the line
+  protected override lamplit(glass: () => void): void {
+    glass();
   }
 }
 

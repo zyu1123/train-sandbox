@@ -47,11 +47,11 @@ function bench(): Site {
 /** A pillar with a slot for letters, as they were for a hundred years: red in Japan, green in China. */
 function postBox(): Site {
   const b = begin();
-  const [coat, dark] = [paint(here('#b8392b', '#2f6b4a')), paint(here('#8d2b20', '#23523a'))];
+  const [coat, dark] = [paint(here('#b8392b', '#2f6b4a', '#b8392b')), paint(here('#8d2b20', '#23523a', '#8d2b20'))];
   b.rod(dark, [0, 0, 0], [0, 1, 0], 1.85, { sides: 14 }).rod(coat, [0, 1, 0], [0, 8.6, 0], 1.55, { sides: 14, casts: true });
   b.rod(dark, [0, 8.6, 0], [0, 9.1, 0], 1.85, { sides: 14 }).ball(coat, 0, 9.1, 0, 1.75, 1.4, 1.75, { round: 14, rows: 6 });
   b.block(dark, -1, 1, 7.4, 8.2, 1.2, 1.95, false).rect(P.dark, -0.75, 0.75, 7.55, 7.85, 2);
-  b.drawn(drawing('postbox', 2, 3.4, (pen) => pen.ground('#f1ead6').down(here('ポスト', '信筒'), 1, here(3.2, 2.9), here(0.95, 1.2), here(red, '#2f6b4a'), { type: 'round', max: 3 }), 22), 0, 3, 1.6);
+  b.drawn(drawing('postbox', 2, 3.4, (pen) => pen.ground('#f1ead6').down(here('ポスト', '信筒', 'POST'), 1, here(3.2, 2.9, 3.2), here(0.95, 1.2, 0.8), here(red, '#2f6b4a', red), { type: 'round', max: 3 }), 22), 0, 3, 1.6);
   return b;
 }
 
@@ -79,7 +79,7 @@ function phoneBox(): Site {
   for (const turn of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
     b.at(0, 0, 0, () => {
       for (const v of [1.2, 8]) b.rect(frame, -2.8, 2.8, v, v + 0.35, 3.05);
-      b.drawn(drawing('phone', 5, 1.2, (pen) => pen.ground('#b5402f').text(here('公衆電話', '公用电话'), 2.5, 0.6, 0.95, cream, { type: 'round', max: 4.6 })), 0, 15.6, 3.45);
+      b.drawn(drawing('phone', 5, 1.2, (pen) => pen.ground('#b5402f').text(here('公衆電話', '公用电话', 'TELEPHONE'), 2.5, 0.6, 0.95, cream, { type: 'round', max: 4.6 })), 0, 15.6, 3.45);
     }, turn);
   }
   return b;
@@ -115,7 +115,7 @@ function cycleShed(): Site {
   b.block(steel, -32, 32, 17.4, 18.1, 9.4, 9.9, false);
   bars(b, steel, -29, 29, 0.6, 9, -7.9, 10, 0.3);
   for (let i = 0; i < 13; i++) if (i !== 4 && i !== 10) bicycle(b, -28.4 + i * 4.7, 0.6, COLOURS[(i * 5) % COLOURS.length], 1.57 + ((i % 3) - 1) * 0.06);
-  b.block(steel, 26.6, 31.4, 9.4, 13.4, -7.4, -7, false).drawn(drawing('sign:cycles', 4.6, 3.8, (pen) => pen.ground('#2f6496').text(here('駐輪場', '存车处'), 2.3, 1.9, 1.3, cream, { type: 'round', max: 4.2 })), 29, 9.5, -6.95);
+  b.block(steel, 26.6, 31.4, 9.4, 13.4, -7.4, -7, false).drawn(drawing('sign:cycles', 4.6, 3.8, (pen) => pen.ground('#2f6496').text(here('駐輪場', '存车处', 'CYCLES'), 2.3, 1.9, 1.3, cream, { type: 'round', max: 4.2 })), 29, 9.5, -6.95);
   return b;
 }
 

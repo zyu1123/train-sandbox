@@ -1,5 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
+import { byDay } from '../drawing/air';
 import { usePace } from '../drawing/pacing';
 import { Studio } from './studio';
 
@@ -20,7 +21,8 @@ export function PortraitStudio() {
     };
   }, [invalidate]);
   useFrame(({ gl }) => {
-    if (!studio.current?.work(gl)) return;
+    const { current: open } = studio;
+    if (!open || !byDay(() => open.work(gl))) return;
     usePace.getState().pace.excuse();
     invalidate();
   }, -1);

@@ -1,6 +1,6 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, lamplit, paint } from '../../drawing/ink';
 import { cider, spa } from '../kit/adverts';
-import { here, inChina } from '../kit/country';
+import { here } from '../kit/country';
 import { FRAME, P, aerial, airCon, awning, bedding, bicycle, chillers, cloth, hut, lantern, noren, parapet, potted, ribbon, sapling, sash, vending, washing, waterTank } from '../kit/parts';
 import { type Drawing, drawing } from '../kit/sheet';
 import { INKS, fascia, slidingDoors } from '../kit/shell';
@@ -23,7 +23,7 @@ const rear = (b: Site): Site => b.facing(0, 0, 0, FRONT + DEPTH);
 /** The side to the left (-1) or the right (1) of somebody who looks at the front. */
 const flank = (b: Site, s: number, u: number): Site => b.facing((-s * Math.PI) / 2, -u, 0, MIDDLE);
 
-const LOBBY = paint('#d9bd84', 'bare');
+const LOBBY = lamplit('#d9bd84');
 
 const plot = (): Site => {
   const b = new Site();
@@ -302,20 +302,20 @@ export function hotel(): Site {
   }
   // a dark strip up the corner carries the name, and it is on the roof as well
   b.block(paint('#4d6480'), -29.4, -23, GROUND, height + 6, -8, 1);
-  b.drawn(drawing('great:hotel', 6, 78, (pen) => pen.ground('#4d6480').down(here(`ホテル${TOWN}`, '站前宾馆'), 3, 72.6, 4.9, cream, { type: 'mincho', apart: 1.12, max: 75 }), 9), -26.2, height - 74, 1.05);
-  onTop(b, drawing('roof:hotel', 40, 8, (pen) => pen.ground('#4d6480').frame(0.4, 39.6, 0.4, 7.6, 0.25, '#e2c98f').text(here('HOTEL GOBLIN', '站前宾馆'), 20, 4, 5, '#f3e3b4', { type: here('roman', 'song'), apart: here(0, 0.4), max: 37 }), 10), 6, height + 4.4, -1.4);
+  b.drawn(drawing('great:hotel', 6, 78, (pen) => pen.ground('#4d6480').down(here(`ホテル${TOWN}`, '站前宾馆', 'GRAND HOTEL'), 3, 72.6, 4.9, cream, { type: 'mincho', apart: 1.12, max: 75 }), 9), -26.2, height - 74, 1.05);
+  onTop(b, drawing('roof:hotel', 40, 8, (pen) => pen.ground('#4d6480').frame(0.4, 39.6, 0.4, 7.6, 0.25, '#e2c98f').text(here('HOTEL GOBLIN', '站前宾馆', 'GRAND HOTEL'), 20, 4, 5, '#f3e3b4', { type: here('roman', 'song', 'roman'), apart: here(0, 0.4, 0.05), max: 37 }), 10), 6, height + 4.4, -1.4);
   for (const u of [-10, 6, 22]) b.block(P.iron, u - 0.4, u + 0.4, height, height + 4.4, -1.3, -0.5);
 
   // the way in, under a roof that keeps the guests dry, and a restaurant
   slidingDoors(b, -4, 15, 14.6, -3.8, P.bronze, 4, LOBBY);
-  b.block(paint('#4d6480'), -15.6, 7.6, 15.6, 17.8, -0.4, 10.4).rect(paint('#e8cf9a', 'bare'), -14.6, 6.6, 15.8, 16.6, 10.5);
-  b.drawn(drawing('canopy:hotel', 20, 1.9, (pen) => pen.ground('#4d6480').text(here(`ホテル ${TOWN}`, '站前宾馆'), 10, 0.95, 1.3, '#f3e3b4', { type: 'mincho', apart: 0.2, max: 18 })), -4, 15.75, 10.6);
+  b.block(paint('#4d6480'), -15.6, 7.6, 15.6, 17.8, -0.4, 10.4).rect(lamplit('#e8cf9a'), -14.6, 6.6, 15.8, 16.6, 10.5);
+  b.drawn(drawing('canopy:hotel', 20, 1.9, (pen) => pen.ground('#4d6480').text(here(`ホテル ${TOWN}`, '站前宾馆', 'GRAND HOTEL'), 10, 0.95, 1.3, '#f3e3b4', { type: 'mincho', apart: 0.2, max: 18 })), -4, 15.75, 10.6);
   for (const u of [-14.4, 6.2]) b.block(P.bronze, u - 0.5, u + 0.5, 0.6, 15.6, 9, 10);
   for (const u of [-12, 4]) potted(b, u, 1.4, 2.1, P.white, 0.6);
   b.block(paint('#a6473a'), -9, 1, 0.6, 0.85, -3.6, 9, false);
   ribbon(b, 8.4, 26.8, 4.4, 9.6, 4, 'cccc', { glass: LOBBY, frame: P.bronze, w: -4 });
   awning(b, ['#7d2f34', cream], 7.2, 28.8, 18, 4.8, 3, 9);
-  b.board(fascia('kokage', 20, 3.6, (pen) => pen.ground('#5a3d29').text(here('レストラン こかげ', '宾馆餐厅'), 10, 1.8, 2, '#f3e3b4', { type: 'mincho', max: 18 })), P.brown, 18, 18.2, 0, 0.8);
+  b.board(fascia('kokage', 20, 3.6, (pen) => pen.ground('#5a3d29').text(here('レストラン こかげ', '宾馆餐厅', 'RESTAURANT'), 10, 1.8, 2, '#f3e3b4', { type: 'mincho', max: 18 })), P.brown, 18, 18.2, 0, 0.8);
   ribbon(b, -27, -16, 3, 12, 2, '', { w: -4 });
 
   rear(b);
@@ -363,13 +363,13 @@ export function offices(): Site {
   b.board(fascia('shinkin', 57.8, 5.6, (pen) => {
     pen.ground('#2f6b52').fill(0, 58, 0, 0.6, '#e6b23f');
     pen.disc(8.6, 3.1, 2, cream).disc(8.6, 3.1, 1.45, '#2f6b52').disc(8.6, 3.1, 0.7, '#e6b23f');
-    pen.text(here(`${TOWN}信用金庫`, '信用合作社'), 24.4, 3.1, 3.5, cream, { type: 'mincho', apart: 0.12, max: 27 }).text(here('駅前支店', '站前分社'), 49, 3.1, 2, '#f0dca4', { type: 'round' });
+    pen.text(here(`${TOWN}信用金庫`, '信用合作社', 'SAVINGS BANK'), 24.4, 3.1, 3.5, cream, { type: 'mincho', apart: 0.12, max: 27 }).text(here('駅前支店', '站前分社', 'Station Square'), 49, 3.1, 2, '#f0dca4', { type: 'round' });
   }), paint('#214d3b'), 0, GROUND - 5.8, 0.4, 1.4);
   b.flag(drawing('flag:atm', 4.6, 9, (pen) => pen.ground('#2f6b52').disc(2.3, 6.6, 1.5, cream).disc(2.3, 6.6, 0.9, '#2f6b52').text('ATM', 2.3, 3.2, 1.6, cream, { type: 'latin', max: 3.6 })), P.alu, 30, 8, -0.4, 1);
   // the insurance company that owns it puts its name on top
   onTop(b, drawing('roof:seimei', 44, 9, (pen) => {
     pen.ground('#2b5d73').disc(5.4, 4.5, 3, '#f0c85a').poly([[5.4, 7.2], [6.2, 5.2], [8.1, 5], [6.6, 3.8], [7.1, 2], [5.4, 3.1], [3.7, 2], [4.2, 3.8], [2.7, 5], [4.6, 5.2]], '#2b5d73');
-    pen.text(here(`${TOWN}生命`, '城建大厦'), 26, 4.5, 6.6, cream, { type: 'heavy', apart: 0.2, max: 33 });
+    pen.text(here(`${TOWN}生命`, '城建大厦', 'CITY OFFICES'), 26, 4.5, 6.6, cream, { type: 'heavy', apart: 0.2, max: 33 });
   }, 10), 0, height + 4, -1);
   for (const u of [-18, -6, 6, 18]) b.block(P.iron, u - 0.4, u + 0.4, height, height + 4, -1, -0.2);
 
@@ -408,11 +408,11 @@ export function department(): Site {
   // the mark of the house
   b.at(0, height - 5.4, 0.15, () => {
     b.drawn(drawing('mark:maruhi', 44, 8.6, (pen) => {
-      pen.ground('#e3d3ad').disc(5, 4.3, 3.9, '#a8332a').ring(5, 4.3, 3, 0.4, cream).text(here('日', '百'), 5, 4.3, 3.9, cream, { type: 'mincho' });
-      pen.text(here('丸日百貨店', '百货大楼'), 26, 4.3, 6, '#7d2a22', { type: 'mincho', apart: 0.12, max: 33 });
+      pen.ground('#e3d3ad').disc(5, 4.3, 3.9, '#a8332a').ring(5, 4.3, 3, 0.4, cream).text(here('日', '百', 'E'), 5, 4.3, 3.9, cream, { type: 'mincho' });
+      pen.text(here('丸日百貨店', '百货大楼', 'THE EMPORIUM'), 26, 4.3, 6, '#7d2a22', { type: 'mincho', apart: 0.12, max: 33 });
     }, 10), 0, -4.3, 0);
   });
-  for (const [u, text, colour, ink] of [[-22.3, here('全館大売出し', '全场大减价'), '#b93226', '#f6e8c8'], [-13.8, here('北国うまいもの市', '南北年货大集'), '#2f5f9a', '#f6e8c8'], [14, here('お歳暮承ります', '新春好礼相送'), '#f0e2be', '#a8332a'], [22.4, here('屋上遊園地', '楼顶游乐场'), '#d98a2c', '#fff3d0']] as const) {
+  for (const [u, text, colour, ink] of [[-22.3, here('全館大売出し', '全场大减价', 'GRAND SALE'), '#b93226', '#f6e8c8'], [-13.8, here('北国うまいもの市', '南北年货大集', 'SPRING FAIR'), '#2f5f9a', '#f6e8c8'], [14, here('お歳暮承ります', '新春好礼相送', 'GIFT WEEKS'), '#f0e2be', '#a8332a'], [22.4, here('屋上遊園地', '楼顶游乐场', 'ROOF GARDEN'), '#d98a2c', '#fff3d0']] as const) {
     b.at(u, height - 14, 1.8, () => b.block(P.brown, -3.4, 3.4, 0, 0.6, -1.4, 0.3).drawn(streamer(text, colour, ink), 0, -52, 0.1));
   }
   // show windows under awnings, and revolving doors between them
@@ -428,14 +428,14 @@ export function department(): Site {
   b.drawn(dressed('left', ['#a8332a', '#5a7f86', '#d9a441', '#7d5a74']), -18, 2.6, -2.7).drawn(dressed('right', ['#4f6f9a', '#c98f86', '#5f8a62', '#efe6d2']), 18, 2.6, -2.7);
   slidingDoors(b, 0, 14, 14, -2.8, P.bronze, 4, LOBBY);
   for (const [u0, u1] of [[-28, -8.6], [8.6, 28]]) awning(b, ['#a8332a', cream], u0, u1, 19, 5.4, 3.2, 9);
-  b.block(paint('#a8332a'), -8.4, 8.4, 16.4, 18.8, 0, 8).drawn(drawing('canopy:maruhi', 14, 2, (pen) => pen.ground('#a8332a').text(here('丸日百貨店', '百货大楼'), 7, 1, 1.4, cream, { type: 'mincho', apart: 0.3, max: 12.4 })), 0, 16.6, 8.05);
+  b.block(paint('#a8332a'), -8.4, 8.4, 16.4, 18.8, 0, 8).drawn(drawing('canopy:maruhi', 14, 2, (pen) => pen.ground('#a8332a').text(here('丸日百貨店', '百货大楼', 'THE EMPORIUM'), 7, 1, 1.4, cream, { type: 'mincho', apart: 0.3, max: 12.4 })), 0, 16.6, 8.05);
 
   rear(b);
   serviceBack(b, stone, -29, 29, floors);
   for (const s of [-1, 1]) {
     flank(b, s, s * 29);
     for (let k = 0; k <= 8; k++) b.block(rib, -20.8 + k * 5.2 - 0.8, -20.8 + k * 5.2 + 0.8, GROUND + 2, height - 10.4, 0, 1.2, false);
-    b.drawn(drawing('mark:side', 9, 9, (pen) => pen.ground('#e3d3ad').disc(4.5, 4.5, 4.3, '#a8332a').ring(4.5, 4.5, 3.4, 0.4, cream).text(here('日', '百'), 4.5, 4.5, 4.4, cream, { type: 'mincho' }), 10), 0, height - 9.6, 0.2);
+    b.drawn(drawing('mark:side', 9, 9, (pen) => pen.ground('#e3d3ad').disc(4.5, 4.5, 4.3, '#a8332a').ring(4.5, 4.5, 3.4, 0.4, cream).text(here('日', '百', 'E'), 4.5, 4.5, 4.4, cream, { type: 'mincho' }), 10), 0, height - 9.6, 0.2);
   }
   parapet(b.facing(0), stone, 58, DEPTH, height, MIDDLE, 4);
 
@@ -471,7 +471,7 @@ export function department(): Site {
   }, 6) });
   b.rod(P.dark, [bu, 0, bw], [bu, bv - 8.4, bw], 0.18, { sides: 3, open: true });
   for (const turn of [0, Math.PI]) {
-    b.at(bu, 13, bw, () => b.drawn(drawing('balloon:sale', 5.4, 38, (pen) => pen.ground('#f1e3bd').fill(0, 5.4, 0, 0.8, red).fill(0, 5.4, 37.2, 38, red).down(here('年末大売出し', '喜迎新春佳节'), 2.7, 35.3, 4.1, red, { max: 34, apart: 0.16 }), 8), 0, 0, 0.3), turn);
+    b.at(bu, 13, bw, () => b.drawn(drawing('balloon:sale', 5.4, 38, (pen) => pen.ground('#f1e3bd').fill(0, 5.4, 0, 0.8, red).fill(0, 5.4, 37.2, 38, red).down(here('年末大売出し', '喜迎新春佳节', 'WINTER SALE'), 2.7, 35.3, 4.1, red, { max: 34, apart: 0.16 }), 8), 0, 0, 0.3), turn);
   }
   return b;
 }
@@ -545,7 +545,7 @@ export function tiledFlats(): Site {
   // the entrance and letter boxes, bicycles, a machine with drinks
   b.rect(paint('#8f6248', 'bricks'), -29, 29, 0.6, GROUND - 1, 0.2);
   slidingDoors(b, -6, 13, 14, 0.4, P.bronze, 2, LOBBY);
-  b.block(P.concrete, -14, 2, 15.4, 17, 0, 8.6).drawn(drawing('canopy:corpo', 13, 1.5, (pen) => pen.ground('#5b4331').text(here(`コーポ${TOWN}`, '向阳公寓'), 6.5, 0.75, 1.02, '#f3e3b4', { type: 'mincho', apart: 0.2, max: 12 })), -6, 15.45, 8.65);
+  b.block(P.concrete, -14, 2, 15.4, 17, 0, 8.6).drawn(drawing('canopy:corpo', 13, 1.5, (pen) => pen.ground('#5b4331').text(here(`コーポ${TOWN}`, '向阳公寓', 'PARK VIEW'), 6.5, 0.75, 1.02, '#f3e3b4', { type: 'mincho', apart: 0.2, max: 12 })), -6, 15.45, 8.65);
   b.block(P.concrete, -13.4, -12.4, 0.6, 15.4, 7.2, 8.2).block(P.concrete, 0.4, 1.4, 0.6, 15.4, 7.2, 8.2);
   b.block(P.steel, 5, 27, 11.6, 12.2, 0.4, 8.6).block(P.steel, 26, 26.5, 0.6, 11.6, 7.8, 8.4).block(P.steel, 5.6, 6.1, 0.6, 11.6, 7.8, 8.4);
   ['#c5372a', '#5b7f8f', '#d9b23a'].forEach((c, i) => bicycle(b, 9.6 + i * 6, 4.4, c, 0.85));
@@ -583,31 +583,31 @@ export function whiteFlats(): Site {
   // a strip of tiles up the front with small windows, and above them the name of the house
   b.block(band, 6.4, 13.6, GROUND, height + 7, 0, 5.4);
   for (let i = 1; i < floors - 2; i++) b.rect(FRAME, 8.4, 11.6, GROUND + (i - 1) * storey + 4, GROUND + (i - 1) * storey + 12, 5.5).rect(P.glass, 8.8, 11.2, GROUND + (i - 1) * storey + 4.4, GROUND + (i - 1) * storey + 11.6, 5.65);
-  b.drawn(drawing('great:residence', 5, 40, (pen) => pen.ground('#8fa19a').down(here(`グリーン${TOWN}`, '绿园小区'), 2.5, 36.2, 3.6, cream, { type: 'round', max: 37, apart: 0.6 }), 8), 10, height - 34, 5.55);
+  b.drawn(drawing('great:residence', 5, 40, (pen) => pen.ground('#8fa19a').down(here(`グリーン${TOWN}`, '绿园小区', 'GREEN COURT'), 2.5, 36.2, 3.6, cream, { type: 'round', max: 37, apart: 0.6 }), 8), 10, height - 34, 5.55);
   balconies(b, { floors, storey, edges: [14, 29], deep: 5, slab: P.white, parapet: wall, panel: paint('#a9bdb6', 'bare') });
 
   // open day and night
   b.facing(Math.PI, 0, 0, FRONT + 1);
   b.block(wall, -29, 29, GROUND - 2.4, GROUND - 0.9, -4, 0);
-  ribbon(b, -27, -4, 2, 12.6, 4, '', { glass: paint('#dfcf9f', 'bare'), w: -3.9 });
+  ribbon(b, -27, -4, 2, 12.6, 4, '', { glass: lamplit('#dfcf9f'), w: -3.9 });
   b.drawn(drawing('shelves:mart', 22, 6.4, (pen) => {
     const colours = ['#c5372a', '#2f6fb0', '#e9c33c', '#3f8a4e', '#efe6cf', '#d9692b'];
     pen.ground('#dfcf9f');
     for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) pen.fill(0.2 + i, 0.95 + i, r * 2.1 + 0.3, r * 2.1 + 1.3 + ((i * 7) % 3) * 0.2, colours[(i * 5 + r * 2) % 6]);
   }, 11), -15.5, 2.2, -3.45);
-  slidingDoors(b, 3, 11, 14.4, -3.4, P.alu, 2, paint('#e6d9ae', 'bare'));
+  slidingDoors(b, 3, 11, 14.4, -3.4, P.alu, 2, lamplit('#e6d9ae'));
   b.board(fascia('mart', 42, 6, (pen) => {
     pen.ground('#efe7d0').fill(0, 42, 4.3, 6, '#3f8a5e').fill(0, 42, 3.8, 4.3, '#e58a3a').fill(0, 42, 0, 0.9, '#3f8a5e');
-    pen.round(2, 6.6, 0.4, 5.6, 0.6, '#e58a3a').text('24', 4.3, 3, 3, cream, { type: 'latin' }).text(here(`${TOWN}マート`, '便利超市'), 22, 2.4, 2.7, '#2c6a45', { type: 'round', apart: 0.06, max: 26 });
+    pen.round(2, 6.6, 0.4, 5.6, 0.6, '#e58a3a').text('24', 4.3, 3, 3, cream, { type: 'latin' }).text(here(`${TOWN}マート`, '便利超市', 'CORNER MART'), 22, 2.4, 2.7, '#2c6a45', { type: 'round', apart: 0.06, max: 26 });
   }), P.white, -8, 15.4, 0, 1.4);
   b.block(P.white, 28.2, 29, 0.6, 15, -4, -3.2);
   b.rect(band, 13.6, 28.2, 0.6, GROUND - 2.4, -3.8);
   slidingDoors(b, 20, 9, 13.6, -3.7, P.bronze, 2, LOBBY);
-  b.drawn(drawing('name:green', 6, 1.6, (pen) => pen.ground('#6f837b').text(here(`グリーン${TOWN}`, '绿园小区'), 3, 0.8, 0.8, cream, { type: 'mincho', max: 5 })), 26.6 - 1, 14.4, -3.6, 4.4, 1.2);
+  b.drawn(drawing('name:green', 6, 1.6, (pen) => pen.ground('#6f837b').text(here(`グリーン${TOWN}`, '绿园小区', 'GREEN COURT'), 3, 0.8, 0.8, cream, { type: 'mincho', max: 5 })), 26.6 - 1, 14.4, -3.6, 4.4, 1.2);
   // its sign on a pole, and what stands in front of such shops
   b.rod(P.steel, [-32.4, 0.6, 7], [-32.4, 25, 7], 0.55, { sides: 7 });
   b.at(-32.4, 25, 7, () => b.flag(drawing('pole:mart', 8.4, 8.4, (pen) => {
-    pen.ground('#efe7d0').fill(0, 8.4, 5.8, 8.4, '#3f8a5e').fill(0, 8.4, 5.2, 5.8, '#e58a3a').fill(0, 8.4, 0, 1.4, '#3f8a5e').text('24H', 4.2, 7.08, 1.75, cream, { type: 'latin' }).text(here(TOWN, '便利'), 4.2, 3.4, 2.9, '#2c6a45', { type: 'round', max: 7.8 });
+    pen.ground('#efe7d0').fill(0, 8.4, 5.8, 8.4, '#3f8a5e').fill(0, 8.4, 5.2, 5.8, '#e58a3a').fill(0, 8.4, 0, 1.4, '#3f8a5e').text('24H', 4.2, 7.08, 1.75, cream, { type: 'latin' }).text(here(TOWN, '便利', 'MART'), 4.2, 3.4, 2.9, '#2c6a45', { type: 'round', max: 7.8 });
   }), P.white, 0, 0, -4.2, 1.2), 0.5);
   for (const [u, c] of [[-24.6, '#5b86ad'], [-21, '#c9503e'], [-17.4, '#8f8a78']] as const) b.block(paint(c), u - 1.5, u + 1.5, 0.6, 6, 0.4, 3.2).rect(P.dark, u - 0.8, u + 0.8, 4.4, 5.2, 3.3);
   vending(b, -9, 0, '#2f6fb0');
@@ -654,10 +654,10 @@ export function council(): Site {
   b.facing(0, 0, 0, FRONT + DEPTH + 4);
   for (let i = 1; i < floors; i++) sash(b, 0, GROUND + (i - 1) * storey + 4, 6, 8, { frame: FRAME, leaves: 1 });
   b.rect(P.dim, -4, 4, 0.6, 14, 0.2);
-  b.drawn(drawing('council:stairs', 13, 4, (pen) => pen.ground('#dfcfa8').text(here(`${TOWN}団地`, '向阳新村'), 6.5, 2, 2.6, '#7a5a48', { type: 'heavy', max: 11.4 }), 10), 0, height + 2, 0.2);
+  b.drawn(drawing('council:stairs', 13, 4, (pen) => pen.ground('#dfcfa8').text(here(`${TOWN}団地`, '向阳新村', 'ELM PARK'), 6.5, 2, 2.6, '#7a5a48', { type: 'heavy', max: 11.4 }), 10), 0, height + 2, 0.2);
   for (const s of [-1, 1]) {
     flank(b, s, s * 31);
-    b.drawn(drawing('council:number', 18, 26, (pen) => pen.ground('#dfcfa8').text('7', 9, 14.6, 20, '#a8553c', { type: 'latin' }).text(here(`${TOWN}団地`, '向阳新村'), 9, 3.2, 3.2, '#a8553c', { type: 'heavy', max: 15 }), 6), 0, height - 34, 0.2);
+    b.drawn(drawing('council:number', 18, 26, (pen) => pen.ground('#dfcfa8').text('7', 9, 14.6, 20, '#a8553c', { type: 'latin' }).text(here(`${TOWN}団地`, '向阳新村', 'ELM PARK'), 9, 3.2, 3.2, '#a8553c', { type: 'heavy', max: 15 }), 6), 0, height - 34, 0.2);
     for (let i = 1; i < floors - 2; i++) sash(b, 0, GROUND + (i - 1) * storey + 5, 5, 6, { frame: FRAME });
     b.block(P.white, -11, -10.2, 0.6, height, 0, 0.8);
   }
@@ -679,8 +679,9 @@ const LET: readonly (readonly TowerName[])[] = [
   ['offices'],
 ];
 
-/** Those of them that are as much at home in China, with other names on them. */
-export const TOWERS_CN: Kinds = { 'tower-cn': each(['department', 'hotel', 'offices', 'tiledFlats', 'whiteFlats', 'council'], (name) => inChina(TOWERS[name])) };
+/** Those of them that are as much at home elsewhere, with other names on them. */
+const ABROAD = ['department', 'hotel', 'offices', 'tiledFlats', 'whiteFlats', 'council'] as const;
+export const TOWERS_ABROAD: Kinds = Object.fromEntries(['tower-cn', 'tower-west'].map((kind) => [kind, each(ABROAD, (name) => TOWERS[name]())]));
 
 export function towerFor(variant: number): TowerName {
   if (pick(variant, 3) > 0.5) return choose(['tiledFlats', 'whiteFlats', 'council', 'whiteFlats'], variant, 2);

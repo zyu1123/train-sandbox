@@ -18,7 +18,7 @@ const DARK = paint('#454a50');
 const BLUE = paint('#43506a');
 
 /** One side of a truck. */
-class Flank {
+export class Flank {
   constructor(
     private readonly kit: Assembly,
     private readonly way: 1 | -1,

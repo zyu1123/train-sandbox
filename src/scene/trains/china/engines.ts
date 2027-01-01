@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Assembly, bar, box, rod } from '../../drawing/build';
+import { Assembly, bar, box, facePolygon, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
 import { SKIN, cells, madeUp } from '../../drawing/makeup';
-import { type Car, type FacePen, M, SidePen, loft, slabUp } from '../kit';
+import { type Car, type FacePen, M, SidePen, loft, oval, slabUp } from '../kit';
 import type { Gear, Reach } from '../rods';
 
 /**
@@ -257,12 +257,11 @@ function driver(g: Works, side: Side, main: boolean): THREE.Mesh {
   };
   const [red, steel] = [paint(colours.disc), paint(colours.rods, 'bare')];
   disc(M.tyre, 0, 0, r, -0.45, 0.4, 44);
-  disc(paint(colours.tyre, 'bare'), 0, 0, r * 0.985, 0.4, 0.45, 44);
-  disc(red, 0, 0, r * 0.885, 0.4, 0.52, 44);
-  for (const { angle, at, long, wide } of (main && g.mainCuts) || g.cuts) {
-    const hole = rod(0.5, 0.1, 'z', 0, 0, 0, 18).scale(long, wide, 1).translate(at, 0, side * 0.52);
-    kit.add(DARK, hole.rotateZ((angle * Math.PI) / 180));
-  }
+  // what lies flat on it is no more than a face
+  const face = (x: number, long: number, wide: number, z: number, sides: number): THREE.BufferGeometry => facePolygon(oval(0, 0, long, wide, sides), 0).rotateY((-side * Math.PI) / 2).translate(x, 0, side * z);
+  kit.add(paint(colours.tyre, 'bare'), face(0, r * 0.985, r * 0.985, 0.45, 44));
+  kit.add(red, face(0, r * 0.885, r * 0.885, 0.52, 44));
+  for (const { angle, at, long, wide } of (main && g.mainCuts) || g.cuts) kit.add(DARK, face(at, long / 2, wide / 2, 0.57, 16).rotateZ((angle * Math.PI) / 180));
   // the weight fills the rim on the far side from the crank
   const [from, rim] = [weights[main ? 0 : 1], r * 0.87];
   const middle = bow ? bow - from : 0;
@@ -276,7 +275,7 @@ function driver(g: Works, side: Side, main: boolean): THREE.Mesh {
   disc(red, 0, 0, hub * 1.3, 0.4, 0.8, 26);
   disc(paint(colours.hub, 'bare'), 0, 0, hub, 0.6, 0.95, 24);
   disc(red, crank, 0, 1.05, 0.4, 0.85, 20);
-  const pin = (main ? out.eccentric : out.coupling + 0.3) - out.wheel;
+  const pin = (main ? out.eccentric : out.coupling + 0.25) - out.wheel;
   disc(steel, crank, 0, 0.5, 0.4, pin, 14);
   if (main) {
     const [a, b] = [reach.back * Math.cos(reach.trail), reach.back * Math.sin(reach.trail)];

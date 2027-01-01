@@ -27,7 +27,7 @@ export function Slip({ name, title, mark, children }: { name: string; title: str
   return (
     <div className="slip-holder" ref={holder}>
       <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)} title={title}>
-        {mark} {name}
+        {mark} <span>{name}</span>
       </button>
       {open && (
         <section className="panel slip" aria-label={name}>

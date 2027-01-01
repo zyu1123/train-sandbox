@@ -1,9 +1,15 @@
-import type { BogieStyle } from '../kit';
+import type { Livery } from '../../../data/trains';
+import type { BogieStyle, Car } from '../kit';
 import { type Stock, engine, fumes, pulling, set } from '../stock';
 import { coach, coachBogie } from './coaches';
 import { COACH_BOGIE, ENGINE_BOGIE, cr200j } from './cr200j';
+import { cr200jc } from './cr200jc';
+import { cr300af } from './cr300af';
+import { cr300bf } from './cr300bf';
 import { cr400af } from './cr400af';
+import { cr400afz } from './cr400afz';
 import { cr400bf } from './cr400bf';
+import { cr400bfz } from './cr400bfz';
 import { crh2a } from './crh2a';
 import { crh380a } from './crh380a';
 import { crh380b } from './crh380b';
@@ -12,7 +18,11 @@ import { dc01 } from './dc01';
 import { df11, stacks11 } from './df11';
 import { df11g, stacks11g } from './df11g';
 import { df4b, stacks4 } from './df4b';
+import { df4d } from './df4d';
+import { stacksD } from './df4d-roof';
 import { BOGIE_HXD1, REAR_HXD1, hxd1 } from './hxd1';
+import { hxd1d } from './hxd1d';
+import { BOGIE_HXD1D, REAR_HXD1D } from './hxd1d-bogie';
 import { BOGIE_HXD3D, REAR_HXD3D, hxd3d } from './hxd3d';
 import { QJ } from './qj';
 import { RM } from './rm';
@@ -36,11 +46,8 @@ const SHOD_BOGIE: BogieStyle = { ...SUBWAY_BOGIE, shoes: true };
 /** Under the first trains of the Shanghai metro: wheels of 850 mm, 2.5 m from axle to axle. */
 const METRO_BOGIE: BogieStyle = { base: 15.6, wheel: 2.66, frame: 'slim' };
 
-/** An engine with coaches of one class and colour behind it. The last of them has its lamps on. */
-const withCoaches = (first: Stock, which: string): Stock => ({
-  ...pulling(first, (kind) => coach(which, kind.replace('-last', ''), kind.endsWith('-last')), () => coachBogie(which)),
-  alike: { 'seat-last': 'seat', 'soft-last': 'soft', 'sleeper-last': 'sleeper', 'power-last': 'power' },
-});
+/** An engine with coaches behind it, whatever their class and colour. */
+const withCoaches = (first: Stock): Stock => pulling(first, coach, coachBogie);
 
 /** An engine with goods wagons behind it. */
 const withWagons = (first: Stock): Stock => pulling(first, wagon, wagonBogie);
@@ -49,6 +56,9 @@ const DATONG: Stock = { body: (kind, livery) => hxd1(livery, kind === 'half-b' ?
 
 /** The freight engine and the one for passengers are built alike and geared differently. Both are known for their black smoke. */
 const DALIAN: Stock = { ...engine(df4b, TRUCKS4), stacks: fumes(stacks4, 2.4) };
+
+/** The newer one from there, of which only the fast passenger engines run on trucks like those of the DF11. */
+const DALIAN_D: Stock = { ...engine(df4d, TRUCKS4), trucks: (_kind, liveryId) => (liveryId === 'flower' ? TRUCKS11 : TRUCKS4), stacks: fumes(stacksD, 1.6) };
 
 /** The second half of the pair has the next number. */
 const PAIR: Stock = {
@@ -63,29 +73,40 @@ const BEIJING: Stock = {
   trucks: (kind) => (/^cab|[45]$/.test(kind) ? [SUBWAY_BOGIE, SHOD_BOGIE] : [SHOD_BOGIE, SUBWAY_BOGIE]),
 };
 
+/** An engine that stays with its coaches, which have a control car at the other end. */
+const pushPull = (build: (kind: string, livery: Livery) => Car): Stock => ({
+  body: (kind, livery) => build(kind, livery).body(),
+  trucks: (kind) => (kind.startsWith('engine') ? [ENGINE_BOGIE, ENGINE_BOGIE] : [COACH_BOGIE, COACH_BOGIE]),
+});
+
 /** How the trains of China are built, by the id of their type. */
 export const CHINESE: Record<string, Stock> = {
   cr400af: set(cr400af, FUXING_BOGIE),
   cr400bf: set(cr400bf, FUXING_BOGIE),
+  cr400afz: set(cr400afz, FUXING_BOGIE, { 'pan-down': 'pan' }),
+  cr400bfz: set(cr400bfz, FUXING_BOGIE, { 'pan-down': 'pan' }),
+  cr300af: set(cr300af, FUXING_BOGIE),
+  cr300bf: set(cr300bf, FUXING_BOGIE),
   crh2a: set(crh2a, SIFANG_BOGIE),
   crh380a: set(crh380a, SIFANG_BOGIE),
   crh380b: set(crh380b, FUXING_BOGIE, { 'panto-down': 'panto', 'panto-down-long': 'panto-long' }),
   crh5a: set(crh5a, { base: 16.9, wheel: 2.78, frame: 'slim' }),
-  cr200j: {
-    body: (kind, livery) => cr200j(kind, livery).body(),
-    trucks: (kind) => (kind === 'engine' ? [ENGINE_BOGIE, ENGINE_BOGIE] : [COACH_BOGIE, COACH_BOGIE]),
-  },
-  hxd3d: withCoaches(engine(hxd3d, [BOGIE_HXD3D, REAR_HXD3D]), 'green25'),
+  cr200j: pushPull(cr200j),
+  cr200jc: pushPull(cr200jc),
+  hxd3d: withCoaches(engine(hxd3d, [BOGIE_HXD3D, REAR_HXD3D])),
+  hxd1d: withCoaches(engine(hxd1d, [BOGIE_HXD1D, REAR_HXD1D])),
   hxd1: withWagons(DATONG),
   ss1: withWagons(engine(ss1, TRUCKS1)),
-  ss8: withCoaches(engine(ss8, TRUCKS8), 'blue25'),
-  ss9: withCoaches(engine(ss9, TRUCKS9), 'white25'),
+  ss8: withCoaches(engine(ss8, TRUCKS8)),
+  ss9: withCoaches(engine(ss9, TRUCKS9)),
   df4b: withWagons(DALIAN),
-  df4bk: withCoaches(DALIAN, 'green22'),
-  df11: withCoaches({ ...engine(df11, TRUCKS11), stacks: fumes(stacks11) }, 'red25'),
-  df11g: withCoaches(PAIR, 'white25'),
+  df4bk: withCoaches(DALIAN),
+  df4d: withCoaches(DALIAN_D),
+  df4dh: withWagons(DALIAN_D),
+  df11: withCoaches({ ...engine(df11, TRUCKS11), stacks: fumes(stacks11) }),
+  df11g: withCoaches(PAIR),
   qj: withWagons(QJ),
-  rm: withCoaches(RM, 'green22'),
+  rm: withCoaches(RM),
   dc01: set(dc01, METRO_BOGIE),
   sfm04: BEIJING,
 };

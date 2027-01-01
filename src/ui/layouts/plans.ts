@@ -4,8 +4,8 @@ import { type Topology, buildTopology } from '../../core/layout';
 import { SAMPLES, type Sample, laidOut, sampleById, takeIn } from '../../core/samples';
 import type { SaveData } from '../../core/save';
 import { type TrainState, carPoses, placeTrain, trainFits } from '../../core/train';
-import { liveryOf, trainType } from '../../data/trains';
-import { trainName } from '../labels';
+import { trainType } from '../../data/trains';
+import { colourOf, trainName } from '../labels';
 import type { Made } from './maker';
 import { type MapDrawing, drawMap, drawTrain } from './map';
 
@@ -28,7 +28,7 @@ function onPlan(topo: Topology, spec: TrainSpec, at: TrainState | undefined): Tr
   const type = trainType(spec.type);
   const units = unitsOf(spec);
   const cars = at ? carPoses(topo, at, units, type.gap).map((car, i) => ({ at: car.body, length: units[i].length })) : [];
-  return { name: trainName(spec), colour: liveryOf(type, spec.livery).body, line: drawTrain(cars) };
+  return { name: trainName(spec), colour: colourOf(spec), line: drawTrain(cars) };
 }
 
 const watchers = new Set<() => void>();

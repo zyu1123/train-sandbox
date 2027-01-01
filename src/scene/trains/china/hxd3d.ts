@@ -490,7 +490,7 @@ function truck(kit: Assembly, way: 1 | -1): void {
     }
   }
   // the motors, and dark above them
-  kit.add(M.dark, ...[10, 4.7, -10].map((x) => rod(2.05, 8.6, 'z', way * x, 4.1, 0, 20)));
+  kit.add(M.dark, ...[10, 4.7, -10].map((x) => rod(2.05, 8.5, 'z', way * x, 4.1, 0, 20)));
   kit.add(M.grille, box(36, 1.9, 8.6, 0, 5.5, 0));
   // the backs of the wheels are dark within their rims
   kit.add(SOOT, ...AXLES.flatMap((x) => [-1, 1].map((s) => rod(2.87, 0.1, 'z', way * x, WHEEL, s * 4.42, 28))));

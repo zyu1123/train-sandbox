@@ -1,4 +1,4 @@
-import { paint } from '../../drawing/ink';
+import { lamplit, paint } from '../../drawing/ink';
 import type { Site } from '../kit/site';
 import {
   P,
@@ -203,8 +203,8 @@ export function butcher(): Site {
   // a chilled counter with a slanting glass, and the day's prices on the wall
   b.block(P.white, -19, 12, 0.6, 5.4, -4.4, 0.8).rect(paint('#c0453a'), -19, 12, 1.4, 2.6, 0.85);
   b.at(-3.5, 5.4, -2, () => trays(b, ['beef', 'mince', 'chicken', 'sausage'], ['580', '198', '120', '300'], 0, 0, '#dfe5df', P.white));
-  b.block(P.white, -19, 12, 9.4, 9.9, -4.4, 0).facet(paint('#a9c0c1', 'bare'), [[-19, 5.5, 0.7], [-18.4, 5.5, 0.7], [-18.4, 9.4, 0], [-19, 9.4, 0]], false);
-  b.facet(paint('#a9c0c1', 'bare'), [[11.4, 5.5, 0.7], [12, 5.5, 0.7], [12, 9.4, 0], [11.4, 9.4, 0]], false);
+  b.block(P.white, -19, 12, 9.4, 9.9, -4.4, 0).facet(lamplit('#a9c0c1'), [[-19, 5.5, 0.7], [-18.4, 5.5, 0.7], [-18.4, 9.4, 0], [-19, 9.4, 0]], false);
+  b.facet(lamplit('#a9c0c1'), [[11.4, 5.5, 0.7], [12, 5.5, 0.7], [12, 9.4, 0], [11.4, 9.4, 0]], false);
   ['和牛ロース', '国産もも肉', '豚こま切れ', '若どり', '合挽き', '手作りメンチ'].forEach((t, i) => {
     b.drawn(drawing(`strip:${t}`, 1.9, 5.4, (pen) => pen.ground(i % 2 ? '#f7e8a8' : cream).down(t, 0.95, 5.1, 1, i % 2 ? red : brown, { type: 'round', max: 4.8 })), -16.5 + i * 4.6, 9.9, -7.7);
   });
@@ -244,7 +244,7 @@ export function ramen(): Site {
   const crimson = paint('#a5352a', 'ribs');
   b.rect(crimson, -half, half, 14.6, 17.6, 0.1);
   for (const [u0, u1] of [[-23, -13.4], [13.4, 23]]) b.block(crimson, u0, u1, 0.6, 14.6, -3, 0);
-  slidingDoors(b, 0, 26, 13.6, -2.6, P.brown, 4, paint('#e4bf74', 'bare'));
+  slidingDoors(b, 0, 26, 13.6, -2.6, P.brown, 4, lamplit('#e4bf74'));
   bars(b, P.brown, -12.4, 12.4, 3.2, 12.8, -2.3, 14, 0.22);
   noren(b, cloth('chuka', 24, 6.6, 4, '#f4ecd8', (pen) => {
     meander(pen, 0.4, 23.6, 5.5, 0.8, red);
@@ -301,10 +301,10 @@ export function soba(): Site {
   // lattice to either side of the door
   for (const s of [-1, 1]) {
     const [u0, u1] = s < 0 ? [-half + 1, -8] : [8, half - 1];
-    b.block(P.timber, u0, u1, 0.6, 4.6, -4, -0.4).rect(paint('#e7cd8e', 'bare'), u0, u1, 4.6, 14.2, -2.4);
+    b.block(P.timber, u0, u1, 0.6, 4.6, -4, -0.4).rect(lamplit('#e7cd8e'), u0, u1, 4.6, 14.2, -2.4);
     bars(b, P.brown, u0 + 0.2, u1 - 0.2, 4.6, 14.2, -0.6, 11, 0.42);
   }
-  slidingDoors(b, 0, 15, 13.4, -3.4, P.timber, 2, paint('#e7cd8e', 'bare'));
+  slidingDoors(b, 0, 15, 13.4, -3.4, P.timber, 2, lamplit('#e7cd8e'));
   noren(b, cloth('soba', 14.4, 7.4, 3, '#27426b', (pen) => pen.frame(0.35, 14.05, 0.35, 7.05, 0.14, cream).text('そば', 7.2, 3.6, 4.8, cream, { type: 'brush', apart: 0.3 })), 0, 14.4, -0.4);
   pent(b, slate, -half - 1.4, half + 1.4, 21.4, 6.2, 3.4, 0.8, P.brown);
   // a thick plank stands on two feet on the little roof, leaning towards the street
@@ -342,7 +342,7 @@ export function izakaya(): Site {
   const { b, height, half } = shell({ width: 48, floors: 2, wall: plaster, open: 14.6, deep: 3, inside: paint('#4a3a30'), frame: P.bronze, flat: false });
   b.rect(boards, -half, half, 14.6, 22, 0.1);
   for (const [u0, u1] of [[-24, -8], [12, 24]]) b.block(boards, u0, u1, 0.6, 14.6, -3, 0);
-  slidingDoors(b, 2, 18, 13.8, -2.6, P.timber, 2, paint('#e8c67e', 'bare'));
+  slidingDoors(b, 2, 18, 13.8, -2.6, P.timber, 2, lamplit('#e8c67e'));
   bars(b, P.brown, -6.4, 10.4, 3.2, 13, -2.3, 10);
   noren(b, cloth('torimatsu', 17, 5.8, 5, '#a82c22', (pen) => pen.text('鳥まつ', 8.5, 2.8, 3.8, cream, { type: 'clerk', apart: 0.35 })), 2, 14.4, 0.2);
   // a letter on every lantern, under a tiled roof
@@ -397,7 +397,7 @@ export function sushi(): Site {
     waves(pen, 0, 14, -0.2, 5, 0.9, '#2c5f8f', '#a9c6d6');
   });
   for (const s of [-1, 1]) b.drawn(sea, s * 16, 0.7, 0.1);
-  slidingDoors(b, 0, 17, 13.4, -3.4, P.timber, 2, paint('#ecd7a4', 'bare'));
+  slidingDoors(b, 0, 17, 13.4, -3.4, P.timber, 2, lamplit('#ecd7a4'));
   bars(b, P.timber, -8, 8, 3.2, 12.6, -3.15, 16, 0.2);
   noren(b, cloth('hanashio', 16.6, 6.4, 4, '#1f3b66', (pen) => {
     waves(pen, 0, 16.6, -0.5, 2, 1.04, '#1f3b66', '#7fa0bf');
@@ -447,9 +447,9 @@ export function bakery(): Site {
   const wood = paint('#8a5c3a');
   b.block(wood, -half + 1.6, 4, 0.6, 4.4, -3.4, -0.2).block(wood, 12.4, half - 1.6, 0.6, 14.8, -3.4, -0.2);
   for (const u of [-11.8]) b.drawn(loaves(), u, 4.6, -1.4);
-  b.rect(paint('#a9c0bd', 'bare'), -half + 1.6, 4, 12.2, 14.4, -1.3);
+  b.rect(lamplit('#a9c0bd'), -half + 1.6, 4, 12.2, 14.4, -1.3);
   for (const u of [-half + 1.6, -4, 3.6]) b.block(wood, u, u + 0.5, 4.4, 14.8, -1.4, -0.4);
-  slidingDoors(b, 8.2, 7.6, 13.6, -3, wood, 1, paint('#c9d3c6', 'bare'));
+  slidingDoors(b, 8.2, 7.6, 13.6, -3, wood, 1, lamplit('#c9d3c6'));
   awning(b, ['#8a4f2f', '#f3e3c2'], -half - 0.4, half + 0.4, 18, 6.2, 3.6);
   b.board(
     fascia('komugi', 36, 6.6, (pen) => {
@@ -491,7 +491,7 @@ export function coffee(): Site {
   const oak = paint('#54382a');
   b.block(oak, -half + 1.6, 6.4, 0.6, 5, -3, -0.2).block(oak, 15.6, half - 1.6, 0.6, 14.6, -3, -0.2);
   // lamps behind the glass, and coloured panes along the top of it
-  b.rect(paint('#d9b776', 'bare'), -half + 1.6, 6.4, 5, 11.4, -1.6);
+  b.rect(lamplit('#d9b776'), -half + 1.6, 6.4, 5, 11.4, -1.6);
   const glazed = drawing('stained', 28, 3, (pen) => {
     pen.ground('#3a2a20');
     for (let i = 0; i < 14; i++) {
@@ -500,7 +500,7 @@ export function coffee(): Site {
   });
   b.drawn(glazed, -7.5, 11.4, -1.5, 27.8, 3);
   for (let i = 0; i <= 4; i++) b.block(oak, -21.4 + i * 6.95, -20.8 + i * 6.95, 5, 14.6, -1.6, -0.6);
-  slidingDoors(b, 11, 8.4, 13.4, -2.8, oak, 1, paint('#d9b776', 'bare'));
+  slidingDoors(b, 11, 8.4, 13.4, -2.8, oak, 1, lamplit('#d9b776'));
   b.disc(P.crate, 13.9, 7, 0.4, -2.3, 8);
   awning(b, ['#2f5a44'], -half - 0.4, half + 0.4, 17.4, 5.6, 3.4, 18);
   b.at(0, 14, 5.75, () => b.drawn(drawing('valance:komadori', 24, 1.7, (pen) => pen.ground('#2f5a44').text('COFFEE  &  SANDWICHES', 12, 0.85, 1.15, gold, { type: 'roman', max: 22 })), 0, -1.7, 0.05));

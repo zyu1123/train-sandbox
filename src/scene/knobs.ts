@@ -25,6 +25,15 @@ export const twoWays = (): THREE.BufferGeometry =>
     return flat(new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)))));
   });
 
+/** Arrows from either side to the middle of a knob, lying along x. */
+export const inwards = (): THREE.BufferGeometry =>
+  once('knob inwards', () => {
+    const [tip, neck] = [1.3, 1.3 + TIP - NECK];
+    const right: [number, number][] = [[tip, 0], [neck, -WIDE], [neck, -THIN], [TIP + 1, -THIN], [TIP + 1, THIN], [neck, THIN], [neck, WIDE]];
+    const shapes = [1, -1].map((side) => new THREE.Shape(right.map(([x, y]) => new THREE.Vector2(side * x, side * y))));
+    return flat(new THREE.ShapeGeometry(shapes));
+  });
+
 /** Arrows to all four sides, with smaller heads: there has to be room between them. */
 export const allWays = (): THREE.BufferGeometry =>
   once('knob all ways', () => {

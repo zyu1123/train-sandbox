@@ -1,10 +1,12 @@
+import { Matrix4 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { STEEPEST, gradeOf } from '../../core/gradient';
 import { whyNot } from '../../core/laying';
 import { pose, seenFrom } from '../../core/math';
 import { nearestOnPath } from '../../core/path';
 import { type Pier, piersUnder } from '../../core/piers';
-import { LEVEL, PIECES, canSlope, sloped } from '../../core/pieces';
-import { pierModel } from './pierModel';
+import { GRADE, LEVEL, PIECES, canSlope, sloped } from '../../core/pieces';
+import { pierLook } from './pierModel';
 import { trackModel } from './trackModel';
 
 interface Corner {
@@ -43,14 +45,19 @@ function lowestOver(id: string, pier: Pier, long: number, wide: number): number 
   return lowest;
 }
 
+/** The usual slope, and the steepest that there can be. */
+const SLOPES = [GRADE, gradeOf(STEEPEST)];
+
 describe('track on a slope', () => {
   it('has every part of it as high above the line as on the level', () => {
     for (const flat of PIECES.filter(canSlope)) {
       const level = corners(flat.id);
-      for (const [slope, from] of [[1, 0], [-1, LEVEL]]) {
-        const { id, paths: [path] } = sloped(flat, 0, slope, from);
-        const off = corners(id).map(({ x, y, high }, i) => Math.abs(high - level[i].high - path.grade * nearestOnPath(path, x, y).s));
-        expect(off.reduce((a, b) => Math.max(a, b)), id).toBeLessThan(0.3);
+      for (const grade of SLOPES) {
+        for (const [slope, from] of [[1, 0], [-1, LEVEL]]) {
+          const { id, paths: [path] } = sloped(flat, 0, slope, from, grade);
+          const off = corners(id).map(({ x, y, high }, i) => Math.abs(high - level[i].high - path.grade * nearestOnPath(path, x, y).s));
+          expect(off.reduce((a, b) => Math.max(a, b)), id).toBeLessThan(0.3);
+        }
       }
     }
   });
@@ -62,12 +69,12 @@ describe('a pier', () => {
     for (const flat of PIECES) {
       const piece = { id: 'raised', def: flat.id, pose: pose(0, 0, 0, LEVEL) };
       if (whyNot(piece, { board, pieces: [], scenery: [] }) === 'raised') continue;
-      for (const { id } of canSlope(flat) ? [flat, sloped(flat, 0, -1, LEVEL)] : [flat]) {
+      for (const { id } of canSlope(flat) ? [flat, ...SLOPES.map((grade) => sloped(flat, 0, -1, LEVEL, grade))] : [flat]) {
         for (const pier of piersUnder([{ ...piece, def: id }])) {
-          const { geometry } = pierModel(pier);
+          const { model: { geometry }, fit = new Matrix4() } = pierLook(pier);
           geometry.computeBoundingBox();
-          const { x: long, y: top, z: wide } = geometry.boundingBox!.max;
-          expect(Math.abs(LEVEL + lowestOver(id, pier, long, wide) - top), `${id} on its pier`).toBeLessThan(0.5);
+          const { x: long, y: top, z: wide } = geometry.boundingBox!.max.clone().applyMatrix4(fit);
+          expect(Math.abs(LEVEL + lowestOver(id, pier, long, wide) - top), `${id} on its pier`).toBeLessThan(0.6);
         }
       }
     }

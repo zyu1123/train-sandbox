@@ -59,6 +59,7 @@
   margin-top: 3px;
 }
 
+/* a number to be written, or changed by a step at a time */
 .figure {
   display: grid;
   grid-template-columns: 34px 26px 1fr 26px 24px;
@@ -85,6 +86,10 @@
   color: var(--ink-3);
   opacity: 0.6;
   cursor: default;
+}
+
+.figure input:disabled {
+  color: var(--ink-2);
 }
 
 .figure input {
@@ -184,11 +189,17 @@
   margin-top: 3px;
 }
 
-.slope[data-idle] .segmented {
+.slope[data-idle] :is(.segmented, .figure) {
   opacity: 0.5;
 }
 
+.slope .figure {
+  margin: 5px 5px 2px;
+}
+
+/* it takes two lines even if there is less to say, so that what is below it stays where it is */
 .parts .slope .sub {
+  min-height: 2lh;
   margin: 3px 5px 2px;
   text-wrap: balance;
 }
@@ -290,6 +301,15 @@
 .ground-tools .btn {
   display: block;
   margin: 12px auto 0;
+}
+
+/* whether the track goes along with it */
+.follows {
+  margin-top: 9px;
+}
+
+.follows .figure {
+  margin: 7px 5px 0;
 }
 
 .ground-icon {

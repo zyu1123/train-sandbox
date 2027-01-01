@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { useStore } from '../../app/store';
+import { tableSeen, useStore } from '../../app/store';
 import { crossingsOf } from '../../core/crossings';
 import { BLINK, Barriers } from './barriers';
 
@@ -18,8 +18,8 @@ export function Crossings() {
   );
 
   useFrame((_, dt) => {
-    const { layout, closed } = useStore.getState();
-    const crossings = crossingsOf(layout.scenery);
+    const { closed } = useStore.getState();
+    const crossings = crossingsOf(tableSeen(useStore.getState()).layout);
     if (!crossings.length && !barriers.crowd.group.children.length) return;
     const now = performance.now() / 1000;
     const moving = barriers.step(crossings, closed, dt, now);

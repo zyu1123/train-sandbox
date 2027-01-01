@@ -1,4 +1,4 @@
-import { type MakeUp, type Siding, type Wagon, block, ranked } from '../goods';
+import { type MakeUp, type Ranked, type Siding, type Wagon, block, ranked } from '../goods';
 
 /** A flat wagon with something on it. */
 const flat = (name: string, siding: Siding, model: string, load?: string): Wagon => ({ name, detail: load ? `NX17BT · ${load}` : 'NX17BT', siding, models: [model], shape: { length: 96.2, width: 19.6, insets: [14, 14], gap: 5.9 } });
@@ -28,9 +28,9 @@ const COAL = block('运煤列车', ['gondola']);
 const HEAVY_COAL = block('重载运煤', ['c80']);
 const BOXES = block('集装箱列车', ['flat-2', 'flat-0', 'flat-1']);
 const ARMY = ranked('军列', [
-  ['army-coach', 3], ['army-stores', 7], ['army-tank', 1], ['army-tank', 4], ['army-carrier', 2], ['army-carrier', 8], ['army-lorry', 5], ['army-lorry', 9], ['army-tank', 10], ['boxcar', 11], ['caboose', 6],
-]);
+  ['army-coach', 3], ['army-stores', 7], ['army-tank', 1], ['army-tank', 4], ['army-carrier', 2], ['army-carrier', 8], ['army-lorry', 5], ['army-lorry', 9], ['army-tank', 10], ['boxcar', 11],
+], ['caboose', 6]);
 
 /** What the engines of China come with, each with that first which it was best known for. */
-export const mixed = (order: Parameters<typeof ranked>[1]): MakeUp[] => [ranked('混编列车', order), OIL, COAL, BOXES, ARMY];
+export const mixed = (order: readonly Ranked[], van?: Ranked): MakeUp[] => [ranked('混编列车', order, van), OIL, COAL, BOXES, ARMY];
 export const HEAVY: MakeUp[] = [HEAVY_COAL, COAL, OIL, BOXES, ARMY];

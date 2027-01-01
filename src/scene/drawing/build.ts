@@ -178,8 +178,8 @@ export interface Model {
   /** With all its faces. There are fewer for when it is seen from further off: see levels.ts. */
   readonly geometry: THREE.BufferGeometry;
   readonly material: THREE.ShaderMaterial;
-  /** It has not been made yet. That is done when somebody looks at it, and takes a while. */
-  readonly missing?: boolean;
+  /** It has not been made yet. That is done when somebody looks at it, and takes a while. It may have to wait for what it is made of. */
+  readonly missing?: boolean | 'waiting';
   /** Whoever shows it for a while says so, and says when that is over, if it is one that may go when nobody does: see later.ts. */
   hold?(): void;
   letGo?(): void;
@@ -247,7 +247,7 @@ function partOf({ solid, makeup, others, model, shown }: Coated, corners: Corner
 const MARGIN = 6;
 
 /** Several drawings on one sheet, and where on it each of them is: its corner and size as parts of the whole. */
-function pack(drawings: HTMLCanvasElement[]): { canvas: HTMLCanvasElement; at: Map<HTMLCanvasElement, [number, number, number, number]> } {
+export function pack(drawings: HTMLCanvasElement[]): { canvas: HTMLCanvasElement; at: Map<HTMLCanvasElement, [number, number, number, number]> } {
   const { width, height, places } = closely(drawings.map((d) => [d.width + 2 * MARGIN, d.height + 2 * MARGIN]));
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [width, height];
@@ -504,6 +504,16 @@ const FACES = {
   kai: '"Kaiti SC", "KaiTi", "Noto Serif CJK SC", serif',
   /** Broad and low, as clerks wrote under the Han: the name on the first of the fast trains. */
   li: '"Libian SC", "Weibei SC", "Kaiti SC", "STLiti", "KaiTi", "Noto Serif CJK SC", serif',
+  /** What the numbers of most railways of Europe and America are set in. */
+  latin: '"Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", sans-serif',
+  /** The same drawn together, for long numbers in little room. */
+  narrow: '"Avenir Next Condensed", "Arial Narrow", "Liberation Sans Narrow", "Arial", sans-serif',
+  /** Eric Gill's, on everything that belonged to the London & North Eastern. */
+  gill: '"Gill Sans", "Gill Sans MT", "Trebuchet MS", "Liberation Sans", sans-serif',
+  /** With serifs, in gold on engines of old. */
+  roman: '"Times New Roman", "Georgia", "Liberation Serif", serif',
+  /** With serifs as thick as the strokes. */
+  slab: '"Rockwell", "Roboto Slab", "Georgia", "Liberation Serif", serif',
 } as const;
 export type Face = keyof typeof FACES;
 

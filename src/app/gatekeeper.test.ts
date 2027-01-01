@@ -24,7 +24,7 @@ function ring(trains = 1): string {
 }
 
 /** Whether a train is on the crossing now. */
-const occupied = (): boolean => s().trains.some(({ id }) => crossedBy(crossingsOf(s().layout.scenery), trackUnder(s().topo, moving(id).at)).length > 0);
+const occupied = (): boolean => s().trains.some(({ id }) => crossedBy(crossingsOf(s().layout), trackUnder(s().topo, moving(id).at)).length > 0);
 
 describe('a level crossing', () => {
   it('is closed in time before a train comes, and opened once it has gone', () => {

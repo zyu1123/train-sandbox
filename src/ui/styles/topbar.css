@@ -86,7 +86,7 @@
 }
 
 /* the narrower the window, the closer its buttons stand together */
-@media (max-width: 1300px) {
+@media (max-width: 1350px) {
   .actions .btn {
     padding: 0 4px;
   }
@@ -96,12 +96,43 @@
   }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
+  .actions .btn {
+    padding: 0 3px;
+  }
+
+  .actions .divider {
+    margin: 0 1px;
+  }
+
+  .sky-sign {
+    display: none;
+  }
+}
+
+@media (max-width: 1110px) {
+  .topbar {
+    gap: 6px;
+  }
+
+  .brand {
+    gap: 7px;
+  }
+
+  .brand-version {
+    margin-left: -4px;
+  }
+
   .actions {
     gap: 1px;
   }
 
   .actions .btn {
-    padding: 0 3px;
+    padding: 0 2px;
+  }
+
+  /* a loudspeaker says it all */
+  .speaker + span {
+    display: none;
   }
 }

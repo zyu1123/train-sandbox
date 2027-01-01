@@ -29,7 +29,8 @@ describe('the list of parts', () => {
     expect(wordsOf(curves)).toEqual(['曲线 R140 60°|C140-60|3 块', '曲线 R140 30°|C140-30|5 块', '两种在一盒里，各 2 块', '4 块随 1232、1231 附送']);
     const piers = listOf('pass').find(({ title }) => title === '桥墩')!.rows;
     expect(piers.map(wordsOf)).toEqual([
-      ['坡道桥墩|P1–P10|8 个', '一盒两套，一套从矮到高 10 个'],
+      ['坡脚垫块|ステップ|1 个', '2 个一盒'],
+      ['坡道桥墩|P1–P10|10 个', '一盒两套，一套从矮到高 10 个'],
       ['高架桥墩|P10|10 个', '8 个一盒，高 55 mm', '6 个随 3031、3266、3234 附送'],
     ]);
   });

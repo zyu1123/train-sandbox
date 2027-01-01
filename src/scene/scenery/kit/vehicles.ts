@@ -1,4 +1,4 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, lamplit, paint } from '../../drawing/ink';
 import { here } from './country';
 import { type Drawing, drawing } from './sheet';
 import type { Site } from './site';
@@ -15,8 +15,11 @@ type Point = readonly [x: number, up: number];
 const GLASS = paint('#6d8288', 'bare');
 const TYRE = paint('#3d3834', 'bare');
 const HUB = paint('#b4b3a8', 'bare');
-const LAMP = paint('#f3ecd6', 'bare');
-const TAIL = paint('#b0382a', 'bare');
+/** The lamps in front and behind of whatever is on its way, and of what is parked. */
+const [LAMP, TAIL] = [lamplit('#f3ecd6'), lamplit('#b0382a')];
+const [LAMP_OFF, TAIL_OFF] = [paint('#f3ecd6', 'bare'), paint('#b0382a', 'bare')];
+/** People sit in a bus with the light on. */
+const LIT_GLASS = lamplit('#6d8288');
 const PLATE = paint('#efe9d8', 'bare');
 const SMALL_PLATE = paint('#f0cf55', 'bare');
 export const UNDER = paint('#4b4641');
@@ -75,13 +78,18 @@ export function wheels(b: Site, half: number, r: number, at: readonly number[], 
   }, -Math.PI / 2);
 }
 
+/** The light of its lamps on the road before it, given by where they are. */
+export const lightsRoad = (b: Site, nose: number, v: number, strong = 1.1): Site => b.beam([0, v, nose + 0.3], [0, v - 9, nose + 50], 86, 0.75, { hue: [1, 0.93, 0.74], strong, air: 0.16 });
+
 /** Lamps, a bumper and a number plate at both ends of something from `rear` to `nose`. */
-function lamps(b: Site, half: number, nose: number, rear: number, v: number, { wide = 1.8, high = 1.3, small = false }: { wide?: number; high?: number; small?: boolean } = {}): void {
+function lamps(b: Site, half: number, nose: number, rear: number, v: number, { wide = 1.8, high = 1.3, small = false, off = false }: { wide?: number; high?: number; small?: boolean; off?: boolean } = {}): void {
   const plate = small ? SMALL_PLATE : PLATE;
+  const [lamp, tail] = off ? [LAMP_OFF, TAIL_OFF] : [LAMP, TAIL];
+  if (!off) lightsRoad(b, nose, v + high / 2);
   for (const s of [-1, 1]) {
     const u = s * (half - 0.5 - wide / 2);
-    b.rect(SIDE_TRIM, u - wide / 2 - 0.25, u + wide / 2 + 0.25, v - 0.25, v + high + 0.25, nose + 0.08).rect(LAMP, u - wide / 2, u + wide / 2, v, v + high, nose + 0.16);
-    b.at(0, 0, 0, () => b.rect(TAIL, u - wide * 0.35, u + wide * 0.35, v, v + high * 1.3, rear + 0.12), Math.PI);
+    b.rect(SIDE_TRIM, u - wide / 2 - 0.25, u + wide / 2 + 0.25, v - 0.25, v + high + 0.25, nose + 0.08).rect(lamp, u - wide / 2, u + wide / 2, v, v + high, nose + 0.16);
+    b.at(0, 0, 0, () => b.rect(tail, u - wide * 0.35, u + wide * 0.35, v, v + high * 1.3, rear + 0.12), Math.PI);
   }
   b.rect(SIDE_TRIM, -1.6, 1.6, v - 1.8, v - 0.2, nose + 0.08).rect(plate, -1.4, 1.4, v - 1.6, v - 0.4, nose + 0.16);
   b.at(0, 0, 0, () => b.rect(plate, -1.4, 1.4, v - 1.4, v - 0.2, rear + 0.14), Math.PI);
@@ -111,8 +119,8 @@ export type CarShape = keyof typeof SHAPES;
 
 const SIDE_TRIM = paint('#5a544d', 'bare');
 
-/** A car. `roof` colours its cabin another way than the rest. */
-export function motorCar(b: Site, colour: string, shape: CarShape = 'hatch', { roof = colour, u = 0, v = 0, w = 0, turn = 0 }: { roof?: string; u?: number; v?: number; w?: number; turn?: number } = {}): void {
+/** A car. `roof` colours its cabin another way than the rest; one that is parked has its lamps off. */
+export function motorCar(b: Site, colour: string, shape: CarShape = 'hatch', { roof = colour, u = 0, v = 0, w = 0, turn = 0, parked = false }: { roof?: string; u?: number; v?: number; w?: number; turn?: number; parked?: boolean } = {}): void {
   const { long, half, body, cabin, doors, axles, small }: Shape = SHAPES[shape];
   const [coat, top] = [paint(colour), paint(roof)];
   const [[rx, rv], [fx, fv], [tx, tv], [bx, bv]] = cabin;
@@ -138,18 +146,18 @@ export function motorCar(b: Site, colour: string, shape: CarShape = 'hatch', { r
     b.facet(GLASS, [[0.7 - half, low, front(low) + 0.12], [half - 0.7, low, front(low) + 0.12], [half - 1.1, high, front(high) + 0.12], [1.1 - half, high, front(high) + 0.12]], false);
     b.at(0, 0, 0, () => b.facet(GLASS, [[0.8 - half, low + 0.2, 0.12 - back(low)], [half - 0.8, low + 0.2, 0.12 - back(low)], [half - 1.1, high, 0.12 - back(high)], [1.1 - half, high, 0.12 - back(high)]], false), Math.PI);
     b.rect(SIDE_TRIM, 1.9 - half, half - 1.9, 3.1, 4, long + 0.1);
-    lamps(b, half, long, long, 3.6, { small });
+    lamps(b, half, long, long, 3.6, { small, off: parked });
     for (const s of [-1, 1]) b.block(coat, s * (half + 0.4) - 0.5, s * (half + 0.4) + 0.5, fv, fv + 0.9, front(low) - 2.6, front(low) - 1.8, false);
     wheels(b, half, 2, axles);
   }, turn);
 }
 
-const TAXI_LAMP = (): Drawing => drawing('taxi:lamp', 4.6, 1.7, (pen) => pen.ground('#f3e7b8').text(here('TAXI', '出租'), 2.3, 0.85, 1.3, '#3b332a', { type: here('latin', 'heavy'), max: 4 }));
+const TAXI_LAMP = (): Drawing => drawing('taxi:lamp', 4.6, 1.7, (pen) => pen.ground('#f3e7b8').text(here('TAXI', '出租', 'TAXI'), 2.3, 0.85, 1.3, '#3b332a', { type: here('latin', 'heavy', 'latin'), max: 4 }));
 
 export function taxi(b: Site, colour: string): void {
   motorCar(b, colour, 'cab');
-  b.block(paint('#f3e7b8', 'bare'), -2.4, 2.4, 11.9, 13.4, 0.4, 1.8, false).drawn(TAXI_LAMP(), 0, 11.75, 1.9);
-  flanks(b, 5.6, (side) => side.rect(paint('#efe6cf'), -13, 12.6, 4.4, 5.1, 0.1).drawn(drawing('taxi:door', 7, 1.6, (pen) => pen.ground(colour).text(here(`${TOWN}交通`, '出租汽车'), 3.5, 0.8, 1.2, '#f4eedd', { type: 'round', max: 6.6 })), -2.8, 2.7));
+  b.block(lamplit('#f3e7b8'), -2.4, 2.4, 11.9, 13.4, 0.4, 1.8, false).drawn(TAXI_LAMP(), 0, 11.75, 1.9);
+  flanks(b, 5.6, (side) => side.rect(paint('#efe6cf'), -13, 12.6, 4.4, 5.1, 0.1).drawn(drawing('taxi:door', 7, 1.6, (pen) => pen.ground(colour).text(here(`${TOWN}交通`, '出租汽车', 'CITY CAB'), 3.5, 0.8, 1.2, '#f4eedd', { type: 'round', max: 6.6 })), -2.8, 2.7));
 }
 
 /** A van for parcels and tradesmen, with the name of whoever sent it on its side. */
@@ -164,7 +172,7 @@ export function van(b: Site, colour: string, sign?: Drawing, { stripe, blue = fa
   });
   b.facet(GLASS, [[-4.7, 7.9, 14.25], [4.7, 7.9, 14.25], [4.3, 12.7, 10.9], [-4.3, 12.7, 10.9]], false);
   b.at(0, 0, 0, () => b.rect(GLASS, -4.4, 4.4, 8.2, 12.6, 15.55).rect(SIDE_TRIM, -0.1, 0.1, 2.6, 8, 15.55), Math.PI);
-  if (blue) b.block(paint('#c4483a', 'bare'), -4.6, 4.6, 13.7, 14.9, 8.4, 9.9, false);
+  if (blue) b.block(lamplit('#c4483a'), -4.6, 4.6, 13.7, 14.9, 8.4, 9.9, false);
   lamps(b, half, 15.4, 15.4, 4, { wide: 1.6 });
   wheels(b, half, 2.1, [10.2, -9.6]);
 }
@@ -179,6 +187,7 @@ export function lorryCab(b: Site, colour: string, nose: number, half: number, lo
   });
   b.facet(GLASS, [[0.8 - half, high * 0.56, nose + 0.32], [half - 0.8, high * 0.56, nose + 0.32], [half - 1, high - 1.3, nose - 0.5], [1 - half, high - 1.3, nose - 0.5]], false);
   b.rect(UNDER, 0.6 - half, half - 0.6, floor + 0.2, floor + 1.8, nose + 0.12).rect(PLATE, -1.6, 1.6, floor + 0.3, floor + 1.6, nose + 0.2);
+  lightsRoad(b, nose, floor + 2.8);
   for (const s of [-1, 1]) {
     b.rect(LAMP, s * (half - 1.7) - 1.1, s * (half - 1.7) + 1.1, floor + 2.2, floor + 3.5, nose + 0.22).block(UNDER, s * (half + 0.7) - 0.4, s * (half + 0.7) + 0.4, high * 0.6, high * 0.86, nose - 0.9, nose - 0.1, false);
   }
@@ -259,7 +268,7 @@ const destination = (text: string): Drawing => drawing(`bus:${text}`, 9.6, 2, (p
 /** A town bus. People get in from the pavement, by the door in front and the one in the middle: on its left in Japan, and on its right in China. */
 export function bus(b: Site, { body, band, line = '#efe6cf' }: Livery, to: string): void {
   const [half, long] = [8.3, 35.4];
-  const kerb = here(1, -1);
+  const kerb = here(1, -1, -1);
   hull(b, paint(body), [[-long, 2.2], [long, 2.2], [long, 9.2], [long - 0.7, 19.4], [long - 1.6, 20.4], [1.2 - long, 20.4], [-long, 19.6]], half);
   hull(b, paint('#ddd6c4'), [[-22, 20.3], [-10, 20.3], [-10.8, 21.8], [-21.2, 21.8]], 5, false);
   flanks(b, half, (side) => side.rect(paint(band), -long, long, 4.4, 8.4, 0.08).rect(paint(line), -long, long, 8.4, 9, 0.08).rect(UNDER, -long + 1, long - 1, 2.2, 3, 0.1));
@@ -268,21 +277,22 @@ export function bus(b: Site, { body, band, line = '#efe6cf' }: Livery, to: strin
   // away from the pavement there are windows only, and an emergency exit at the end
   b.at(0, 0, 0, () => {
     const flat = on(-kerb);
-    for (let i = 0; i < 8; i++) flat(GLASS, 25.7 - i * 8.1, 33 - i * 8.1, 10.4, 17.8, 0.12);
+    for (let i = 0; i < 8; i++) flat(LIT_GLASS, 25.7 - i * 8.1, 33 - i * 8.1, 10.4, 17.8, 0.12);
     flat(SIDE_TRIM, 33, 33.2, 3.4, 18, 0.1);
   }, (-kerb * Math.PI) / 2);
   b.at(0, 0, 0, () => {
     const flat = on(kerb);
-    for (const [x0, x1] of [[-30, -25], [-24.4, -17.2], [-16.6, -9.4], [4.6, 11.8], [12.4, 19.6], [20.2, 27.4], [28, 33.4]]) flat(GLASS, x0, x1, 10.4, 17.8, 0.12);
+    for (const [x0, x1] of [[-30, -25], [-24.4, -17.2], [-16.6, -9.4], [4.6, 11.8], [12.4, 19.6], [20.2, 27.4], [28, 33.4]]) flat(LIT_GLASS, x0, x1, 10.4, 17.8, 0.12);
     flat(SIDE_TRIM, -34.4, -30.6, 3, 18.4, 0.1);
     flat(SIDE_TRIM, -6.4, 3.6, 3, 18.4, 0.1);
-    for (const [x0, x1] of [[-34, -32.7], [-32.3, -31], [-5.8, -1.7], [-1.1, 3]]) flat(GLASS, x0, x1, 4, 17.6, 0.2);
+    for (const [x0, x1] of [[-34, -32.7], [-32.3, -31], [-5.8, -1.7], [-1.1, 3]]) flat(LIT_GLASS, x0, x1, 4, 17.6, 0.2);
   }, (kerb * Math.PI) / 2);
   b.facet(GLASS, [[-7.6, 8.6, long + 0.12], [7.6, 8.6, long + 0.12], [7.4, 16.6, long - 0.42], [-7.4, 16.6, long - 0.42]], false);
   b.at(0, 17, long - 0.42, () => b.drawn(destination(to), 0, 0, 0.05));
+  lightsRoad(b, long, 5.6);
   b.rect(paint(band), -8.3, 8.3, 4.4, 7.6, long + 0.08).rect(LAMP, -7.4, -4.8, 4.9, 6.3, long + 0.15).rect(LAMP, 4.8, 7.4, 4.9, 6.3, long + 0.15).rect(PLATE, -1.7, 1.7, 3, 4.3, long + 0.15);
   b.at(0, 0, 0, () => {
-    b.rect(GLASS, -6.6, 6.6, 11, 17.6, long + 0.12).rect(paint(band), -8.3, 8.3, 4.4, 8.4, long + 0.08).rect(TAIL, -7.4, -5.6, 5.2, 8, long + 0.15).rect(TAIL, 5.6, 7.4, 5.2, 8, long + 0.15).rect(PLATE, -1.7, 1.7, 3, 4.3, long + 0.15);
+    b.rect(LIT_GLASS, -6.6, 6.6, 11, 17.6, long + 0.12).rect(paint(band), -8.3, 8.3, 4.4, 8.4, long + 0.08).rect(TAIL, -7.4, -5.6, 5.2, 8, long + 0.15).rect(TAIL, 5.6, 7.4, 5.2, 8, long + 0.15).rect(PLATE, -1.7, 1.7, 3, 4.3, long + 0.15);
     for (const v of [5, 5.8, 6.6]) b.rect(SIDE_TRIM, -3.4, 3.4, v, v + 0.3, long + 0.15);
   }, Math.PI);
   for (const s of [-1, 1]) b.block(UNDER, s * 9 - 0.4, s * 9 + 0.4, 12, 16, long - 0.6, long + 0.4, false).block(UNDER, s * 8.4 - 0.6, s * 8.4 + 0.6, 15.2, 15.8, long - 0.6, long - 0.1, false);
@@ -301,7 +311,7 @@ export function fireEngine(b: Site): void {
       side.rect(chrome, x, x + 11.2, 6.6, 15.4);
       for (let v = 7.4; v < 15.2; v += 1.1) side.rect(SIDE_TRIM, x + 0.3, x + 10.9, v, v + 0.16, 0.2);
     }
-    side.drawn(drawing('fire:door', 6, 1.6, (pen) => pen.ground('#b7352a').text(here(`${TOWN}消防`, '消防'), 3, 0.8, 1.05, '#f4eedd', { type: 'plain', max: 5.8 })), 18.8, 6.2);
+    side.drawn(drawing('fire:door', 6, 1.6, (pen) => pen.ground('#b7352a').text(here(`${TOWN}消防`, '消防', 'FIRE'), 3, 0.8, 1.05, '#f4eedd', { type: 'plain', max: 5.8 })), 18.8, 6.2);
   });
   // the ladder lies along the roof
   b.at(0, 16.4, 0, () => {
@@ -310,7 +320,8 @@ export function fireEngine(b: Site): void {
     for (const x of [-22, 5]) b.block(UNDER, x, x + 0.8, 0, 1.6, 1.6, 5.4, false);
     b.rod(paint('#d9c9a0'), [-20, 1, -3], [2, 1, -3], 1, { sides: 7 });
   }, -Math.PI / 2);
-  b.block(paint('#c4483a', 'bare'), -5.6, 5.6, 17, 18.7, 21.4, 23.2, false).block(chrome, -1.2, 1.2, 17, 18.9, 21.2, 23.4, false);
+  b.shine([0, 19.4, 22.3], 60, { hue: [1, 0.2, 0.12], strong: 0.9, air: 0.3 });
+  b.block(lamplit('#c4483a'), -5.6, 5.6, 17, 18.7, 21.4, 23.2, false).block(chrome, -1.2, 1.2, 17, 18.9, 21.2, 23.4, false);
   b.at(0, 0, 0, () => {
     b.rect(chrome, -6.6, 6.6, 6.4, 15.4, 26.75);
     for (const s of [-1, 1]) b.rect(TAIL, s * 6.4 - 1, s * 6.4 + 1, 4.4, 5.8, 26.75).disc(paint('#d9c9a0'), s * 3, 10.4, 2.2, 26.9, 12).disc(UNDER, s * 3, 10.4, 0.8, 27, 8);

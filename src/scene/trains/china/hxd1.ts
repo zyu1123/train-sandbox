@@ -459,7 +459,7 @@ function truck(kit: Assembly, leads: boolean): void {
   }
   // the receiver of the signals in the rail hangs behind the first wheel, on one side only
   if (!leads) kit.add(DIM, box(1.5, 0.9, 0.9, 2.9, 2, -6.3), box(0.3, 2, 0.4, 2.6, 3.2, -6.7), rod(0.32, 1, 'x', 3.9, 2.5, -6.4, 10)).add(CREAM, rod(0.55, 0.4, 'y', 2.6, 1.35, -6.4, 14));
-  kit.add(M.dark, ...[5.4, -5.4].map((x) => rod(2.05, 8.6, 'z', x, 4.1, 0, 20)));
+  kit.add(M.dark, ...[5.4, -5.4].map((x) => rod(2.05, 8.5, 'z', x, 4.1, 0, 20)));
   kit.add(M.grille, box(25, 2.06, 8.6, 0, 5.6, 0));
   // the backs of the wheels are dark within their rims
   kit.add(SOOT, ...[AXLE, -AXLE].flatMap((x) => [-1, 1].map((s) => rod(2.87, 0.1, 'z', x, WHEEL, s * 4.42, 28))));

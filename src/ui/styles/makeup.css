@@ -17,7 +17,10 @@
   display: flex;
   flex-wrap: wrap;
   row-gap: 4px;
+  /* so much of a long train that there is still room for the wagons below it */
+  max-height: 162px;
   padding: 3px 4px;
+  overflow-y: auto;
   border: var(--line);
   border-radius: 2px;
   /* the paper of the pictures, which goes on where the train ends */

@@ -30,6 +30,14 @@ describe('what stands under a bridge', () => {
     for (const { x, y } of piers.slice(0, 3)) expect([x % 280, y]).toEqual([0, -SPACING / 2]);
   });
 
+  it('is there under each of two lines that lie side by side, but not twice under one', () => {
+    const both = track('HS280 HS140');
+    both.line(pose(0, SPACING, 0, LEVEL), 'HS280 S18.5 HS140');
+    const spots = piersUnder(both.pieces).map(({ x, y }) => [x, y]);
+    // the second of the two joints that are 18.5 mm apart has none of its own
+    expect(spots).toEqual([[0, 0], [280, 0], [420, 0], [0, SPACING], [280, SPACING], [438.5, SPACING]]);
+  });
+
   it('is nothing under arches, which have legs of their own, even where another bridge joins them', () => {
     expect(forms('AR140*3')).toEqual([]);
     expect(under('HS140 AR140 AR70 HS280').map(({ x }) => x)).toEqual([0, 630]);
@@ -72,6 +80,20 @@ describe('what stands under a bridge', () => {
     // under two tracks it stands between them
     expect(blocked('DTB280', 26)).toBe(true);
     expect(blocked('DTB280', 28)).toBe(false);
+  });
+
+  it('is not there where plain track lies on a hill, but at the end of a bridge that leads to it', () => {
+    const line = (plan: string) => {
+      const made = new Track();
+      made.line(pose(-280, 0, 0, 30), plan);
+      return made.pieces;
+    };
+    // the ground comes up to the track a little beyond what that needs, and is lower than that beside it
+    const hill = (x: number, y: number) => (x < 10 ? (Math.abs(y) < 8 ? 30.3 : 27.5) : 0);
+    const spots = (plan: string) => piersUnder(line(plan), hill).map(({ x, form }) => [x, form]);
+    expect(spots('S140*4')).toEqual([[140, 'post'], [280, 'post']]);
+    expect(spots('S140*2 TB280')).toEqual([[0, 'brick'], [280, 'brick']]);
+    expect(piersUnder(line('S140*4'))).toHaveLength(5);
   });
 
   it('is not there at all where the line lies on the table', () => {

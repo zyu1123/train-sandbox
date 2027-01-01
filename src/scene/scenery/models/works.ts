@@ -85,7 +85,7 @@ function factory(): Site {
     }
   }
   b.facing(Math.PI, -14, 0, FRONT);
-  b.board(sign('factory', 34, 4, (pen) => badge(pen.ground('#efe6d0'), 4, 2, 1.4).text(here(`${TOWN}製作所`, '第一机械厂'), 20, 2, 3, navy, { type: 'heavy', max: 26, apart: 0.2 })), GALVANISED, 8, 25, 0.8, 0.6);
+  b.board(sign('factory', 34, 4, (pen) => badge(pen.ground('#efe6d0'), 4, 2, 1.4).text(here(`${TOWN}製作所`, '第一机械厂', 'MACHINE WORKS'), 20, 2, 3, navy, { type: 'heavy', max: 26, apart: 0.2 })), GALVANISED, 8, 25, 0.8, 0.6);
   // the office
   b.facing(0).block(trim, 27, 56, 0.6, 33, FRONT - 8, 12);
   b.at(41.5, 0, -10, () => {
@@ -136,7 +136,7 @@ function chimney(): Site {
   b.rod(BRICK_DARK, [0, TOP - 8, 0], [0, TOP, 0], r(TOP) + 0.2, { to: r(TOP) + 1.6, sides: 14, casts: true }).rod(CONCRETE, [0, TOP, 0], [0, TOP + 1.6, 0], r(TOP) + 1.8, { sides: 14 }).rod(P.dark, [0, TOP + 1.6, 0], [0, TOP + 1.7, 0], r(TOP) - 0.4, { sides: 14 });
   ladder(b, r(110) + 0.4, 21, TOP - 10, Math.PI * 0.75);
   b.rod(P.iron, [0, TOP, r(TOP) + 1.8], [0, TOP + 7, r(TOP) + 1.8], 0.2, { sides: 4 });
-  const down = sign('chimney', 5.4, 30, (pen) => pen.ground('#a5654d').down(here(`${TOWN}製作所`, '安全生产'), 2.7, 29, 4.6, '#f0e6cf', { type: 'heavy', max: 28, apart: 0.24 }));
+  const down = sign('chimney', 5.4, 30, (pen) => pen.ground('#a5654d').down(here(`${TOWN}製作所`, '安全生产', 'WORKS'), 2.7, 29, 4.6, '#f0e6cf', { type: 'heavy', max: 28, apart: 0.24 }));
   for (const turn of [0, Math.PI]) b.at(0, 158, 0, () => b.drawn(down, 0, 0, r(158) + 0.1), turn);
   b.rect(P.iron, -3, 3, 2, 11, 7.8).rect(paint('#7b7d79'), -2.4, 2.4, 2.4, 10.4, 7.95).disc(P.dark, 1.4, 6.4, 0.4, 8.05);
   return b;
@@ -175,14 +175,14 @@ function warehouse(): Site {
       // a roof over the platform
       b.facet(paint('#7f8a84', 'ribs'), [[-47, 23, 8.4], [47, 23, 8.4], [47, 26, 0.6], [-47, 26, 0.6]]).facet(P.iron, [[47, 22.4, 8.4], [-47, 22.4, 8.4], [-47, 25.4, 0.6], [47, 25.4, 0.6]]).facet(P.iron, [[-47, 22.4, 8.4], [47, 22.4, 8.4], [47, 23, 8.4], [-47, 23, 8.4]]);
       for (const u of [-40, -24, -8, 8, 24, 40]) b.rod(P.iron, [u, 16.4, 0.4], [u, 22.8, 7], 0.35, { sides: 5 });
-      b.board(sign('warehouse', 30, 3.4, (pen) => pen.ground('#4a3325').text(here(`${TOWN}倉庫`, '第三仓库'), 15, 1.7, 2.6, cream, { type: 'clerk', apart: 0.7, max: 27 })), stone, 0, 28.4, 1.2, 0.5);
+      b.board(sign('warehouse', 30, 3.4, (pen) => pen.ground('#4a3325').text(here(`${TOWN}倉庫`, '第三仓库', 'WAREHOUSE 3'), 15, 1.7, 2.6, cream, { type: 'clerk', apart: 0.7, max: 27 })), stone, 0, 28.4, 1.2, 0.5);
     }
   }
   for (const s of [-1, 1]) {
     b.facing((s * Math.PI) / 2, s * HX, 0, (FRONT + BACK) / 2);
     b.disc(stone, 0, 43.6, 3.4, 0.1, 16).disc(P.dim, 0, 43.6, 2.6, 0.2, 16);
     for (const u of [-9, 9]) b.rect(stone, u - 2.8, u + 2.8, 9, 18.6, 0.1).rect(P.dim, u - 2, u + 2, 9.8, 17.8, 0.2);
-    b.disc(paint('#e9dfc6'), 0, 28, 5.4, 0.1, 20).disc(BRICK, 0, 28, 4.6, 0.2, 20).drawn(sign('mark', 5.4, 5.4, (pen) => pen.ground('#a5654d').text(here(TOWN[0], '仓'), 2.7, 2.7, 4.4, '#f0e6cf', { type: 'heavy' })), 0, 25.3, 0.3);
+    b.disc(paint('#e9dfc6'), 0, 28, 5.4, 0.1, 20).disc(BRICK, 0, 28, 4.6, 0.2, 20).drawn(sign('mark', 5.4, 5.4, (pen) => pen.ground('#a5654d').text(here(TOWN[0], '仓', 'W'), 2.7, 2.7, 4.4, '#f0e6cf', { type: 'heavy' })), 0, 25.3, 0.3);
   }
   b.facing(Math.PI);
   for (const [u, v, w] of [[-38, 5.6, 16.6], [-34.4, 5.6, 17], [-36.2, 9, 16.8], [30, 5.6, 17], [18.6, 5.6, 16.4]]) b.block(P.crate, u - 1.7, u + 1.7, v, v + 3.4, w - 1.7, w + 1.7);
@@ -258,7 +258,7 @@ function gasHolder(): Site {
   b.rod(GALVANISED, [0, MID + R + 0.6, 0], [0, MID + R + 5, 0], 0.7, { sides: 7 });
   const from = stair(0, 0.6);
   b.rod(RAIL, [from[0] * 1.06, 0.6, from[2] * 1.06], [from[0] * 1.02, MID, from[2] * 1.02], 0.4, { sides: 5 });
-  const mark = sign('gas', 15, 8, (pen) => pen.ground('#b9cbbd').text(here(`${TOWN}ガス`, '煤气公司'), 7.5, 4, 3.7, '#3f6a5a', { type: 'round', max: 14 }));
+  const mark = sign('gas', 15, 8, (pen) => pen.ground('#b9cbbd').text(here(`${TOWN}ガス`, '煤气公司', 'CITY GAS'), 7.5, 4, 3.7, '#3f6a5a', { type: 'round', max: 14 }));
   b.at(0, MID - 4, 0, () => b.board(mark, skin, 0, 0, R - 0.9, 1.4));
   return b;
 }
@@ -288,7 +288,7 @@ function silos(): Site {
   for (let v = 12; v < 118; v += 15) b.rect(P.dim, -2.4, 2.4, v, v + 6, 0.12);
   // painted along the cylinders, a sign to each
   b.facing(Math.PI);
-  [...here(`${TOWN}穀物`, '丰收粮库')].forEach((letter, i) => b.at(19.6 - 17.2 * (3 - i) + 12.4, 58, 7.8, () => b.drawn(sign(`grain-${i}`, 7, 8.4, (pen) => pen.ground('#cfc7b4').text(letter, 3.5, 4.2, 6.8, '#3f6470', { type: 'heavy' })), 0, 0, R + 0.06)));
+  [...here(`${TOWN}穀物`, '丰收粮库', 'MILL')].forEach((letter, i) => b.at(19.6 - 17.2 * (3 - i) + 12.4, 58, 7.8, () => b.drawn(sign(`grain-${i}`, 7, 8.4, (pen) => pen.ground('#cfc7b4').text(letter, 3.5, 4.2, 6.8, '#3f6470', { type: 'heavy' })), 0, 0, R + 0.06)));
   // a roof where lorries are filled
   b.block(blue, -22, 26, 17, 18.6, 15, 19.6).block(dark, -22, 26, 0.5, 1.2, 16, 19.6, false);
   for (const u of [-20, 2, 24]) b.rod(P.steel, [u, 0.5, 19], [u, 17, 19], 0.5, { sides: 6 });
@@ -331,7 +331,7 @@ function timberYard(): Site {
   b.block(P.steel, -36, -14, 0.5, 5.6, 18, 22).rod(GALVANISED, [-25, 6.4, 19.9], [-25, 6.4, 20.1], 3.4, { sides: 20 }).rod(bark, [-43, 7.6, 20], [-30, 7.6, 20], 2, { sides: 10, casts: true }).rod(ends, [-43.1, 7.6, 20], [-29.9, 7.6, 20], 1.7, { sides: 10 });
   b.rod(paint('#e2c791', 'ground'), [-10, 0.5, 19], [-10, 4.4, 19], 4.6, { to: 0.6, sides: 10 });
   b.facing(0, -26, 0, 13);
-  b.board(sign('timber', 18, 3, (pen) => pen.ground('#6d5138').text(here(`${TOWN}木材`, '木材加工'), 9, 1.5, 2.3, cream, { type: 'clerk', apart: 0.4 })), P.timber, 0, 15.4, 0, 0.5);
+  b.board(sign('timber', 18, 3, (pen) => pen.ground('#6d5138').text(here(`${TOWN}木材`, '木材加工', 'TIMBER'), 9, 1.5, 2.3, cream, { type: 'clerk', apart: 0.4 })), P.timber, 0, 15.4, 0, 0.5);
   b.facing(Math.PI);
   figure(b, 0, 22, FOLK.worker, 0.8, 0.5);
   figure(b, 38, 6, FOLK.worker, -1.2, 0.5);
@@ -385,7 +385,7 @@ function buildingSite(): Site {
   };
   b.facing(Math.PI, (x0 + x1) / 2, 0, z0 - 1);
   scaffold(24.6, 8, [-24.6, 6]);
-  b.at(0, 0, 0, () => b.board(sign('safety', 18, 5, (pen) => pen.ground('#efe8d4').text('安全第一', 9, 2.5, 3.6, '#2c7440', { type: 'heavy', apart: 0.16 })), P.white, -8, 48, 5.6, 0.4));
+  b.at(0, 0, 0, () => b.board(sign('safety', 18, 5, (pen) => pen.ground('#efe8d4').text(here('安全第一', '安全第一', 'SAFETY FIRST'), 9, 2.5, 3.6, '#2c7440', { type: 'heavy', apart: here(0.16, 0.16, 0.04), max: 16.4 })), P.white, -8, 48, 5.6, 0.4));
   b.facing(-Math.PI / 2, x0 - 1, 0, 6);
   scaffold(19, 6, [-19, 0]);
   // the crane: a mast of lattice, a cab, a long arm and a short one with weights
@@ -393,7 +393,7 @@ function buildingSite(): Site {
   const [CX, CZ, TOP] = [27, 14, 156];
   b.block(CONCRETE, CX - 7, CX + 7, 0.5, 3, CZ - 7, CZ + 7);
   lattice(b, CX, CZ, 3, TOP, 3, crane, 3, 20);
-  b.block(crane, CX - 3.6, CX + 3.6, TOP, TOP + 3, CZ - 3.6, CZ + 3.6).block(P.white, CX - 6.6, CX - 2, TOP + 3, TOP + 11, CZ - 3, CZ + 3).block(P.glass, CX - 6.8, CX - 6.4, TOP + 5.4, TOP + 10, CZ - 2.4, CZ + 2.4, false);
+  b.block(crane, CX - 3.6, CX + 3.6, TOP, TOP + 3, CZ - 3.6, CZ + 3.6).block(P.white, CX - 6.6, CX - 2, TOP + 3, TOP + 11, CZ - 3, CZ + 3).block(P.pane, CX - 6.8, CX - 6.4, TOP + 5.4, TOP + 10, CZ - 2.4, CZ + 2.4, false);
   const reach = (from: number, to: number, v: number, high: number): void => {
     const n = Math.round(Math.abs(to - from) / 6);
     const step = (to - from) / n;
@@ -419,7 +419,7 @@ function buildingSite(): Site {
   b.block(fence, -42, 4, 0.5, 12, -1, 0).block(fence, 24, 42, 0.5, 12, -1, 0);
   for (let u = -42; u <= 4; u += 11.5) b.block(P.steel, u - 0.4, u + 0.4, 0.5, 12.6, -1.8, -1, false);
   b.drawn(sign('site', 13, 7, (pen) => {
-    pen.ground('#efe8d4').frame(0.2, 12.8, 0.2, 6.8, 0.25, navy).text(here('建設中', '正在施工'), 6.5, 4.7, 2.4, navy, { type: 'heavy', max: 11 }).text(here('ご迷惑をおかけします', '给您添麻烦了，请谅解'), 6.5, 2.2, 1.05, red, { type: 'round', max: 11.6 });
+    pen.ground('#efe8d4').frame(0.2, 12.8, 0.2, 6.8, 0.25, navy).text(here('建設中', '正在施工', 'NEW FLATS'), 6.5, 4.7, 2.4, navy, { type: 'heavy', max: 11 }).text(here('ご迷惑をおかけします', '给您添麻烦了，请谅解', 'Sorry for the noise'), 6.5, 2.2, 1.05, red, { type: 'round', max: 11.6 });
   }), -30, 3, 0.1);
   // a bar across the gate
   for (let i = 0; i < 5; i++) b.block(paint(i % 2 ? '#3b3a36' : '#e2b238', 'bare'), 4 + i * 4, 8 + i * 4, 7, 8.4, -0.7, -0.3, false);
@@ -503,7 +503,7 @@ function pylon(): Site {
       for (let i = 0; i < 6; i++) b.rod(glass, [s * long, v - 2 - i * 1.3, 0], [s * long, v - 2.7 - i * 1.3, 0], 1, { to: 0.5, sides: 8 });
     }
   }
-  b.board(sign('pylon', 5, 3.4, (pen) => pen.ground('#e2b238').text(here('高圧危険', '高压危险'), 2.5, 2.2, 1.05, '#38332e', { type: 'heavy', max: 4.6 }).text(here('のぼるな', '禁止攀登'), 2.5, 0.9, 0.9, red, { type: 'round', max: 4.6 })), P.white, 0, 8, 16.6, 0.3);
+  b.board(sign('pylon', 5, 3.4, (pen) => pen.ground('#e2b238').text(here('高圧危険', '高压危险', 'DANGER'), 2.5, 2.2, 1.05, '#38332e', { type: 'heavy', max: 4.6 }).text(here('のぼるな', '禁止攀登', 'KEEP OFF'), 2.5, 0.9, 0.9, red, { type: 'round', max: 4.6 })), P.white, 0, 8, 16.6, 0.3);
   b.rod(steel, [-17, 9.4, 17], [17, 9.4, 17], 0.3, { sides: 4 });
   return b;
 }
@@ -519,7 +519,7 @@ function tvTower(): Site {
   b.rect(P.dim, -13, 13, 2, 11, 0.1);
   for (let u = -13; u <= 13; u += 5.2) b.rect(P.white, u - 0.2, u + 0.2, 2, 11, 0.2);
   slidingDoors(b, 0, 9, 10.4, 0.3, P.bronze);
-  b.drawn(sign('tower', 20, 2.6, (pen) => pen.ground('#c65a3a').text(here('ゴブリンタワー', '广播电视塔'), 10, 1.3, 1.9, cream, { type: 'heavy', max: 18.6 })), 0, 12, 0.2);
+  b.drawn(sign('tower', 20, 2.6, (pen) => pen.ground('#c65a3a').text(here('ゴブリンタワー', '广播电视塔', 'GOBLIN TOWER'), 10, 1.3, 1.9, cream, { type: 'heavy', max: 18.6 })), 0, 12, 0.2);
   // six legs swing in to a round shaft: this one has never stood anywhere
   b.facing(Math.PI);
   const at = (v: number): number => 3.4 + 20.6 * Math.exp(-v / 46);

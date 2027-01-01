@@ -3,7 +3,7 @@ import { access, mkdir, readFile, readdir, realpath, stat } from 'node:fs/promis
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { BrowserWindow, type OpenDialogOptions, app, dialog, ipcMain, shell } from 'electron';
 import type { Folder, LayoutOnDisk, Moved } from './bridge.d.ts';
-import { codeOf, create, replace, takeAway, underFreeName } from './files.ts';
+import { codeOf, create, put, takeAway, underFreeName, within } from './files.ts';
 import { choosePlace, placeFor } from './places.ts';
 import { t } from './words.ts';
 
@@ -53,31 +53,16 @@ async function read(): Promise<Folder> {
   }
 }
 
-/** The path of a file in the folder, and never one outside of it. */
-function within(folder: string, name: string): string {
-  if (basename(name) !== name || !/\.json$/i.test(name)) throw new Error(`not the name of a layout: ${name}`);
-  return join(folder, name);
-}
-
-/** Most systems take names for the same that differ only in this. */
-const alike = (a: string, b: string): boolean => a.normalize().toLowerCase() === b.normalize().toLowerCase();
-
 async function write(name: string, text: string, old?: string): Promise<string> {
   const folder = await ready();
-  if (old === undefined) return underFreeName(name, (free) => create(within(folder, free), text));
-  const before = within(folder, old);
-  const got = await underFreeName(name, (free) => (alike(free, old) ? replace(before, text) : create(within(folder, free), text)));
-  if (alike(got, old)) return old;
-  // if it cannot be taken away, it is there twice, which is better than not at all
-  await takeAway(before).catch(() => undefined);
-  return got;
+  return put((one) => within(folder, one, '.json'), name, text, old);
 }
 
 async function remove(name: string): Promise<void> {
   const folder = await ready();
   // a disk that is not there would be taken for a file that is gone
   await access(folder);
-  await takeAway(within(folder, name));
+  await takeAway(within(folder, name, '.json'));
 }
 
 /** The folder that the layouts get if somebody points at one with other things in it. */

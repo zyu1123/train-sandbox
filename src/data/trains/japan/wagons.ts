@@ -24,18 +24,18 @@ export const JAPAN_WAGONS: Wagon[] = [
 
 const BOXES = block('集装箱列车', ['container-0', 'container-1', 'container-2', 'container-3']);
 const MIXED = ranked('混编列车', [
-  ['wamu-brown', 1], ['wamu-brown', 6], ['wamu-blue', 9], ['toki-sheet', 4], ['taki-green', 2], ['taki-blue', 8], ['timber', 3], ['toki-tubes', 7], ['ku-orange', 11], ['seki', 10], ['yo', 5],
-]);
+  ['wamu-brown', 1], ['wamu-brown', 6], ['wamu-blue', 9], ['toki-sheet', 4], ['taki-green', 2], ['taki-blue', 8], ['timber', 3], ['toki-tubes', 7], ['ku-orange', 11], ['seki', 10],
+], ['yo', 5]);
 const OTHERS: MakeUp[] = [
   block('石油列车', ['taki-green', 'taki-green', 'taki-blue']),
   block('运煤列车', ['seki'], 'yo'),
   block('汽车列车', ['ku-orange', 'ku-tricolour']),
   ranked('工程列车', [
-    ['rails', 2], ['rails', 3], ['rails', 7], ['hoki', 1], ['hoki', 4], ['hoki', 5], ['hoki', 8], ['hoki', 9], ['hoki', 10], ['hoki', 11], ['yo', 6],
-  ]),
+    ['rails', 2], ['rails', 3], ['rails', 7], ['hoki', 1], ['hoki', 4], ['hoki', 5], ['hoki', 8], ['hoki', 9], ['hoki', 10], ['hoki', 11],
+  ], ['yo', 6]),
   ranked('军列', [
-    ['army-coach', 3], ['army-stores', 7], ['army-tank', 1], ['army-tank', 4], ['army-carrier', 2], ['army-carrier', 8], ['army-lorry', 5], ['army-lorry', 9], ['army-tank', 10], ['wamu-brown', 11], ['yo', 6],
-  ]),
+    ['army-coach', 3], ['army-stores', 7], ['army-tank', 1], ['army-tank', 4], ['army-carrier', 2], ['army-carrier', 8], ['army-lorry', 5], ['army-lorry', 9], ['army-tank', 10], ['wamu-brown', 11],
+  ], ['yo', 6]),
 ];
 
 /** What the engines of Japan come with, each with that first which it was best known for. */

@@ -4,9 +4,9 @@ import { Assembly, box, rod } from '../../drawing/build';
 import { wash } from '../../drawing/ink';
 import { FacePen } from './pen';
 
-const HEAD_LIT = wash('#fff7dc');
+const HEAD_LIT = wash('#fff7dc', 1, 1);
 const HEAD_DARK = wash('#dedbd0');
-const TAIL_LIT = wash('#ff6a5c');
+const TAIL_LIT = wash('#ff6a5c', 1, 1);
 const TAIL_DARK = wash('#8f2f28');
 
 /** The lamps at a vehicle's front, and those at its rear if it has a cab there too. */
@@ -28,11 +28,54 @@ export function setLamps(body: THREE.Object3D, leading: boolean | null, end: '' 
   }
 }
 
+/** Is there any lamp on a vehicle that could be lit? */
+export const hasLamps = (body: THREE.Object3D): boolean => body.children.some(({ name }) => /^(rear-)?(head|tail)$/.test(name));
+
+/** How far the headlamps of a train light its way, how far down it from the train they are pointed, and the cosine of half the angle of their beam. */
+const [BEAM, AIMED, WIDE] = [520, 330, Math.cos(0.24)];
+
+/** Where the lamps are that this is made of: what is within so many millimetres belongs to one of them. */
+const APART = 3.2;
+function middles({ attributes: { position } }: THREE.BufferGeometry): THREE.Vector3[] {
+  const found: { sum: THREE.Vector3; count: number; first: THREE.Vector3 }[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const at = new THREE.Vector3().fromBufferAttribute(position, i);
+    const own = found.find(({ first }) => first.distanceTo(at) < APART);
+    if (own) {
+      own.sum.add(at);
+      own.count++;
+    } else found.push({ sum: at.clone(), count: 1, first: at });
+  }
+  return found.map(({ sum, count }) => sum.divideScalar(count));
+}
+
+/** What light comes from the lamps of a vehicle that are lit just now, in the numbers of lamplight.ts. */
+export function lampsLit(body: THREE.Object3D, tell: (lamps: readonly number[]) => void): void {
+  for (const mesh of body.children) {
+    if (!(mesh instanceof THREE.Mesh) || (mesh.material !== HEAD_LIT && mesh.material !== TAIL_LIT)) continue;
+    let { lamps } = mesh.userData;
+    if (!lamps) {
+      const way = mesh.name.startsWith('rear-') ? -1 : 1;
+      const all: THREE.Vector3[] = mesh.userData.middles;
+      const share = 1 / Math.sqrt(all.length);
+      lamps = mesh.userData.lamps = all.flatMap(({ x, y, z }) => {
+        const [px, py] = [x + mesh.position.x + way * 0.5, y + mesh.position.y];
+        return mesh.name.endsWith('head')
+          ? [px, py, z, BEAM, px + way * BEAM, py - (py / AIMED) * BEAM, z * 0.5, WIDE, 1.2 * share, 1.08 * share, 0.84 * share, 0.5 * share]
+          : [px, py, z, 24, px, py, z, -1, 0.9 * share, 0.16 * share, 0.1 * share, 0.4 * share];
+      });
+    }
+    tell(lamps);
+  }
+}
+
 /** All the lamps of one name on a vehicle. They are dark until somebody sets them. A hidden one cannot be seen until it is lit. */
 export function lens(name: string, shape: THREE.BufferGeometry, isHidden: boolean): THREE.Mesh {
   const mesh = new THREE.Mesh(shape, name.endsWith('head') ? HEAD_DARK : TAIL_DARK);
   mesh.name = name;
   mesh.userData.hidden = isHidden;
+  // once it is on the graphics card nobody can read any more where its corners are
+  mesh.userData.middles = middles(shape);
   return mesh;
 }
 

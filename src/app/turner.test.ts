@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { type PlacedPiece, buildTopology, portPose, snapPose } from '../core/layout';
 import { pose } from '../core/math';
 import { getDef } from '../core/pieces';
+import { placeTrain } from '../core/train';
 import { stepSim } from './sim';
 import { chosenTrain, useStore } from './store';
 import { saveOf } from './store/saved';
@@ -121,7 +122,7 @@ describe('a whole train', () => {
     // another one comes as near as it can, over the rim but not on the bridge
     s().addTrain('dd51');
     s().setCars(1);
-    s().putTrain({ piece: 'east', path: 0, s: 20 });
+    moving(2).at = placeTrain(s().topo, s().switches, { piece: 'east', path: 0, s: 100 }, moving(2).at.length)!.train;
     expect(moving(2).at.route.map(({ piece }) => piece)).toContain('t');
     s().clickPiece('north', 0, 200);
     expect(turning.size).toBe(0);

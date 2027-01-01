@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type Berth, type NoBerth, type Other, findBerth } from './berth';
 import { type Topology, buildTopology } from './layout';
 import { normAngle, pose } from './math';
+import { getDef } from './pieces';
 import { SAMPLES, sampleById } from './samples';
 import { Track } from './samples/kit';
 import { holdOf, inTheWay } from './traffic';
@@ -120,6 +121,55 @@ describe('a place where somebody points', () => {
     const { train, clear } = found(findBerth(topo, {}, 545, others, { near: { piece: loop.id, path: 0, s: 20 } }));
     expect(clear).toBe(true);
     expect(train.route.some((seg) => seg.piece === loop.id)).toBe(true);
+  });
+
+  it('is further along the same siding if there is no room for it right there', () => {
+    // two sidings side by side that come off a ladder, and a train on the ladder that reaches up to the first straight of one of them
+    const track = new Track();
+    const lead = track.line(pose(0, 0), 'S280*4');
+    const points = track.split('L', lead.end);
+    const siding = track.line(points.off, 'S280*3 END');
+    track.line(points.on, 'S280*3 END');
+    const sidings = buildTopology({ pieces: track.pieces });
+    const [near] = siding.laid;
+    const ladder = [other(sidings, 1, placeTrain(sidings, {}, { piece: points.piece.id, path: 0, s: 130 }, 400)!.train)];
+    const { train, clear } = found(findBerth(sidings, {}, 300, ladder, { near: { piece: near.piece.id, path: 0, s: 10 } }));
+    expect(clear).toBe(true);
+    expect(train.route.map(({ piece }) => piece)).toContain(near.piece.id);
+    expect(inTheWay(sidings, train, ladder.map((o) => o.hold))).toBeNull();
+    // but not beyond the points, nor where a train stands on the very spot
+    expect(findBerth(sidings, {}, 300, ladder, { near: { piece: points.piece.id, path: 0, s: 60 } })).toBe('taken');
+    // and what is free of the siding may be too short, though nothing stands there
+    expect(findBerth(sidings, {}, 1000, ladder, { near: { piece: near.piece.id, path: 0, s: 100 } })).toBe('short');
+  });
+
+  it('is found in a siding that is hardly longer than the train, wherever the buffers are', () => {
+    for (const plan of ['S280 E70', 'E70 S280']) {
+      const track = new Track();
+      if (plan.startsWith('S')) track.line(pose(0, 0), 'S280 END');
+      else {
+        const buffers = track.line(pose(0, 0, Math.PI), 'END').laid[0].piece;
+        track.add('S280', { ...buffers.pose, h: 0 });
+      }
+      const line = buildTopology({ pieces: track.pieces });
+      const long = track.pieces.reduce((sum, { def }) => sum + getDef(def).paths[0].len, 0);
+      expect(findBerth(line, {}, long - 1, []), plan).toMatchObject({ clear: true });
+      expect(findBerth(line, {}, long + 1, []), plan).toBe('short');
+    }
+  });
+
+  it('may be on a line right beside another train, if both are straight and there is room for the two', () => {
+    const table = (apart: number) => {
+      const track = new Track();
+      const [first, second] = [0, apart].map((y) => track.line(pose(0, y), 'S280*3').laid[1].piece.id);
+      const topo = buildTopology({ pieces: track.pieces });
+      const narrow = { ...topo, elbow: 10.4 };
+      const standing = [other(narrow, 1, placeTrain(topo, {}, { piece: first, path: 0, s: 200 }, 400)!.train)];
+      return findBerth(narrow, {}, 400, standing, { near: { piece: second, path: 0, s: 140 } });
+    };
+    expect(table(21)).toMatchObject({ throws: [] });
+    expect(table(24)).toMatchObject({ clear: true });
+    expect(table(20)).toBe('beside');
   });
 
   it('is refused where another train is, and where the track is too short', () => {

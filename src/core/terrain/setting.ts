@@ -4,7 +4,7 @@ import { getDef } from '../pieces';
 import { Cells } from './cells';
 import { HIGHEST, keyOf, tileAt } from './field';
 import { canBeCovered } from './lines';
-import { type AskedOfTile, type Known, type Open, type Tracks, askedAt, askedNow } from './shape';
+import { type AskedOfTile, type Extent, type Known, type Open, type Tracks, askedAt, knownNow } from './shape';
 import type { Stand } from './stands';
 import { REACH, type Way, waysOf } from './ways';
 
@@ -41,12 +41,9 @@ export class Setting {
     return { open: this.open.in(key), roofed: [], gates: [] };
   }
 
-  askedOf(key: number): AskedOfTile | null {
+  askedOf(key: number, ground: Extent): AskedOfTile | null {
     let known = this.tiles.get(key);
-    if (!known) {
-      const tracks = this.tracksIn(key);
-      this.tiles.set(key, (known = { tracks, asked: askedNow(tracks, key, this.before?.tiles.get(key)) }));
-    }
+    if (!known || ground.top > known.top || ground.low < known.low) this.tiles.set(key, (known = knownNow(known?.tracks ?? this.tracksIn(key), key, ground, known ?? this.before?.tiles.get(key))));
     return known.asked;
   }
 

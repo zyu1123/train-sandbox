@@ -1,7 +1,8 @@
 import { isBare } from '../../../core/layout';
 import { sampleById } from '../../../core/samples';
-import { type LayoutFile, type Unreadable, parseFile, tidyName } from '../../../core/save';
+import { type LayoutFile, type SaveData, type Unreadable, parseFile, tidyName } from '../../../core/save';
 import { language, t } from '../../../lang';
+import { broughtBy, ownOn } from '../../own/known';
 import { dropCursor } from '../cursor';
 import { moveFolder } from '../folder';
 import { type Kept, freshName, inOrder, newId, surplus } from '../kept';
@@ -22,6 +23,16 @@ const UNREADABLE: Record<Unreadable, (file: string) => string> = {
 
 /** The day and the time, as the name of a table to which nobody has given one. */
 const today = (time: number): string => new Date(time).toLocaleString(language, { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** What there is to say if there are models on a table that somebody else has brought along, and that are not here. */
+function strangersOn(data: SaveData): string | null {
+  const { trains, things } = ownOn(data);
+  const missing = (ids: string[]): number => ids.filter((id) => !broughtBy(id)).length;
+  const [lost, n] = [missing(trains), missing(things)];
+  if (lost && n) return t('里面有自带的列车和场景，你这里没有：列车先没放上来，场景先用木桩围着位置。向做它的人要 .tsm 文件，拖进窗口，再打开一次这张布局就好了');
+  if (lost) return t('里面有 {n} 种自带的列车，你这里没有，先没放上来。向做它的人要 .tsm 文件，拖进窗口，再打开一次这张布局就好了', { n: lost });
+  return n ? t('里面有 {n} 种自带的场景，你这里没有，先用木桩围着位置。向做它的人要 .tsm 文件，拖进窗口就会换上', { n }) : null;
+}
 
 /** Would nothing be left of the table if it were cleared now? */
 function isUnkept(s: State): boolean {
@@ -121,7 +132,11 @@ export const layouts: Slice<Doings> = (set, get) => {
 
     openKept: (id) => {
       const found = get().kept.find((k) => k.id === id);
-      if (found) putUp(id, found.name, () => tableFrom(found.data));
+      if (!found) return;
+      putUp(id, found.name, () => tableFrom(found.data));
+      const told = strangersOn(found.data);
+      // unless there is something to be saved first
+      if (told && get().toast?.fine) get().notify(told);
     },
 
     renameKept: (id, wanted) => {

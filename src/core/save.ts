@@ -2,7 +2,8 @@ import { BOARD, type Board, LEAST, MOST, depthOf, widthOf } from './board';
 import { type PlacedPiece, type SceneryItem, isSignal } from './layout';
 import { getDef, isPieceId } from './pieces';
 import { contentsOf } from './resize';
-import { isSceneryKind } from './scenery';
+import type { WaySpot } from './roads/course';
+import { getSceneryDef, isSceneryKind } from './scenery';
 import type { Terrain } from './terrain/field';
 import { readTerrain, writeTerrain } from './terrain/save';
 import type { Seg } from './train';
@@ -10,12 +11,13 @@ import type { Seg } from './train';
 /**
  * Version 1 had track only. Version 2 added scenery, version 3 more than one
  * train, version 4 tables of other sizes, version 5 signals, version 6
- * mountains and rivers, and version 7 the track of a second maker, parts made
- * to measure, turntables, and platforms of any size.
+ * mountains and rivers, version 7 the track of a second maker, parts made to
+ * measure, turntables, and platforms of any size, and version 8 trains that
+ * somebody has taken apart and coupled together in another way.
  */
-const SAVE_VERSION = 7;
+const SAVE_VERSION = 8;
 /** A table with nothing of that on it is written down in such a way that the versions before can read it as well. */
-const [WITH_TERRAIN, BEFORE] = [6, 5];
+const [WITH_PARTS, WITH_TERRAIN, BEFORE] = [7, 6, 5];
 
 /** Vehicles that belong together. An empty type means that the save is from when there was only one. */
 interface SavedRake {
@@ -24,7 +26,7 @@ interface SavedRake {
   cars: number;
 }
 
-/** What a train is made of. The version before leaves out the last two, and has a shorter train then. */
+/** What a train is made of. */
 interface SavedSpec extends SavedRake {
   /** The wagons of a goods train, front first. A save from before they could be chosen says only how many there are. */
   load?: readonly string[];
@@ -32,6 +34,8 @@ interface SavedSpec extends SavedRake {
   double?: true;
   /** What is coupled to its rear end. */
   behind?: SavedRake;
+  /** All of it block by block, if it is none of the trains that there are. */
+  row?: readonly string[];
 }
 
 /** A train on the track: its number, where it stood and which way it was to go. */
@@ -86,11 +90,22 @@ function readPiece(v: unknown): PlacedPiece | null {
   return pose && { id: v.id, def: v.def, pose };
 }
 
+/** A road has no more spots than this. */
+const MOST_SPOTS = 500;
+
+function readWay(v: unknown): WaySpot[] | null {
+  if (!Array.isArray(v) || v.length < 2 || v.length > MOST_SPOTS) return null;
+  const way = v.flatMap((spot): WaySpot[] => (isObj(spot) && isNum(spot.x) && isNum(spot.y) ? [{ x: spot.x, y: spot.y, ...(isNum(spot.h) && { h: spot.h }) }] : []));
+  return way.length === v.length ? way : null;
+}
+
 function readScenery(v: unknown): SceneryItem | null {
   if (!isObj(v) || typeof v.id !== 'string' || typeof v.kind !== 'string' || !isSceneryKind(v.kind)) return null;
   const pose = readPose(v.pose);
   const variant = isNum(v.variant) ? Math.min(Math.max(v.variant, 0), 1) : 0.5;
-  return pose && { id: v.id, kind: v.kind, pose, variant };
+  // a road that somebody has drawn is nothing without its spots
+  const way = getSceneryDef(v.kind).drawn ? readWay(v.way) : undefined;
+  return way === null ? null : pose && { id: v.id, kind: v.kind, pose, variant, ...(way && { way }) };
 }
 
 function readRoute(v: unknown): Seg[] | null {
@@ -104,8 +119,8 @@ function readRoute(v: unknown): Seg[] | null {
   return route;
 }
 
-/** No train has more wagons than this. */
-const LONGEST_LOAD = 100;
+/** No train has more wagons than this, nor more blocks. */
+const LONGEST_LOAD = 200;
 
 const readRake = ({ type, livery, cars }: Record<string, unknown>): SavedRake => ({
   type: typeof type === 'string' ? type : '',
@@ -113,14 +128,17 @@ const readRake = ({ type, livery, cars }: Record<string, unknown>): SavedRake =>
   cars: isInt(cars) ? cars : 0,
 });
 
+const readNames = (v: unknown[]): string[] => v.slice(0, LONGEST_LOAD).filter((name) => typeof name === 'string');
+
 function readSpec(v: unknown): SavedSpec {
   const spec = isObj(v) ? v : {};
-  const { load, double, behind } = spec;
+  const { load, double, behind, row } = spec;
   return {
     ...readRake(spec),
-    ...(Array.isArray(load) && { load: load.slice(0, LONGEST_LOAD).filter((model) => typeof model === 'string') }),
+    ...(Array.isArray(load) && { load: readNames(load) }),
     ...(double === true && { double }),
     ...(isObj(behind) && { behind: readRake(behind) }),
+    ...(Array.isArray(row) && { row: readNames(row) }),
   };
 }
 
@@ -218,7 +236,7 @@ const isNewPlatform = ({ kind }: SceneryItem): boolean => /^(platform|island)/.t
 /** All of it as text can hold it, with the number of the version that can read it. */
 function plain({ terrain, ...data }: SaveData, about: object = {}): object {
   const isNew = data.pieces.some(hasNewTrack) || data.scenery.some(isNewPlatform);
-  const version = isNew ? SAVE_VERSION : terrain ? WITH_TERRAIN : BEFORE;
+  const version = data.trains.some(({ spec }) => spec.row) ? SAVE_VERSION : isNew ? WITH_PARTS : terrain ? WITH_TERRAIN : BEFORE;
   return { version, ...about, ...data, ...(terrain && { terrain: writeTerrain(terrain) }) };
 }
 

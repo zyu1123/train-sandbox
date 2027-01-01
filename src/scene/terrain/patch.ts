@@ -30,6 +30,12 @@ const across = new Map<number, number[]>();
 /** The numbers that corners of the ground and of the water have got. */
 const [onGround, onWater] = [new Int32Array(LINE * LINE), new Int32Array(LINE * LINE)];
 
+/** Is what is being worked on just as high as that everywhere? */
+function isAsHigh(heights: Float32Array): boolean {
+  for (let i = 0; i < work.length; i++) if (work[i] !== heights[i]) return false;
+  return true;
+}
+
 export class Patch {
   readonly group = new THREE.Group();
   private mesh: THREE.Mesh | null = null;
@@ -79,7 +85,7 @@ export class Patch {
     if (same) return anew;
     this.tiles = tiles;
     this.fill(ground);
-    if (this.heights && shown === this.shown && work.every((h, i) => h === this.heights![i])) return anew;
+    if (this.heights && shown === this.shown && isAsHigh(this.heights)) return anew;
     this.shown = shown;
     (this.heights ??= new Float32Array(WIDE * WIDE)).set(work);
     return true;

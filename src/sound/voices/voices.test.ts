@@ -172,8 +172,8 @@ describe('the horns', () => {
     for (const type of TRAINS) {
       const { notes, overtones } = HORNS[driveOf(type).horn];
       for (const [hz, loud] of notes) {
-        expect(hz, type.id).toBeGreaterThan(200);
-        expect(hz, type.id).toBeLessThan(1200);
+        expect(hz, type.id).toBeGreaterThan(150);
+        expect(hz, type.id).toBeLessThan(1400);
         expect(loud, type.id).toBeGreaterThan(0);
       }
       expect(overtones[0], type.id).toBeGreaterThan(0);

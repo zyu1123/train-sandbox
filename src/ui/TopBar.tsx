@@ -4,6 +4,7 @@ import { isBare } from '../core/layout';
 import { t } from '../lang';
 import { Settings } from './Settings';
 import { Sound } from './Sound';
+import { Weather } from './Weather';
 
 /** The icon of the application, small: a piece of track on a sheet of old paper with stains of colour. */
 function Logo() {
@@ -25,7 +26,7 @@ const [UNDO, REDO, ALL, KEEP] = /mac/i.test(navigator.platform) ? ['⌘Z', '⇧�
 /** The places on the train to watch from. */
 const ABOARD: { seat: Seat; name: string; title: string }[] = [
   { seat: 'beside', name: t('跟车'), title: t('镜头跟着列车走，拖动绕着看（V）') },
-  { seat: 'cab', name: t('前方'), title: t('从车头往前看（V）') },
+  { seat: 'cab', name: t('前方'), title: t('从车头往前看，拖动左右看（V）') },
 ];
 
 export function TopBar() {
@@ -34,13 +35,14 @@ export function TopBar() {
   const canRedo = useStore((s) => s.future.length > 0);
   const empty = useStore((s) => isBare(s.layout));
   const all = useStore((s) => s.tool.type === 'all');
+  const area = useStore((s) => s.tool.type === 'area');
   const drawer = useStore((s) => s.drawer);
   const layouts = drawer === 'mine' || drawer === 'samples';
   const ledger = drawer === 'list' || drawer === 'check';
   const anyKept = useStore((s) => s.kept.length > 0);
   const seat = useStore((s) => s.seat);
   const onTrack = useStore((s) => s.chosen !== null);
-  const { setMode, undo, redo, takeAll, clearTable, setView, setSeat, admire, toggleDrawer } = useStore.getState();
+  const { setMode, undo, redo, takeArea, takeAll, clearTable, setView, setSeat, admire, toggleDrawer } = useStore.getState();
 
   return (
     <header className="topbar">
@@ -64,6 +66,9 @@ export function TopBar() {
         </button>
         <button className="btn" onClick={redo} disabled={!canRedo} title={t('重做（{keys}）', { keys: REDO })}>
           {t('重做')}
+        </button>
+        <button className="btn" aria-pressed={area} onClick={takeArea} disabled={empty} title={t('拉一个框选中桌上的一片，一起搬动或删除（B）')}>
+          {t('框选')}
         </button>
         <button className="btn" aria-pressed={all} onClick={takeAll} disabled={empty} title={t('把桌上的东西全选，一起搬动（{keys}）', { keys: ALL })}>
           {t('全选')}
@@ -107,6 +112,7 @@ export function TopBar() {
           {t('观景')}
         </button>
         <span className="divider" />
+        <Weather />
         <Settings />
         <Sound />
       </div>

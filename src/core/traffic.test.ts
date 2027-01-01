@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PlacedPiece, type TrackPoint, buildTopology, portKey, portPose, snapPose } from './layout';
+import { type PlacedPiece, type Topology, type TrackPoint, buildTopology, portKey, portPose, snapPose } from './layout';
 import { type Pose, pose } from './math';
 import { getDef } from './pieces';
 import { sampleById } from './samples';
@@ -39,6 +39,43 @@ describe('the track a train is on', () => {
       expect(Math.hypot(behind.x - rear.x, behind.y - rear.y)).toBeLessThan(12);
       expect(Math.hypot(ahead.x - rear.x, ahead.y - rear.y)).toBeGreaterThan(300);
     }
+  });
+});
+
+describe('two lines side by side', () => {
+  /** A straight line, and another one so far beside it that ends in a curve away from it. */
+  const table = (apart: number) => {
+    const { track, topo } = lay((t) => {
+      t.line(pose(0, 0), 'S280*5');
+      t.line(pose(0, apart), 'S280*3 L280');
+    });
+    const on = (n: number, length: number): TrainState => placeTrain(topo, {}, { piece: track.pieces[n].id, path: 0, s: 200 }, length)!.train;
+    return { track, topo, on };
+  };
+  const narrow = (topo: Topology) => ({ ...topo, elbow: 10.4 });
+
+  it('have room for trains that are known to be narrow enough, as far as both are straight', () => {
+    const { topo, on } = table(21);
+    const known = (n: number) => [holdOf(narrow(topo), {}, 1, on(n, 300), 0)];
+    expect(inTheWay(narrow(topo), on(6, 300), known(1))).toBeNull();
+    // it would be as if there were no train of which nothing is known
+    expect(inTheWay(topo, on(6, 300), known(1))).toBe(1);
+    expect(inTheWay(narrow(topo), on(6, 300), [holdOf(topo, {}, 1, on(1, 300), 0)])).toBe(1);
+    // the last 90 mm before the curve are not for two at a time: something swings out there
+    expect(inTheWay(narrow(topo), on(7, 100), known(2))).toBe(1);
+    const way = wayAhead(narrow(topo), {}, on(6, 300), 1, 1000, [holdOf(narrow(topo), {}, 1, on(4, 1200), 0)]);
+    expect(way).toMatchObject({ by: 1, room: expect.closeTo(840 - 90 - 480, 0) });
+    // and with less room between them than they need nobody gets past
+    const close = table(20);
+    expect(inTheWay(narrow(close.topo), close.on(6, 300), [holdOf(narrow(close.topo), {}, 1, close.on(1, 300), 0)])).toBe(1);
+  });
+
+  it('are nothing that is for one train at a time if there is room for any two', () => {
+    const shared = (apart: number): number => {
+      const { track, topo } = table(apart);
+      return sharedAlong(topo, { piece: track.pieces[0], index: 0, path: getDef('S280').paths[0], key: portKey('s1', 0), from: 0, to: 280, x: 0, y: 0, radius: 0 }).length;
+    };
+    expect([22, 24, 30].map(shared)).toEqual([1, 0, 0]);
   });
 });
 

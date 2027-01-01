@@ -182,4 +182,55 @@ describe('what stands on the ground', () => {
     expect(ground.at(0, 0)).toBe(0);
     for (const { x } of ground.tunnels.gates) expect(Math.abs(x)).toBeGreaterThan(70);
   });
+
+  /** Track on a hill, and a hill with a level top under that which is so high. */
+  const up = (z: number) => (track: Track) => track.line(pose(-280, 0, 0, z), 'S280*2');
+  const plateau = (start: number, from = { x: -60, y: 0 }, to = { x: 60, y: 0 }): Terrain | undefined => {
+    let terrain: Terrain | undefined;
+    for (let i = 0; i < 60; i++) terrain = touched(terrain, { brush: 'level', size: 2, from, to, seconds: 0.5, start });
+    return terrain;
+  };
+
+  it('has ground under it as high as the track that it belongs to, whether there is a hill or not', () => {
+    const [crossing, platform] = [{ ...at('crossing', 0, 0), pose: pose(0, 0, Math.PI / 2, 30) }, at('platform', -140, 22.8, 30)];
+    for (const terrain of [plateau(30), undefined]) {
+      const ground = new Ground(table(up(30), terrain, [crossing, platform]));
+      expect([crossing, platform].map((thing) => ground.standing(thing))).toEqual([30, 30]);
+      for (const [x, y] of [[0, 30], [0, -30], [-140, 30], [-180, 24]]) expect(ground.at(x, y)).toBeCloseTo(30, 0);
+      // it goes down from there to the table where there is nothing else
+      expect(ground.at(0, 300)).toBe(0);
+      expect(ground.isLevel).toBe(false);
+    }
+    expect(new Ground(table(through, undefined, [at('crossing', 0, 0), at('platform', -140, 22.8)])).isLevel).toBe(true);
+  });
+
+  it('leads up to a crossing on a hill as far as the hill goes, and on the table however far that is', () => {
+    const road = (y: number): SceneryItem => ({ id: `road${y}`, kind: 'road', pose: pose(0, y, Math.PI / 2), variant: 0 });
+    const ways = [140, 280, 420].map(road);
+    const made = (z: number, lay: (track: Track) => void, terrain?: Terrain): Ground => new Ground(table(lay, terrain, [{ ...at('crossing', 0, 0), pose: pose(0, 0, Math.PI / 2, z) }, ...ways]));
+    const standing = (ground: Ground): number[] => ways.map((way) => Math.round(ground.standing(way)));
+    expect(standing(made(30, up(30), plateau(30, undefined, { x: 0, y: 160 })))).toEqual([30, 0, 0]);
+    // a hill that ends at the crossing leaves them all on the table, and the bank before the first one takes no more room of that than it has to
+    const small = made(30, up(30), plateau(30));
+    expect(standing(small)).toEqual([0, 0, 0]);
+    expect([80, 100, 120].map((y) => Math.round(small.at(0, y)))).toEqual([30, 0, 0]);
+    // where the crossing is on the table none of them goes down into a pit
+    const pit = drawn(undefined, 'dig', 2, 0, 280, 0, 280, 0.5);
+    expect(standing(made(0, through, pit))).toEqual([0, 0, 0]);
+  });
+
+  it('is not piled up round a mast beside a line in the air, and buries no street at the foot of a platform', () => {
+    const mast = { ...at('pole', 70, -18.1), pose: pose(70, -18.1, 0, 30) };
+    const bare = new Ground(table(up(30), undefined, [mast]));
+    expect(bare.standing(mast)).toBe(30);
+    expect(bare.isLevel).toBe(true);
+    // the platform reaches out to 32 mm from the track, and the street begins 20 mm further on
+    const [platform, street] = [at('platform', 0, 22.8, 30), at('road', 0, 69)];
+    const ground = new Ground(table(up(30), undefined, [platform, street]));
+    expect(ground.standing(platform)).toBe(30);
+    expect(ground.at(0, 30)).toBeCloseTo(30, 0);
+    for (const x of [-60, 0, 60]) expect(ground.at(x, 60)).toBe(0);
+    // where there is no street it is a bank like any other
+    expect(new Ground(table(up(30), undefined, [platform])).at(0, 50)).toBeGreaterThan(10);
+  });
 });

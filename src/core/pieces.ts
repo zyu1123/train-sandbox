@@ -25,6 +25,9 @@ export const isStreet = (bed: PieceDef['bed']): boolean => bed === 'paved' || be
 /** Is it a bridge of steel? The track lies on its floor then, without any ballast, and everything on it rings. */
 export const isSteel = ({ frame }: Pick<PieceDef, 'frame'>): boolean => !!frame && !['viaduct', 'tunnel', 'arch'].includes(frame);
 
+/** Is it for the ground only? A hill, a street, a shed or a pit would hang in the air if it were joined to a line above that. */
+export const staysDown = ({ frame, bed, pit, places, shed }: PieceDef): boolean => frame === 'tunnel' || isStreet(bed) || !!(pit || places || shed);
+
 /** The path that has a port of a piece at one of its ends. There may be more than one with points in it: this is the first. */
 export const pathAt = ({ paths }: PieceDef, port: number): PathDef | undefined => paths.find(({ a, b }) => a === port || b === port);
 
@@ -35,7 +38,7 @@ export const runsStraight = ({ paths }: PieceDef, port: number): boolean =>
 // ---------------------------------------------------------------------------
 // Slopes
 
-/** A slope gains one step of TOMIX's piers, 5 mm, in the length of a straight of 140: about 1 in 28. */
+/** Unless somebody wants it otherwise, a slope gains one step of TOMIX's piers, 5 mm, in the length of a straight of 140: about 1 in 28. */
 export const GRADE = 5 / 140;
 
 /** Between the name of a piece and the height it gains, in the name of the same piece on a slope. */
@@ -48,6 +51,9 @@ export const canSlope = ({ kind, frame, bed, pit }: PieceDef): boolean => !frame
 
 /** The same piece lying level, if this is one on a slope. */
 export const levelForm = (def: PieceDef): PieceDef => (def.rise ? getDef(def.id.split(ON_SLOPE)[0]) : def);
+
+/** What a piece gains or loses in height for every millimetre of the way through it. */
+export const steepnessOf = ({ paths: [{ grade }] }: PieceDef): number => Math.abs(grade);
 
 /** The same piece with its far end so much higher than the near one, or lower. It is no part of its own: any plain piece is laid like this on piers of growing height. */
 function tilted(flat: PieceDef, rise: number): PieceDef {
@@ -130,13 +136,14 @@ export const climbing = (flat: PieceDef, via: number, gain: number): PieceDef =>
 /**
  * The piece to lay where the line is to climb (`slope` 1) or to fall (-1) from
  * the height `from` of the end that it joins by its port `via`: the same piece
- * on a slope. It gains a step of the piers in every 140 mm, and less where
- * that would take it above a viaduct or under the table.
+ * on a slope. It gains so much for every millimetre, and less where that would
+ * take it below the `least` or above the `most` that there is: the table, and
+ * a viaduct.
  */
-export function sloped(def: PieceDef, via: number, slope: number, from: number): PieceDef {
+export function sloped(def: PieceDef, via: number, slope: number, from: number, grade = GRADE, { least, most } = { least: 0, most: LEVEL }): PieceDef {
   const flat = levelForm(def);
   if (!slope || !canSlope(flat)) return flat;
-  const gain = Math.min(GRADE * flat.paths[0].len, slope > 0 ? LEVEL - from : from);
+  const gain = Math.min(grade * flat.paths[0].len, LEVEL, slope > 0 ? most - from : from - least);
   return gain < 0.01 ? flat : climbing(flat, via, Math.sign(slope) * gain);
 }
 

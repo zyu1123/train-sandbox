@@ -3,7 +3,7 @@ import { type PlacedPiece, type Trace, canJoin, doMeet, endsOf, nearestOnPiece, 
 import { type Pose, seenFrom } from './math';
 import { nearestOnPath, pathPoseAt } from './path';
 import { SPACING, getDef, isInShed } from './pieces';
-import { pierInWay } from './piers';
+import { type Pier, pierInWay } from './piers';
 
 /** Can a piece of track lie where it is being put? */
 
@@ -150,7 +150,8 @@ function jointInWay(candidate: PlacedPiece, near: readonly PlacedPiece[]): boole
   });
 }
 
-export function trackConflict(candidate: PlacedPiece, others: Iterable<PlacedPiece>): TrackConflict | null {
+/** Why it cannot lie there because of any of `others`, or null if it can. A pier that `isBuried` in a hill is in nobody's way. */
+export function trackConflict(candidate: PlacedPiece, others: Iterable<PlacedPiece>, isBuried?: (pier: Pier) => boolean): TrackConflict | null {
   const mine = pieceTrace(candidate);
   const hill = getDef(candidate.def).cover ?? 0;
   const close: PlacedPiece[] = [];
@@ -167,7 +168,7 @@ export function trackConflict(candidate: PlacedPiece, others: Iterable<PlacedPie
     if (near) return near;
     if ((hill && underHill(candidate, theirs)) || (cover && underHill(other, mine))) return 'hill';
     if (!(getDef(candidate.def).shed && getDef(other.def).shed) && (underRoof(candidate, theirs) || underRoof(other, mine))) return 'overlap';
-    if (pierInWay(candidate, theirs) || pierInWay(other, mine)) return 'pier';
+    if (pierInWay(candidate, theirs, isBuried) || pierInWay(other, mine, isBuried)) return 'pier';
     close.push(other);
   }
   return jointInWay(candidate, close) ? 'overlap' : null;

@@ -3,17 +3,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { type Train, type TrainSpec, powerOf, sim, unitsOf } from '../../app/fleet';
 import { runSim } from '../../app/sim';
-import { useStore } from '../../app/store';
+import { type State, canPick, liftedNow, useStore } from '../../app/store';
 import { turning } from '../../app/turner';
 import type { Topology } from '../../core/layout';
 import { type Pose, compose, pose, seenFrom } from '../../core/math';
 import { Ride } from '../../core/motion';
+import { type Motion, STILL } from '../../core/moving';
 import { getDef } from '../../core/pieces';
 import { type CarPose, type TrainState, carPoses, trainFits } from '../../core/train';
 import { type TrainType, type Unit, mannerOf, trainType } from '../../data/trains';
 import { CLICK_SLOP } from '../crowds';
 import { TRACK, placeAt } from '../drawing/look';
 import { workshop } from '../drawing/workshop';
+import { presses } from '../presses';
 import { prepare } from './bodies';
 import { Exhaust } from './exhaust';
 import { running } from './running';
@@ -65,10 +67,13 @@ interface OnShow {
   model: TrainModel;
   ride: Ride;
   exhaust: Exhaust;
-  travelled: number;
   /** The track that it was last seen on, and where on it, if it stands there and no part of it moves. */
   topo?: Topology;
   still?: TrainState;
+  /** Its couplings had no play in them, because trains were being taken apart. */
+  taut?: boolean;
+  /** How far it has been carried with that track. */
+  aloft?: Motion;
 }
 
 /** The same cars, but only as far round as the bridge is that they stand on, if it turns. */
@@ -80,6 +85,12 @@ function onItsBridge(poses: CarPose[], piece: string, { pieces }: Topology): Car
   const round = (one: Pose): Pose => compose({ ...middle, h: turn.off }, { ...one, ...seenFrom(middle, one.x, one.y) });
   return poses.map((car) => ({ ...car, body: round(car.body), bogies: car.bogies.map(round) }));
 }
+
+/** The same cars, carried along with the track that they stand on. */
+const carriedWith = (poses: CarPose[], way: Motion): CarPose[] => poses.map((car) => ({ ...car, body: compose(way, car.body), bogies: car.bogies.map((one) => compose(way, one)) }));
+
+/** How far somebody has moved the track that a train stands on, and has not put it down yet. */
+const carriedNow = (s: State, id: number): Motion => (s.aloft && liftedNow(s)?.trains.includes(id) ? s.aloft.motion : STILL);
 
 /** One train: its cars where the track takes them, swaying and leaning, and what comes out of its chimneys. */
 function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; smoke: Smoke }) {
@@ -103,24 +114,36 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
   useLayoutEffect(() => {
     if (onShow.current?.topo !== useStore.getState().topo) putAway();
     const [type, units] = [trainType(spec.type), unitsOf(spec)];
-    const cars = prepare(type, units, spec.livery);
+    // what it has been made out of is gone from the table, and nobody is to see that
+    const isFresh = !!sim.get(id)?.fresh;
+    const cars = prepare(type, units, spec.livery, isFresh);
     invalidate();
-    const callOff = workshop.take(() => {
+    const make = (): boolean | 'waiting' => {
       const { done, value } = cars.next();
       if (!done) return value ?? true;
       const model = new TrainModel(type, units, spec.livery);
       model.light(facing.current);
+      model.lightUp();
       putAway();
       const leaning = units.map(({ of }) => mannerOf(of ? trainType(of.type) : type).lean);
-      onShow.current = { spec, type, units, model, ride: new Ride(units, mannerOf(type), leaning), exhaust: new Exhaust(model, smoke), travelled: 0 };
+      const ride = new Ride(units, mannerOf(type), leaning);
+      const { come = 0, fresh } = sim.get(id) ?? {};
+      if (fresh) {
+        ride.part(fresh.behind, fresh.open);
+        delete sim.get(id)!.fresh;
+      }
+      onShow.current = { spec, type, units, model, ride, exhaust: new Exhaust(model, smoke, come) };
       holder.add(model.group);
       return false;
-    }, true);
+    };
+    let more: ReturnType<typeof make> = true;
+    while (isFresh && more === true) more = make();
+    const callOff = more ? workshop.take(make, true) : () => undefined;
     return () => {
       callOff();
       cars.return();
     };
-  }, [holder, smoke, spec, invalidate]);
+  }, [id, holder, smoke, spec, invalidate]);
   const name = `train:${id}`;
   useLayoutEffect(() => () => {
     putAway();
@@ -132,21 +155,23 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
   useFrame((_, dt) => {
     const moving = sim.get(id);
     const train = onShow.current;
-    if (!moving || !train) return;
-    const { at, v, a } = moving;
+    // one that has become another just now is so in the next picture, and until then it stays where it was
+    if (!moving || !train || moving.fresh) return;
+    const { at, v, a, come } = moving;
     const { spec: made, type, units, model, ride, exhaust } = train;
-    const { topo } = useStore.getState();
+    const { topo, shunting: taut } = useStore.getState();
     const carried = turning.has(at.route[0].piece);
-    if (train.still === at && train.topo === topo && !v && !carried) return;
+    const aloft = carriedNow(useStore.getState(), id);
+    if (train.still === at && train.topo === topo && train.aloft === aloft && train.taut === taut && !v && !carried) return;
     const { top, pull, brake } = powerOf(made);
-    train.topo = topo;
-    train.travelled += v * dt;
-    const jostling = ride.couple(v, dt);
-    const poses = onItsBridge(carPoses(topo, at, units, type.gap, ride.closed), at.route[0].piece, topo);
-    const rocking = ride.rock(poses, v / top, a / brake, train.travelled / top, dt);
-    model.place(poses, train.travelled, ride);
-    exhaust.step({ travelled: train.travelled, speed: v, effort: (a * Math.sign(v)) / pull }, dt);
-    running.set(id, { spec: made, units, poses, leans: ride.leans, travelled: train.travelled, axles: model.axles, beat: model.beat });
+    Object.assign(train, { topo, aloft, taut });
+    const jostling = ride.couple(v, dt, taut);
+    const there = onItsBridge(carPoses(topo, at, units, type.gap, ride.closed), at.route[0].piece, topo);
+    const poses = aloft === STILL ? there : carriedWith(there, aloft);
+    const rocking = ride.rock(poses, v / top, a / brake, come / top, dt);
+    model.place(poses, come, ride);
+    exhaust.step({ travelled: come, speed: v, effort: (a * Math.sign(v)) / pull }, dt);
+    running.set(id, { spec: made, units, poses, leans: ride.leans, travelled: come, axles: model.axles, beat: model.beat });
     if (jostling || rocking) invalidate();
     train.still = v || a || carried || jostling || rocking ? undefined : at;
   }, -2);
@@ -162,6 +187,12 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
       },
       onPointerOut: () => {
         if (useStore.getState().hovered === name) hover(null);
+      },
+      // it is in front of the track that it stands on
+      onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+        if (!canPick(useStore.getState())) return;
+        e.stopPropagation();
+        presses.tell(null, e);
       },
       onClick: (e: ThreeEvent<MouseEvent>) => {
         if (e.delta > CLICK_SLOP || !canTake(id)) return;

@@ -1,7 +1,7 @@
 import { GIVES_IF_ASKED, eased, missBy } from '../easing';
 import { type FreePort, JOIN_ANGLE, JOIN_DIST, type Layout, type PlacedPiece, type Topology, doMeet, endsOf, portPose, snapPose } from '../layout';
 import { DEG, type Pose, normAngle, seenFrom } from '../math';
-import { ADAPTER, GRADE, PIECES, type PieceDef, type System, canSlope, drawnOut, getDef, spacingOf } from '../pieces';
+import { ADAPTER, GRADE, PIECES, type PieceDef, type System, canSlope, drawnOut, getDef, spacingOf, steepnessOf } from '../pieces';
 import { type Chain, type Wanted, chainsOf, goIn, lay, sortsFor, straightsOf, wantedId } from './chains';
 import { fitting } from './fitting';
 
@@ -35,6 +35,8 @@ function* leading(topo: Topology, a: FreePort, b: FreePort, [near, askew]: Toler
   const there = seenFrom(a.pose, b.pose.x, b.pose.y);
   const turn = normAngle(b.pose.h + Math.PI - a.pose.h);
   const gain = Math.abs(b.pose.z - a.pose.z) < LEVEL_WITH ? 0 : b.pose.z - a.pose.z;
+  // it may be as steep as the line is on either side of it
+  const steepest = Math.max(GRADE, steepnessOf(from), steepnessOf(to));
   const degrees = Math.round(turn / DEG);
   for (const sort of sortsFor(a.joint, from, to)) {
     const chains = chainsOf(sort);
@@ -44,7 +46,7 @@ function* leading(topo: Topology, a: FreePort, b: FreePort, [near, askew]: Toler
           Math.hypot(end.x - there.x, end.y - there.y) < near &&
           Math.abs(normAngle(end.h - turn)) < askew &&
           (!beside || (openBeside(topo, a, beside * spacingOf(links[0].def)) && openBeside(topo, b, -beside * spacingOf(links[0].def)))) &&
-          (!gain || (links.every(({ def }) => canSlope(def)) && Math.abs(gain) <= GRADE * length + LEVEL_WITH)),
+          (!gain || (links.every(({ def }) => canSlope(def)) && Math.abs(gain) <= steepest * length + LEVEL_WITH)),
       ),
     );
     const off = ({ end }: Chain): number => Math.hypot(end.x - there.x, end.y - there.y);

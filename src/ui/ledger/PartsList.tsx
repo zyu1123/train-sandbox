@@ -76,15 +76,15 @@ function Heading({ title, rows }: { title: string; rows: Group['rows'] }) {
 
 /** What to buy to build this table with real parts. */
 export function PartsList() {
-  const pieces = useStore((s) => s.layout.pieces);
-  const scenery = useStore((s) => s.layout.scenery);
+  const layout = useStore((s) => s.layout);
+  const { pieces } = layout;
   const name = useStore(nameOf);
   const notify = useStore((s) => s.notify);
   const { groups, boxes, makers } = useMemo(() => {
-    const order = orderFor({ pieces, scenery });
+    const order = orderFor(layout);
     const all = groupsOf(order);
     return { groups: all, boxes: boxesOf(order), makers: makersOf(all) };
-  }, [pieces, scenery]);
+  }, [layout]);
   if (!groups.length) return <p className="nothing-kept">{t('桌面上还没有轨道。铺上几块，这里就会列出照着搭要买哪些 TOMIX、KATO 零件，各要几盒。')}</p>;
 
   const copy = (): void =>

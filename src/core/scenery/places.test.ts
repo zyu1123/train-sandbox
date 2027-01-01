@@ -5,6 +5,8 @@ import { type Pose, normAngle, pose } from '../math';
 import {
   LANE,
   PLATFORM_TOP,
+  SCENERY,
+  UPRIGHT,
   floorAt,
   getSceneryDef,
   lanePose,
@@ -57,6 +59,17 @@ describe('what the track runs through', () => {
     expect(through('crossing', [piece('PL541-15', pose())], 70, 0)).toBeNull();
     expect(through('crossing', [piece('S280', pose(0, 0, 0, 55))], 100, 0)).toBeNull();
     expect(through('engine-shed', line, 200, 60)).toBeNull();
+  });
+});
+
+describe('whatever belongs to the track', () => {
+  it('finds a place at a plain line, and leaves the trains their room', () => {
+    for (const def of SCENERY.filter(({ through, trackside }) => through || trackside)) {
+      const tracks = def.through && def.through.at.length > 1 ? pair : line;
+      const at = placeFor(def, { pieces: tracks, scenery: [] }, 280, 10, UPRIGHT);
+      expect(at && why(def.id, at, tracks), def.id).toBeNull();
+      expect(at, def.id).not.toBeNull();
+    }
   });
 });
 

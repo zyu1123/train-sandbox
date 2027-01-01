@@ -36,6 +36,24 @@ export interface LayoutOnDisk {
 /** Where the layouts are now and how many have been taken there, or why they are still where they were. */
 export type Moved = { path: string; count: number } | { trouble: string };
 
+/** It keeps the models that players have brought along, each of them in a file, in a folder of their own. */
+export interface ModelFolder {
+  /** What there was in the folder when the page began, without the shapes: the table may have some of them on it, so it has to know them from the start. */
+  all: readonly ModelOnDisk[];
+  /** Null if the file cannot be read. */
+  read(file: string): Promise<Uint8Array<ArrayBuffer> | null>;
+  /** Write one down, as a layout is written down. */
+  write(name: string, bytes: Uint8Array<ArrayBuffer>, old?: string): Promise<string | null>;
+  remove(file: string): Promise<boolean>;
+  show(): void;
+}
+
+/** Its words as JSON, see src/core/own/bytes.ts. */
+export interface ModelOnDisk {
+  file: string;
+  words: string;
+}
+
 /** It says how much memory it takes up, for the monitor (see src/ui/monitor). */
 export interface MemoryUse {
   /** Bytes that the scripts of the page have in use. */
@@ -57,6 +75,7 @@ export interface Languages {
 
 declare global {
   var layoutFolder: LayoutFolder | undefined;
+  var modelFolder: ModelFolder | undefined;
   var languages: Languages | undefined;
   var memoryUse: MemoryUse | undefined;
 }

@@ -1,5 +1,5 @@
 import { BOARDS_TOP, HALF_LENGTH as LONG, HALF_WIDTH as WIDE, PLATFORM_TOP as TOP, columnsOf, getSceneryDef, handOf, japaneseOf, plainKind } from '../../../core/scenery';
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, lamplit, paint } from '../../drawing/ink';
 import { cider, medicine, milk, spa } from '../kit/adverts';
 import { P, awning, bars, bicycle, posy, sash, vending } from '../kit/parts';
 import { ASPHALT, EAVE, EDGE, FRAME, SLAB, STONE, type Size, WALL, back, canopy, floor, leaf, roof, roofAt, rowsOf, stairs, stairwell } from '../kit/platform';
@@ -14,7 +14,7 @@ import { bins, clock, haltSign, kioskSign, ledSign, lineSign, nameBoard, noEntry
  * of its first track, and is much the same from the second.
  */
 
-const LAMP = paint('#f4e6b0', 'bare');
+const LAMP = lamplit('#f4e6b0');
 const [BLUE, ORANGE] = ['#5a8f9a', '#d98a3a'];
 const SEATS = [ORANGE, BLUE, ORANGE, BLUE];
 
@@ -28,7 +28,7 @@ const bothWays = (b: Site, make: (track: 1 | 2) => void): void => {
 function lamp(b: Site, u: number, w: number, island: boolean): void {
   b.block(P.steel, u - 0.4, u + 0.4, 0, 24, w - 0.4, w + 0.4, false);
   for (const turn of island ? [0, Math.PI] : [0]) {
-    b.at(u, 0, w, () => b.block(P.steel, -0.3, 0.3, 23.4, 24, 0.4, 5.6, false).block(LAMP, -0.9, 0.9, 22.7, 23.4, 2.4, 6.4, false), turn);
+    b.at(u, 0, w, () => b.block(P.steel, -0.3, 0.3, 23.4, 24, 0.4, 5.6, false).block(LAMP, -0.9, 0.9, 22.7, 23.4, 2.4, 6.4, false).shine([0, 22, 4.4], 56), turn);
   }
   plates(b, u, 7.4, w, 0.4);
 }
@@ -61,6 +61,7 @@ function hangings(b: Site, size: Size, track: 1 | 2, at: number): void {
     b.block(LAMP, u - 4, u + 4, EAVE - 0.9, EAVE - 0.4, lamps - 0.35, lamps + 0.35, false);
     for (const x of [u - 3, u + 3]) b.block(FRAME, x - 0.12, x + 0.12, EAVE - 0.4, roofAt(size, lamps) + 0.04, lamps - 0.1, lamps + 0.1, false);
   }
+  b.shine([-60, EAVE - 1.6, lamps], 42, { to: [60, EAVE - 1.6, lamps], strong: 0.8, hue: [1, 0.92, 0.74], air: 0 });
   for (const turn of [0, Math.PI]) b.at(at, 14.6, sign, () => b.drawn(lineSign(track), 0, 0, 0.35), turn);
   b.block(P.dark, at - 12.2, at + 12.2, 14.5, 18.7, sign - 0.3, sign + 0.3, false);
   for (const u of [at - 10, at + 10]) b.block(FRAME, u - 0.15, u + 0.15, 18.7, roofAt(size, sign) + 0.04, sign - 0.15, sign + 0.15, false);
@@ -198,7 +199,7 @@ function gates(b: Site, half: number): void {
   const w = half - BEHIND;
   /** Two boards with a gap between them, which one can look through. */
   const panel = (coat: Paint, u0: number, u1: number, thick: number): void => {
-    b.block(coat, u0, u1, 0.5, 3.4, w - thick, w + thick, false).block(coat, u0, u1, 5.2, 7.4, w - thick, w + thick, false).block(P.glass, u0, u1, 3.4, 5.2, w - 0.12, w + 0.12, false);
+    b.block(coat, u0, u1, 0.5, 3.4, w - thick, w + thick, false).block(coat, u0, u1, 5.2, 7.4, w - thick, w + thick, false).block(P.pane, u0, u1, 3.4, 5.2, w - 0.12, w + 0.12, false);
   };
   for (const middle of [-1.5, -0.5, 0.5, 1.5].map((i) => i * PITCH)) {
     for (const s of [-1, 1]) {
@@ -217,7 +218,7 @@ function gates(b: Site, half: number): void {
 /** What there is behind a new platform: panes of glass as high as a man, with the name on them. */
 function screen(b: Site): void {
   const w = 1 - WIDE;
-  b.block(P.concrete, -LONG, LONG, -0.02, 2.2, w - 0.9, w, false).block(P.glass, -LONG, LONG, 2.2, 13, w - 0.55, w - 0.35).block(P.steel, -LONG, LONG, 13, 13.7, w - 0.8, w - 0.1, false);
+  b.block(P.concrete, -LONG, LONG, -0.02, 2.2, w - 0.9, w, false).block(P.pane, -LONG, LONG, 2.2, 13, w - 0.55, w - 0.35).block(P.steel, -LONG, LONG, 13, 13.7, w - 0.8, w - 0.1, false);
   for (let i = 0; i < 8; i++) b.block(P.steel, i * 17.5 - 61.6, i * 17.5 - 60.9, 2.2, 13, w - 0.75, w - 0.15, false);
   for (const u of [-35, 35]) b.block(P.steel, u - 10.4, u + 10.4, 4.4, 11.6, w - 0.15, w + 0.2, false).drawn(nameBoard(), u, 4.6, w + 0.26, 20.1, 6.7);
 }
@@ -229,10 +230,10 @@ function waitingRoom(b: Site, u: number, deep: number): void {
   for (const turn of [0, Math.PI]) {
     b.at(u, 0, 0, () => {
       // a door in the middle of each side, and seats to its left and right that one sees through the glass
-      b.block(P.steel, -half, half, 0, 1, w - 0.6, w, false).rect(P.glass, 0.5 - half, half - 0.5, 1, 14, w - 0.5).rect(P.white, 0.5 - half, half - 0.5, 6.6, 7.3, w - 0.35);
+      b.block(P.steel, -half, half, 0, 1, w - 0.6, w, false).rect(P.pane, 0.5 - half, half - 0.5, 1, 14, w - 0.5).rect(P.white, 0.5 - half, half - 0.5, 6.6, 7.3, w - 0.35);
       for (const x of [0.3 - half, -9, -3.5, 0, 3.5, 9, half - 0.3]) b.rect(P.steel, x - 0.3, x + 0.3, 1, 14, w - 0.2);
     }, turn);
-    b.at(u, 0, 0, () => b.rect(P.glass, 0.2 - w, w - 0.2, 0, 14, half - 0.5).rect(P.white, 0.2 - w, w - 0.2, 6.6, 7.3, half - 0.35).rect(P.steel, 0.2 - w, w - 0.2, 0, 1, half - 0.2), turn + Math.PI / 2);
+    b.at(u, 0, 0, () => b.rect(P.pane, 0.2 - w, w - 0.2, 0, 14, half - 0.5).rect(P.white, 0.2 - w, w - 0.2, 6.6, 7.3, half - 0.35).rect(P.steel, 0.2 - w, w - 0.2, 0, 1, half - 0.2), turn + Math.PI / 2);
   }
 }
 

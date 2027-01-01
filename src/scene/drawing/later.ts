@@ -37,9 +37,15 @@ export class Later implements Model {
   /** How many are showing it. */
   private users = 0;
 
-  constructor(private readonly make: () => Model) {}
+  /** `meanwhile` is for one that is made of something that has to be brought first. It sees to that, and says what stands in for it until then, or null when it is there. */
+  constructor(
+    private readonly make: () => Model,
+    private readonly meanwhile?: () => Model | null,
+  ) {}
 
   private get made(): Model {
+    const other = this.own ? null : this.meanwhile?.();
+    if (other) return other;
     this.own ??= this.make();
     all.add(this);
     if (!this.users) this.rest();
@@ -54,8 +60,8 @@ export class Later implements Model {
     return this.made.material;
   }
 
-  get missing(): boolean {
-    return !this.own;
+  get missing(): boolean | 'waiting' {
+    return !this.own && (this.meanwhile?.() ? 'waiting' : true);
   }
 
   /** What there is of it, once. */

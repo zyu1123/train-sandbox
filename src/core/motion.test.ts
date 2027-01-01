@@ -70,6 +70,38 @@ describe('couplings', () => {
     expect(ride.closed[2]).toBeCloseTo(0.9);
   });
 
+  it('are drawn taut where trains are taken apart, and stay so', () => {
+    const ride = new Ride(cars(4), manner);
+    // it stands with all its cars run up on the engine
+    for (let v = 200; v > 0; v -= 60 * FRAME) ride.couple(v, FRAME);
+    while (ride.couple(0, FRAME));
+    expect(ride.closed[1]).toBeCloseTo(0.9);
+    let seconds = 0;
+    for (let before = [...ride.closed]; ride.couple(0, FRAME, true); before = [...ride.closed]) {
+      // little by little, and never the other way
+      ride.closed.forEach((closed, i) => expect(before[i] - closed).toBeGreaterThanOrEqual(0));
+      ride.closed.forEach((closed, i) => expect(before[i] - closed).toBeLessThan(0.1));
+      seconds += FRAME;
+    }
+    expect(seconds).toBeGreaterThan(0.2);
+    expect(seconds).toBeLessThan(0.6);
+    expect(ride.closed).toEqual([0, 0, 0, 0]);
+    for (let i = 0; i < 60; i++) ride.couple(-80, FRAME, true);
+    expect(ride.closed).toEqual([0, 0, 0, 0]);
+  });
+
+  it('close up in a moment where two trains have been made one', () => {
+    for (const open of [2.5, -2.5]) {
+      const ride = new Ride(cars(4), { ...manner, slack: 0 });
+      ride.part(2, open);
+      let seconds = 0;
+      while (ride.couple(0, FRAME)) seconds += FRAME;
+      expect(seconds).toBeGreaterThan(0.2);
+      expect(seconds).toBeLessThan(0.9);
+      expect(ride.closed).toEqual([0, 0, 0, 0]);
+    }
+  });
+
   it('do not move at all in a train without play', () => {
     const ride = new Ride(cars(4), { ...manner, slack: 0 });
     for (const v of [50, 120, 60, 0, -70, 0]) for (let i = 0; i < 30; i++) ride.couple(v, FRAME);

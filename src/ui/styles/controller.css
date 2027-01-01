@@ -39,7 +39,7 @@
   left: calc(var(--ledger) + 28px);
 }
 
-/* ---- controller: the trains, the chosen one, and its dial, which is a gauge. It is as wide for one train as for another ---- */
+/* ---- controller: the trains, the chosen one, and its dial, which is a gauge. It is as wide for one train as for five ---- */
 
 .controller {
   display: flex;
@@ -53,6 +53,39 @@
   border-left: var(--rule);
 }
 
+.on-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* wagons that stand somewhere without an engine, by their letters */
+.standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 318px;
+  padding-left: 2px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.standing button {
+  padding: 2px 3px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.standing button:hover .train-number {
+  background: var(--ochre-pale);
+}
+
+.standing button[aria-pressed='true'] .train-number {
+  background: var(--ochre);
+}
+
 /* the trains on the table, three to a row */
 .train-cards {
   display: grid;
@@ -60,6 +93,25 @@
   grid-auto-rows: 47px;
   align-content: start;
   gap: 6px;
+}
+
+/* of a long list so many rows are in sight as there are with twelve trains, and a little of the next one */
+.train-cards[data-long] {
+  max-height: 171px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.train-cards + .add {
+  padding: 5px;
+}
+
+/* or four if there are many, and room for that beside the other parts */
+@container (min-width: 1080px) {
+  .train-cards[data-many] {
+    grid-template-columns: repeat(4, 102px);
+  }
 }
 
 .train-card {
@@ -135,6 +187,11 @@
   place-items: center;
 }
 
+.train-number[data-long] {
+  font-size: 11px;
+  letter-spacing: -0.5px;
+}
+
 .at-hand {
   display: flex;
   flex-direction: column;
@@ -148,6 +205,15 @@
   gap: 6px;
 }
 
+/* with all that can be done with a train that an engine pulls there is less room for each */
+.handling:has(> :nth-child(6)) {
+  gap: 4px;
+}
+
+.handling:has(> :nth-child(6)) > .btn {
+  padding: 0 6px;
+}
+
 .train-name {
   display: flex;
   align-items: center;
@@ -155,6 +221,12 @@
   padding-left: 2px;
   font-size: 17px;
   white-space: nowrap;
+}
+
+/* a train that somebody has brought along may have a name as long as they like */
+.train-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .only-livery {
@@ -359,7 +431,7 @@
 /* without room for all three in a row (CameraRig knows this width too), one stands below the other */
 @container (max-width: 971px) {
   .controller {
-    flex-direction: column;
+    flex-flow: column;
     width: 336px;
   }
 

@@ -12,6 +12,7 @@
 @import './drawers.css';    /* what opens over the table, and the train shed */
 @import './makeup.css';     /* the wagons of a goods train, in the shed */
 @import './layouts.css';    /* the layouts to choose from, and plans of them */
+@import './own.css';        /* the models that players bring along */
 @import './ledger.css';     /* the list of the parts, and what has been found out about the table */
 @import './size.css';       /* the slip for the size of the table */
 @import './monitor.css';    /* what the computer has to do at the moment, for whoever knows the key */

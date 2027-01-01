@@ -5,6 +5,7 @@ import { FOLK, dog, figure, folk } from '../kit/people';
 import { drawing } from '../kit/sheet';
 import { INKS } from '../kit/shell';
 import { type Kinds, Site, type Spot } from '../kit/site';
+import { ROMAN } from '../kit/station';
 import { TOWN } from '../kit/town';
 
 /** Where people go when they have time: the park, the fountain, the camp, and the goblin on the square. */
@@ -39,7 +40,7 @@ function park(): Site {
     b.block(STONE, s * 7.4 - 1.2, s * 7.4 + 1.2, 0.6, 6, 36.8, 39.2);
   }
   b.block(P.hedge, -51.8, 51.8, 0.6, 4.4, -39.2, -36.8);
-  b.board(drawing('park:name', 2, 4.6, (pen) => pen.ground('#6d5138').down(here(`${TOWN}公園`, '人民公园'), 1, 4.4, 1.05, cream, { type: 'clerk', max: 4.1 })), STONE, -7.4, 1, 39.2, 0.1);
+  b.board(drawing('park:name', 2, 4.6, (pen) => pen.ground('#6d5138').down(here(`${TOWN}公園`, '人民公园', 'PARK'), 1, 4.4, 1.05, cream, { type: 'clerk', max: 4.1 })), STONE, -7.4, 1, 39.2, 0.1);
   for (const u of [-2.4, 2.4]) b.rod(P.steel, [u, 0.6, 38], [u, 4.2, 38], 0.5, { sides: 8 }).ball(P.steel, u, 4.2, 38, 0.6);
   // the slide
   const [yellow, blue, crimson] = [paint('#dba63d'), paint('#5a8296'), paint('#c1503c')];
@@ -155,11 +156,11 @@ function fountain(): Site {
 /** The first stationmaster in bronze, with a railwayman's cap, lamp and flag, on a foot of granite: a goblin in Japan, and in China an old man with a moustache. */
 function statue(): Site {
   const b = new Site();
-  const goblin = here(true, false);
+  const goblin = here(true, false, true);
   const [bronze, dark, granite] = [paint('#7f9484'), paint('#65796c'), paint('#a59d92')];
   b.facing(0).block(PAVING, -7.6, 7.6, 0, 0.8, -7.6, 7.6, false).block(granite, -6, 6, 0.8, 2.6, -6, 6).block(granite, -4.4, 4.4, 2.6, 13, -4.4, 4.4).block(granite, -5, 5, 13, 14.2, -5, 5, false);
   b.facing(Math.PI);
-  b.board(drawing('statue:goblin', 6.6, 4.2, (pen) => pen.ground('#5d6a5a').frame(0.15, 6.45, 0.15, 4.05, 0.16, '#d9c98f').text(here('ゴブリン', '老站长'), 3.3, 2.7, 1.35, '#ecdfae', { type: 'heavy', max: 5.8 }).text(here('GOBLIN', 'STATIONMASTER'), 3.3, 1.15, 0.95, '#ecdfae', { type: 'latin', max: 5.8 })), P.bronze, 0, 6, 4.4, 0.3);
+  b.board(drawing('statue:goblin', 6.6, 4.2, (pen) => pen.ground('#5d6a5a').frame(0.15, 6.45, 0.15, 4.05, 0.16, '#d9c98f').text(here('ゴブリン', '老站长', ROMAN), 3.3, 2.7, 1.35, '#ecdfae', { type: 'heavy', max: 5.8 }).text(here('GOBLIN', 'STATIONMASTER', 'STATIONMASTER'), 3.3, 1.15, 0.95, '#ecdfae', { type: 'latin', max: 5.8 })), P.bronze, 0, 6, 4.4, 0.3);
   b.at(0, 14.2, 0, () => {
     for (const s of [-1, 1]) {
       b.ball(dark, s * 1.7, 0.9, 0.7, 1.3, 0.9, 2, { round: 9, rows: 5 }).rod(bronze, [s * 1.5, 1, 0], [s * 1.2, 5.4, 0], 1, { to: 1.3, sides: 8, casts: true });

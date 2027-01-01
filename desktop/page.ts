@@ -6,8 +6,8 @@ import { net, protocol } from 'electron';
 const FOLDER = join(import.meta.dirname, '../dist');
 export const PAGE = 'app://sandbox/index.html';
 
-/** All that the page may load: its own files, and what it draws for itself. Nothing comes from the net. */
-const RULES = "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'";
+/** All that the page may load: its own files, what it draws for itself, and what somebody has given it. Nothing comes from the net. */
+const RULES = "default-src 'self'; connect-src 'self' data: blob:; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'";
 
 // What it keeps, it keeps under this address: with another one everybody would start with an empty table again.
 protocol.registerSchemesAsPrivileged([

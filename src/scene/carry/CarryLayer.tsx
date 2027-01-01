@@ -12,9 +12,10 @@ import { useCrowd } from '../crowds';
 import type { Placed } from '../drawing/crowd';
 import { MAT } from '../drawing/look';
 import { KNOB, LIFT, allWays, disc, under } from '../knobs';
-import { body, buried, markOf } from '../shown/marks';
+import { buried } from '../shown/marks';
 import { ROOM, sightOf } from '../sight';
 import { useGround } from '../terrain/useGround';
+import { tinted } from '../track/lying';
 import { dashesRound } from './frame';
 
 /** The dashes go round everything at such a distance, and are so many pixels wide. */
@@ -47,7 +48,7 @@ function Picked() {
     () =>
       pieces.flatMap((piece): Placed[] => {
         const { id, def, pose } = piece;
-        const on: Placed = { id, pose, model: markOf(`picked over ${def}`, () => body(def), MAT.selected), flat: true };
+        const on: Placed = { id, pose, ...tinted('picked over', def, MAT.selected), flat: true };
         return ground.hidesPiece(piece) ? [on, buried(on)] : [on];
       }),
     [pieces, ground],

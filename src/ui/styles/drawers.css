@@ -104,13 +104,24 @@
 }
 
 .shed-title .train-name {
+  display: block;
+  overflow: hidden;
+  max-width: 330px;
   font-size: 21px;
+  text-overflow: ellipsis;
 }
 
 .shed-about {
   min-height: 2.9em; /* room for two lines, so that the cards below stay where they are */
   margin-top: 3px;
   font-size: 15px;
+}
+
+.shed-note {
+  margin: 8px 4px 10px;
+  color: var(--ink-3);
+  font-size: 14px;
+  text-wrap: pretty;
 }
 
 .chips {
@@ -143,14 +154,10 @@
   margin-bottom: 9px;
 }
 
-/* whose trains, and beside it which of them */
+/* whose trains, and below it which of them */
 .shelves {
-  display: flex;
-  gap: 8px;
-}
-
-.shelves .wide {
-  flex: 1;
+  display: grid;
+  gap: 6px;
 }
 
 .shed .cards {

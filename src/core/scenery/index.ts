@@ -3,5 +3,7 @@ export * from './beside';
 export * from './catalogue';
 export * from './country';
 export * from './ground';
+export * from './own';
+export * from './patches';
 export * from './platforms';
 export * from './places';

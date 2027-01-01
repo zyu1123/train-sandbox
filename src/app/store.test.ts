@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { USUAL } from '../core/gradient';
 import { buildTopology, midOf, nearestOnPiece } from '../core/layout';
 import { compose, pose } from '../core/math';
 import { ADAPTER, getDef } from '../core/pieces';
 import { SAMPLES } from '../core/samples';
 import { Track } from '../core/samples/kit';
+import { parseSave, serializeSave } from '../core/save';
 import { inTheWay } from '../core/traffic';
 import { poseOnRoute, trainFits } from '../core/train';
 import { trainType } from '../data/trains';
 import { MOST_TRAINS, othersThan, sim } from './fleet';
 import { chosenTrain, isBuilding, specAtHand, useStore } from './store';
+import { saveOf, tableFrom } from './store/saved';
 
 const s = () => useStore.getState();
 const own = () => chosenTrain(s())!;
@@ -112,13 +115,38 @@ describe('the trains on the table', () => {
     s().addTrain('ef210');
     expect(own()).toMatchObject({ id: 1, spec: { type: 'ef210' }, throttle: 0, direction: 1 });
     sound();
-    for (const type of ['kiha40', 'e5', '103', 'd51', 'enoden300', 's500']) {
+    for (const type of ['kiha40', 'e5', '103', 'd51', 'enoden300', 's500', 'e235', 'c62', 'e6', 'dd51', '285', 'ef65']) {
       s().addTrain(type);
       sound();
     }
     expect(s().trains.length).toBeGreaterThanOrEqual(4);
     expect(s().trains.length).toBeLessThanOrEqual(MOST_TRAINS);
     expect(said()).toMatch(/最多|腾不出/);
+  });
+
+  it('can be as many as there are numbers of two digits, and are all there again when the table is read back', () => {
+    const lines = Array.from({ length: 102 }, (_, i) => [0, 1].map((n) => ({ def: 'S140', pose: pose(140 * n, 40 * i) }))).flat();
+    s().clearTable();
+    s().setMode('build');
+    s().setBoard({ west: -2400, east: 2400, south: -200, north: 4200 }, true);
+    expect(s().layAll(lines)).toBe(true);
+    for (let i = 0; i < MOST_TRAINS; i++) s().addTrain('kiha40');
+    const ids = () => s().trains.map(({ id }) => id);
+    const all = Array.from({ length: 99 }, (_, i) => i + 1);
+    expect(ids()).toEqual(all);
+    expect(new Set(all.map((id) => moving(id).at.route[0].piece)).size).toBe(99);
+    s().addTrain('kiha40');
+    expect(said()).toMatch(/最多放 99 列车/);
+    expect(ids()).toEqual(all);
+    // whoever comes next gets the number of one that has gone
+    s().removeTrain(50);
+    s().addTrain('kiha40');
+    expect(own().id).toBe(50);
+    expect(ids()).toEqual(all);
+
+    const { trains, chosen } = tableFrom(parseSave(serializeSave(saveOf(s())))!);
+    expect(trains.map(({ id }) => id)).toEqual(all);
+    expect(chosen).toBe(50);
   });
 
   it('get other colours if they are of the same type', () => {
@@ -260,14 +288,18 @@ describe('the wagons of a goods train', () => {
   });
 
   it('are no more than an engine can pull, nor than there is track for', () => {
-    s().setLoad(Array.from({ length: 11 }, () => 'tank'));
-    expect(own().spec.cars).toBe(12);
-    s().setLoad(Array.from({ length: 12 }, () => 'tank'));
-    expect(said()).toMatch('最多 12 节');
-    expect(own().spec.cars).toBe(12);
+    s().setLoad(Array.from({ length: 30 }, () => 'tank'));
+    expect(own().spec.cars).toBe(31);
+    // away from the table there is always room for it
+    s().removeTrain();
+    const most = trainType('df4b').cars.max;
+    s().setLoad(Array.from({ length: most - 1 }, () => 'tank'));
+    expect(s().boxed.cars).toBe(most);
+    s().setLoad(Array.from({ length: most }, () => 'tank'));
+    expect(said()).toMatch(`最多 ${most} 节`);
+    expect(s().boxed.cars).toBe(most);
     // on a single straight there is room for one of them
     const piece = s().layout.pieces.find((p) => p.def === 'S280')!;
-    s().removeTrain();
     useStore.setState({ past: [{ layout: { ...s().layout, pieces: [piece], scenery: [] } }] });
     s().undo();
     s().setLoad(['tank']);
@@ -566,6 +598,7 @@ describe('laying track on a slope', () => {
   beforeEach(() => {
     s().setMode('build');
     s().clearTable();
+    s().setGradient(USUAL);
   });
 
   it('climbs with every click until it is as high as a viaduct, and goes on level from there', () => {
@@ -586,6 +619,47 @@ describe('laying track on a slope', () => {
     expect(s().tool).toMatchObject({ def: 'C317-45', slope: -1 });
     s().undo();
     expect(s().layout.pieces).toHaveLength(6);
+  });
+
+  it('climbs as steeply as somebody wants, and is up there all the sooner', () => {
+    s().pickPart('S140');
+    s().pointerAt(-1100, -250);
+    s().setSlope(1);
+    expect(s().ghost?.piece.def).toBe('S140^5');
+    s().setGradient(100);
+    expect(s().ghost?.piece.def).toBe('S140^14');
+    for (let i = 0; i < 5; i++) s().clickTable(-1100, -250);
+    expect(s().layout.pieces.map((p) => p.def)).toEqual(['S140^14', 'S140^14', 'S140^14', 'S140^13', 'S140']);
+    // the next slope is as steep, whatever is taken in hand for it
+    s().cancel();
+    s().setGradient(66.7);
+    s().pickPart('C280-45');
+    s().pointerAt(-1100, 250);
+    s().setSlope(-1);
+    s().pointerAt(-400, -250);
+    expect(s().ghost).toMatchObject({ snapped: true, piece: { def: 'C280-45^-14.668' } });
+  });
+
+  it('is never so steep that a train could not go over the top, and never next to nothing', () => {
+    s().setGradient(500);
+    expect(s().gradient).toBe(100);
+    s().setGradient(0);
+    expect(s().gradient).toBe(10);
+  });
+
+  it('T makes what closes a gap as steep as the piece in hand', () => {
+    // the other end is 144.5 mm away and lies as much higher as 80 thousandths make on the way there
+    const track = new Track();
+    track.line(pose(-600, 0), 'S280');
+    track.line(pose(-320 + 144.5, 0, 0, 11.56), 'S280');
+    s().layAll(track.pieces);
+    s().pickPart('S140');
+    s().setGradient(80);
+    s().setSlope(1);
+    s().pointerAt(-320, 0);
+    expect(s().ghost).toMatchObject({ snapped: true, piece: { def: 'S140^11.2' }, closing: { pieces: null, cut: [{ def: 'OS144.5^11.56' }] } });
+    s().makeFit();
+    expect(s().topo.freePorts).toHaveLength(2);
   });
 
   it('is not for points, viaducts, bridges or tunnels', () => {

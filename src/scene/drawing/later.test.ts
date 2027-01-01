@@ -41,6 +41,26 @@ describe('models that nobody shows', () => {
     expect(log).toEqual(['a made']);
   });
 
+  it('have something else in their place until there is what they are made of', () => {
+    let isThere = false;
+    const instead = { geometry: new THREE.BufferGeometry(), material: INK };
+    const model = new Later(
+      () => {
+        log.push('made');
+        return { geometry: new THREE.BufferGeometry(), material: INK };
+      },
+      () => (isThere ? null : instead),
+    );
+    all.push(model);
+    expect(model.missing).toBe('waiting');
+    expect(model.geometry).toBe(instead.geometry);
+    expect(log).toEqual([]);
+    isThere = true;
+    expect(model.missing).toBe(true);
+    expect(model.geometry).not.toBe(instead.geometry);
+    expect([model.missing, log]).toEqual([false, ['made']]);
+  });
+
   it('go when they are too many, those first that have been left alone the longest', () => {
     const [a, b, c] = [large('a', 6), large('b', 6), large('c', 6)];
     look(a, b, a, c);

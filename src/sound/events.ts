@@ -1,12 +1,12 @@
-import { type Train, type TrainSpec, sim } from '../app/fleet';
+import { type Train, type TrainSpec, sim, unitsOf } from '../app/fleet';
 import { type State, carryingNow } from '../app/store';
-import { type Layout, type PlacedPiece, type SceneryItem, isBare } from '../core/layout';
-import { compose } from '../core/math';
-import { pathPoseAt } from '../core/path';
+import { type Layout, type PlacedPiece, type SceneryItem, isBare, midOf } from '../core/layout';
+import { compose, pose } from '../core/math';
 import { getDef, isSteel } from '../core/pieces';
 import { type Sort, sortOf } from '../core/scenery';
 import { TILE, type Terrain, columnOf, rowOf } from '../core/terrain/field';
-import { poseOnRoute } from '../core/train';
+import { consistLength, poseOnRoute } from '../core/train';
+import { trainType } from '../data/trains';
 import type { Spot } from './hearing';
 import type { SoundName } from './recipes';
 
@@ -42,11 +42,6 @@ const without = <T extends { id: string }>(list: readonly T[], other: readonly T
   return list.filter(({ id }) => !ids.has(id));
 };
 
-function middleOf({ def, pose }: PlacedPiece): Spot {
-  const [path] = getDef(def).paths;
-  return compose(pose, pathPoseAt(path, path.len / 2));
-}
-
 function laid({ def }: PlacedPiece): SoundName {
   const { frame, kind } = getDef(def);
   if (isSteel({ frame })) return 'laySteel';
@@ -71,12 +66,15 @@ function building(now: Layout, before: Layout): Event[] {
     return [{ name: isBare(now) ? 'sweep' : 'setUp' }];
   }
   const spot = worked(now.terrain, before.terrain);
+  // a road that is drawn goes on being the same one
+  const longer = now.scenery === before.scenery ? undefined : now.scenery.find((item) => item.way && before.scenery.some((old) => old.id === item.id && old.way !== item.way));
   return [
     ...(spot ? [{ name: 'earth', spot } as const] : []),
-    ...takenUp.map((piece): Event => ({ name: 'unlay', spot: middleOf(piece) })),
+    ...takenUp.map((piece): Event => ({ name: 'unlay', spot: midOf(piece) })),
     ...takenAway.map((item): Event => ({ name: 'lift', spot: item.pose })),
-    ...laidDown.map((piece): Event => ({ name: laid(piece), spot: middleOf(piece) })),
+    ...laidDown.map((piece): Event => ({ name: laid(piece), spot: midOf(piece) })),
     ...stoodUp.map((item): Event => ({ name: stood(item), spot: item.pose })),
+    ...(longer ? [{ name: stood(longer), spot: compose(longer.pose, pose(longer.way!.at(-1)!.x, longer.way!.at(-1)!.y)) } as const] : []),
   ];
 }
 
@@ -89,7 +87,18 @@ function placeOf(s: State, id: number): Spot | undefined {
 /** What a train is made up of, whatever it wears. */
 const makeup = ({ cars, load, double, behind }: TrainSpec): string => [cars, load?.join(), double, behind?.type, behind?.cars].join(':');
 
+/** Where something has been coupled, or taken apart: at the rear of the first of the trains that have come of it, or between two vehicles of the only one. Null if nothing has. */
+function jointIn({ trains, topo }: State, before: State): Spot | null {
+  const made = trains.find((train) => !before.trains.includes(train) && sim.get(train.id)?.fresh);
+  if (!made) return null;
+  const { at, fresh } = sim.get(made.id)!;
+  const ahead = unitsOf(made.spec).slice(0, fresh!.behind || undefined);
+  return poseOnRoute(topo, at.route, at.front - consistLength(ahead, trainType(made.spec.type).gap));
+}
+
 function handling(s: State, before: State): Event[] {
+  const joint = jointIn(s, before);
+  if (joint) return [{ name: 'couple', spot: joint }];
   const events: Event[] = [];
   const was = new Map(before.trains.map((t): [number, Train] => [t.id, t]));
   const moved = before.placingTrain && !s.placingTrain ? s.chosen : null;
@@ -116,17 +125,33 @@ function handling(s: State, before: State): Event[] {
   return events;
 }
 
+/** What has been picked up off the table is put down, there or where it was. If there was no room for it, that is heard already. */
+function putDown({ layout, tool, toast }: State, before: State): Event[] {
+  const { tool: old, aloft } = before;
+  if (old.type !== 'lift' || tool.type === 'lift' || !aloft || (toast !== before.toast && !toast?.fine)) return [];
+  const { pieces, items } = layout === before.layout ? old.part : aloft;
+  const [first] = [...pieces, ...items];
+  // it may have been thrown away
+  if (![...layout.pieces, ...layout.scenery].some(({ id }) => id === first.id)) return [];
+  const spot = pieces.length ? midOf(pieces[0]) : items[0].pose;
+  return [{ name: old.picked.length > MANY ? 'layBig' : pieces.length ? laid(pieces[0]) : stood(items[0]), spot }];
+}
+
 /** What is held in the hand, and how. */
-function holding({ tool, ghost }: State, before: State): Event[] {
+function holding({ tool, ghost, aloft }: State, before: State): Event[] {
   const { tool: old } = before;
   if (tool !== old && tool.type !== 'select') {
     if (tool.type === 'place') return [{ name: old.type === 'place' && old.def === tool.def ? 'turn' : 'pick' }];
     if (tool.type === 'terrain' || tool.type === 'all') return [{ name: 'pick' }];
+    if (tool.type === 'area') return old.type === 'select' ? [{ name: 'pick' }] : [];
+    if (tool.type === 'lift') return [old.type === 'lift' ? { name: 'turn' } : { name: tool.part.pieces.length ? 'unlay' : 'lift', spot: tool.grip }];
     if (old.type !== 'scenery' || old.kind !== tool.kind || old.looks !== tool.looks) return [{ name: 'pick' }];
+    if (tool.begun && !old.begun) return [{ name: 'press' }];
     // what comes to hand after one has been put down may look different, which nobody hears
     return tool.rot !== old.rot || tool.turn !== old.turn ? [{ name: 'turn' }] : [];
   }
-  return ghost?.snapped && !ghost.chained && before.ghost && !before.ghost.snapped ? [{ name: 'found', gain: 0.35 }] : [];
+  const isFound = (ghost?.snapped && !ghost.chained && before.ghost && !before.ghost.snapped) || (aloft?.snapped && before.aloft && !before.aloft.snapped);
+  return isFound ? [{ name: 'found', gain: 0.35 }] : [];
 }
 
 /** All that is to be heard of a change, `before` being how things were. */
@@ -144,7 +169,7 @@ export function eventsOf(s: State, before: State): Event[] {
     if (s.switches !== before.switches && s.layout === before.layout) {
       for (const [id, state] of Object.entries(s.switches)) {
         const piece = s.topo.pieces.get(id);
-        if (piece && state !== (before.switches[id] ?? 0)) add({ name: 'points', spot: middleOf(piece) });
+        if (piece && state !== (before.switches[id] ?? 0)) add({ name: 'points', spot: midOf(piece) });
       }
     }
     if (s.held !== before.held && s.layout === before.layout) {
@@ -153,6 +178,7 @@ export function eventsOf(s: State, before: State): Event[] {
     }
     if (s.trains !== before.trains) add(...handling(s, before));
     if (s.toast && !s.toast.fine && s.toast !== before.toast && s.layout === before.layout && s.trains === before.trains && s.waiting === before.waiting) add({ name: 'refuse' });
+    add(...putDown(s, before));
     if (s.mode !== before.mode || s.admiring !== before.admiring) add({ name: 'page' });
     else if (s.drawer !== before.drawer) add({ name: s.drawer ? 'open' : 'close' });
   }

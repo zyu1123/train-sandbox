@@ -2,6 +2,7 @@ import type { Board } from './board';
 import { DEG, type Pose, compose, isAlike, meet, normAngle, pose, seenFrom } from './math';
 import { type PathDef, nearestOnPath, pathPoseAt } from './path';
 import { type PieceDef, type System, getDef } from './pieces';
+import type { WaySpot } from './roads/course';
 import type { Terrain } from './terrain/field';
 
 export interface PlacedPiece {
@@ -19,6 +20,8 @@ export interface SceneryItem {
   pose: Pose;
   /** 0 to 1. Picks among the looks an item of this kind can have: size, colours, storeys. */
   variant: number;
+  /** The spots that a road leads through which somebody has drawn, in the item's own frame. */
+  way?: readonly WaySpot[];
 }
 
 /** Does it stand beside the track and tell the trains whether they may go on? */
@@ -67,6 +70,8 @@ export interface Topology {
   /** The radius of the tightest curve that whoever looks at the track this way can go round, and of the tightest that is not `sharp` to it. All of them unless given: see `trackFor`. */
   least?: number;
   easy?: number;
+  /** How much room whoever looks at the track this way takes up to either side of a straight line. Not known unless given. */
+  elbow?: number;
 }
 
 /**

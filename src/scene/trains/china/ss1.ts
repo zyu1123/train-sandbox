@@ -188,16 +188,16 @@ function marks(kit: Car, livery: Livery, p: Look): void {
     pen.disc(0, 0, 1.5, p.white);
     pen.disc(0, 0, 1.36, RED);
     emblem(pen, 0, 0.02, 0.92, p.white, RED);
-  }, [[front(14.53) + 0.48, 14.53, 0]]);
+  }, [[front(14.53) + 0.52, 14.53, 0]]);
   const [wide, high, y, out] = p.shield;
   signs(kit, new THREE.PlaneGeometry(wide, high), [wide, high], (pen) => {
     pen.fill(-wide / 2, wide / 2, -high / 2, high / 2, RED);
     p.number(pen, livery, 0, 0, 1.4);
-  }, [[front(y) + out + 0.02, y, 0]]);
+  }, [[front(y) + out + 0.05, y, 0]]);
   signs(kit, new THREE.PlaneGeometry(3.15, 1.65), [3.15, 1.65], (pen) => {
     pen.fill(-1.6, 1.6, -0.85, 0.85, '#c6c4b8');
     for (const a of [-1.42, 0.06]) pen.round(a, a + 1.36, -0.68, 0.68, 0.14, '#a19f91');
-  }, [-6.775, 6.775].map((z): Spot => [L / 2 - 0.28, 11.775, z]));
+  }, [-6.775, 6.775].map((z): Spot => [L / 2 - 0.25, 11.775, z]));
 }
 
 /** What stands out from the front: the ledge, rails under the windows, the housings of the lamps, badge and number plate. */
@@ -410,7 +410,7 @@ export function ss1(livery: Livery): Car {
   for (let x = -wide / 2; x < wide / 2; x += 0.3) ribs.fill(x, x + 0.16, y0, y1, p.ridge);
   ribs.quiet(-wide / 2, wide / 2, y0, y1);
   kit.add(paint(p.green), box(L - 2 * 19.05, 5.77, 2 * (HALF + 0.55), 0, 16.185, 0));
-  for (const s of [0, Math.PI]) kit.paste(ribs.canvas, new THREE.PlaneGeometry(wide, y1 - y0).translate(0, (y0 + y1) / 2, HALF + 0.57).rotateY(s));
+  for (const s of [0, Math.PI]) kit.paste(ribs.canvas, new THREE.PlaneGeometry(wide, y1 - y0).translate(0, (y0 + y1) / 2, HALF + 0.6).rotateY(s));
 
   const end = new Assembly();
   trim(end, p);
@@ -428,8 +428,8 @@ export function ss1(livery: Livery): Car {
   for (const [name, turn] of [['', 0], ['rear-', Math.PI]] as const) {
     const lens = (r: number, x: number, y: number, z: number): THREE.BufferGeometry => rod(r, 0.2, 'x', L / 2 + x, y, z, 20).rotateY(turn);
     for (const s of [-1, 1]) {
-      kit.lens(`${name}head`, lens(0.49, -0.24, 11.7, s * 7.45));
-      kit.lens(`${name}tail`, lens(0.49, -0.24, 11.7, s * 6.04));
+      kit.lens(`${name}head`, lens(0.49, -0.2, 11.7, s * 7.45));
+      kit.lens(`${name}tail`, lens(0.49, -0.2, 11.7, s * 6.04));
     }
     kit.lens(`${name}head`, lens(1.02, -1.08, 24.42, 0));
   }

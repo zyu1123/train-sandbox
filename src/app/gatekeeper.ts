@@ -31,7 +31,7 @@ function* takenBy({ id, spec, throttle, direction }: Train, { topo, switches }: 
 
 /** The crossings that are closed now. The same list as before if nothing has changed. */
 export function closedNow(s: Rails & Pick<State, 'layout' | 'trains' | 'closed'>): State['closed'] {
-  const crossings = crossingsOf(s.layout.scenery);
+  const crossings = crossingsOf(s.layout);
   const now = crossings.length ? crossedBy(crossings, s.trains.flatMap((train) => [...takenBy(train, s)])) : [];
   return now.length === s.closed.length && now.every((id, i) => id === s.closed[i]) ? s.closed : now;
 }

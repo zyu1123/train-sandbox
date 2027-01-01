@@ -24,7 +24,7 @@ export const oldTown: Sample = {
     const oil = track.line(points.off, 'S280*4 END');
     const boxes = track.line(points.on, 'S70 R541 S280*3 S140 END');
 
-    const stage = new Stage(track.pieces, 88, { china: true });
+    const stage = new Stage(track.pieces, 88, { region: 'china' });
     const [mainY, loopY, farY, boxesY] = [main.laid[0], loop.laid[1], back.laid[5], boxes.laid[2]].map(({ piece }) => piece.pose.y);
 
     // ---- signals for the way that all the trains go. Those before the station find a train the track that is free.

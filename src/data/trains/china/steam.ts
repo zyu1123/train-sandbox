@@ -1,6 +1,6 @@
-import { hauling } from '../goods';
+import { MOST_WAGONS, hauling } from '../goods';
 import type { TrainType, Unit } from '../kinds';
-import { withCoaches } from './coaches';
+import { MOST_COACHES, withCoaches } from './coaches';
 import { CHINA_WAGONS, mixed } from './wagons';
 
 /** Engines with their tenders, whose lengths are those over the couplers. */
@@ -24,15 +24,15 @@ export const CHINA_STEAM: TrainType[] = [
     scale: 160,
     about: '干线货运的主力，靠五对一米半的动轮拉重车，1956 到 1988 年造了四千七百多台。内蒙古的集通铁路一直用到 2005 年 12 月。',
     gap: 2.4,
-    cars: { min: 2, max: 12, usual: 7 },
+    cars: { min: 2, max: 2 + MOST_WAGONS, usual: 7 },
     liveries: [
       { id: '6200', name: '前进 6200', body: '#36456a', number: 6200 },
       { id: '1043', name: '前进 1043“青年号”', body: '#a83f33', number: 1043, mate: { livery: '6200' } },
     ],
     // the wagons that were about while it was at work
     ...hauling(QJ, 0, CHINA_WAGONS, mixed([
-      ['gondola', 2], ['gondola', 4], ['boxcar', 3], ['boxcar', 7], ['timber', 5], ['tank-black', 6], ['boxcar', 8], ['gondola', 9], ['gondola', 10], ['caboose', 1],
-    ])),
+      ['gondola', 1], ['gondola', 4], ['boxcar', 3], ['boxcar', 7], ['timber', 5], ['tank-black', 6], ['boxcar', 8], ['gondola', 9], ['gondola', 10],
+    ], ['caboose', 2])),
     pairs: { engine: 2, gap: 0 },
   },
   {
@@ -44,11 +44,14 @@ export const CHINA_STEAM: TrainType[] = [
     scale: 160,
     about: '四方机车厂造的客运机车，1958 到 1966 年共 258 台，动轮直径 1.75 米，时速 110 公里。不少零件能和建设型货运机车互换。',
     gap: 2.4,
-    cars: { min: 2, max: 8, usual: 6 },
+    cars: { min: 2, max: 2 + MOST_COACHES, usual: 6 },
     liveries: [
       { id: '1257', name: '人民 1257', body: '#7d6c34', number: 1257 },
       { id: '1091', name: '人民 1091', body: '#3f5a3a', number: 1091 },
     ],
-    units: withCoaches(RM, 0, 22, [['seat', 1], ['seat', 2], ['seat', 4], ['sleeper', 3], ['sleeper', 5], ['seat', 6]]),
+    ...withCoaches(RM, 0, 'green22', [
+      ['seat', 1], ['seat', 2], ['seat', 4], ['seat', 7], ['seat', 9], ['seat', 11], ['seat', 13], ['seat', 15], ['seat', 17], ['seat', 19], ['seat', 21], ['seat', 23],
+      ['sleeper', 3], ['sleeper', 5], ['sleeper', 8], ['sleeper', 10], ['sleeper', 12], ['sleeper', 14], ['sleeper', 16], ['sleeper', 18], ['sleeper', 20], ['sleeper', 22], ['sleeper', 24], ['seat', 6],
+    ]),
   },
 ];

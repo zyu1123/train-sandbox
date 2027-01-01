@@ -295,14 +295,14 @@ function fishingBoat(look: 'white' | 'blue'): Site {
   b.rect(P.dim, -4.2, 4.2, 11.4, 15.8, -1.9);
   for (const u of [-1.4, 1.4]) b.rect(P.white, u - 0.2, u + 0.2, 11.4, 15.8, -1.8);
   for (const s of [-1, 1]) b.at(s * 5, 0, -8, () => b.rect(P.dim, -4, 1, 11.4, 15.6, 0.1).rect(P.bronze, 2, 5, 5, 14.6, 0.1), (s * Math.PI) / 2);
-  b.drawn(drawing(`boat:${look}`, 8, 2, (pen) => pen.ground('#ece6d8').text(look === 'blue' ? here(`第八${TOWN}丸`, '渔 0608') : here(`第三${TOWN}丸`, '渔 0603'), 4, 1, 1.45, look === 'blue' ? INKS.navy : INKS.red, { type: 'brush', max: 7.4 })), 0, 8.6, -1.9);
+  b.drawn(drawing(`boat:${look}`, 8, 2, (pen) => pen.ground('#ece6d8').text(look === 'blue' ? here(`第八${TOWN}丸`, '渔 0608', 'SEAGULL') : here(`第三${TOWN}丸`, '渔 0603', 'MARY ANN'), 4, 1, 1.45, look === 'blue' ? INKS.navy : INKS.red, { type: 'brush', max: 7.4 })), 0, 8.6, -1.9);
   // masts, a row of lamps that lure squid, the flag
   for (const w of [16, -20]) b.rod(P.steel, [0, 4.4, w], [0, w > 0 ? 24 : 27, w], 0.45, { sides: 6, casts: true });
   b.rod(P.iron, [0, 22, 16], [0, 22, -20], 0.16, { sides: 4 });
   for (let i = 0; i < 6; i++) b.rod(P.iron, [0, 22, 11 - i * 5.2], [0, 20.6, 11 - i * 5.2], 0.12, { sides: 3 }).ball(paint('#ecd9a0', 'bare'), 0, 19.4, 11 - i * 5.2, 1.05, 1.3, 1.05, { round: 8, rows: 5 });
   b.rod(P.steel, [0, 27, -20], [0, 33.4, -20], 0.25, { sides: 5 });
   const flag = drawing(`boat-flag:${look}`, 9, 6, (pen) => {
-    pen.ground(look === 'blue' ? '#3f6f8e' : '#c8432f').disc(2.2, 4.4, 1.1, '#e9c14e').text(here('大漁', '丰收'), 5.2, 3, 3, '#f6ecd2', { type: 'brush' });
+    pen.ground(look === 'blue' ? '#3f6f8e' : '#c8432f').disc(2.2, 4.4, 1.1, '#e9c14e').text(here('大漁', '丰收', 'GOOD CATCH'), 5.2, 3, 3, '#f6ecd2', { type: 'brush' });
     for (let i = 0; i < 5; i++) pen.disc(1 + i * 1.8, 0, 0.8, '#f1ead6');
   });
   for (const s of [-1, 1]) b.at(0, 27, -24.9, () => b.drawn(flag, 0, 0, 0.12), (s * Math.PI) / 2);

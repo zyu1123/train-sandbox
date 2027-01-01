@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { type PlacedPiece, buildTopology } from '../../core/layout';
 import { pose } from '../../core/math';
 import { carPoses, consistLength, placeTrain } from '../../core/train';
-import { type TrainType, type Unit, doubled, streamlined, trainType, wagonOf } from '../../data/trains';
+import type { Role } from '../../core/own/model';
+import { type TrainType, type Unit, doubled, roleOf, streamlined, trainType, wagonOf } from '../../data/trains';
+import { type Row, leaderOf, unitsInRow } from '../../data/trains/row';
 import { solidMesh } from '../drawing/build';
 import { INK } from '../drawing/ink';
 import { placeAt } from '../drawing/look';
@@ -28,16 +30,16 @@ const FRONT = { piece: 't4', path: 0, s: 100 };
 const FRONT_X = 840 - 280 * 4 - FRONT.s;
 const topo = buildTopology({ pieces: LINE });
 
-/** The picture of a train, or null while it is being taken. A goods train is shown with its own `load`, if it is given. */
-export function usePortrait(id: string, livery: string, view: Pose, load?: readonly string[], double?: boolean): string | null {
-  return usePicture([id, livery, view, double ? 2 : 1, ...(load ?? [])].join(':'), () => {
+/** The picture of a train, or null while it is being taken. A goods train is shown with its own `load`, if it is given, and one that somebody has coupled together as the `row` that it is. */
+export function usePortrait(id: string, livery: string, view: Pose, load?: readonly string[], double?: boolean, row?: Row): string | null {
+  return usePicture([id, livery, view, double ? 2 : 1, ...(row ?? load ?? [])].join(':'), () => {
     const type = trainType(id);
     const { size, length, from } = POSES[view];
     const span = length(type);
     // as many vehicles as are in the picture
     let room = span * 1.4;
-    const all = type.units(type.cars.usual, load);
-    const units = (double ? doubled(type, all) : all).filter(({ length: long }) => (room -= long) > -long);
+    const all = row ? unitsInRow(row, type, livery) : type.units(type.cars.usual, load);
+    const units = (double ? doubled(type, all) : all).filter(({ length: long, gap = type.gap }) => (room -= long + gap) > -long - gap);
     return { size, sit: () => sit(type, units, livery, span, from) };
   });
 }
@@ -66,6 +68,29 @@ export function useWagonPortrait(id: string, livery: string, model: string, view
     const span = consistLength(units, type.gap);
     const size = view === 'shelf' ? ([264, 116] as const) : ([Math.round(span * RAKE.scale) + ASIDE, RAKE.high] as const);
     return { size, sit: () => sit(type, units, livery, span, view === 'shelf' ? ANGLE : SIDE_ON) };
+  });
+}
+
+/** The picture of one block of a row, straight from the side, and how large it is on the page. */
+export function useBlockPortrait(block: string): { picture: string | null; width: number; height: number } {
+  const { type, livery } = leaderOf([block])!;
+  const units = unitsInRow([block], type, livery);
+  const span = consistLength(units, type.gap);
+  const size = [Math.round(span * RAKE.scale) + ASIDE, RAKE.high] as const;
+  const picture = usePicture(`${block}:block`, () => ({ size, sit: () => sit(type, units, livery, span, SIDE_ON) }));
+  return { picture, width: (span * RAKE.scale) / 2 + ASIDE / 2, height: RAKE.high / 2 };
+}
+
+/** One vehicle from an angle, for whoever is at work on it. */
+const ONE = { size: [580, 178] as const, from: new THREE.Vector3(-0.62, 0.32, 1) };
+
+/** The picture of a part of a train that somebody brings along, by itself: its front is on the left. */
+export function useOwnPortrait(id: string, livery: string, role: Role): string | null {
+  return usePicture(`${id}:${livery}:${role}`, () => {
+    const type = trainType(id);
+    const all = type.units(type.cars.max);
+    const unit = all.find(({ model, turned }) => roleOf(model) === role && !turned) ?? all[0];
+    return { size: ONE.size, sit: () => sit(type, [unit], livery, unit.length, ONE.from) };
   });
 }
 

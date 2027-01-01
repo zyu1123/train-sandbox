@@ -11,7 +11,7 @@ import type { SignPen } from '../kit/pen';
 import { drawing } from '../kit/sheet';
 import { INKS } from '../kit/shell';
 import { type Kinds, Site, type Spot, each } from '../kit/site';
-import { NAME } from '../kit/station';
+import { NAME, ROMAN } from '../kit/station';
 
 /** What a railway puts up along its line, besides stations. */
 
@@ -98,17 +98,18 @@ const LINE_SIGNS: Record<string, () => Site> = {
       for (const turn of [0, Math.PI]) {
         b.at(0, 0, 0, () => {
           b.at(0.4, 7.4, 0.6, () => b.at(2.2, 0, 0, () => b.block(paint('#38332e'), -2.4, 2.4, 0, 1.7, 0, 0.35, false).drawn(plate('up', 4.4, 1.4, (pen) => inkOn(pen.ground('#38332e'), '25', 2.4, 0.7, 1.25, '#f3eddc')), 0, 0.15, 0.4)));
-          b.at(-2.6, 5.2, 0.6, () => b.block(WHITE_POST, -2.4, 2.4, 0, 1.7, 0, 0.35, false).drawn(plate('level', 4.4, 1.4, (pen) => inkOn(pen.ground('#f3eddc'), here('L', '平'), 2, 0.7, 1.25)), 0, 0.15, 0.4));
+          b.at(-2.6, 5.2, 0.6, () => b.block(WHITE_POST, -2.4, 2.4, 0, 1.7, 0, 0.35, false).drawn(plate('level', 4.4, 1.4, (pen) => inkOn(pen.ground('#f3eddc'), here('L', '平', 'L'), 2, 0.7, 1.25)), 0, 0.15, 0.4));
         }, turn);
       }
     }),
-  /** Blow the whistle: a cross in Japan, and in China the word for it. */
+  /** Blow the whistle: a cross in Japan, and elsewhere the word for it, or how it begins. */
   whistle: () =>
     lineSign((b) => {
       b.block(STONE, -1, 1, 0, 0.6, -1, 1, false).rod(P.steel, [0, 0.6, 0], [0, 13.6, 0], 0.35, { sides: 7 });
       b.board(plate('whistle', 4.6, 4.6, (pen) => {
-        pen.ground(here('#e9b93a', '#f3eddc')).frame(0.1, 4.5, 0.1, 4.5, 0.18, '#2e2925');
-        if (here(false, true)) pen.text('鸣', 2.3, 2.3, 3.3, '#2e2925', { type: 'hei' });
+        pen.ground(here('#e9b93a', '#f3eddc', '#f3eddc')).frame(0.1, 4.5, 0.1, 4.5, 0.18, '#2e2925');
+        const word = here(null, '鸣', 'W');
+        if (word) pen.text(word, 2.3, 2.3, 3.3, '#2e2925', { type: 'plain' });
         else for (const s of [-1, 1]) pen.line([[2.3 - 1.3 * s, 1], [2.3 + 1.3 * s, 3.6]], 0.62, '#2e2925');
       }), P.steel, 0, 8.6, 0.3, 0.35);
     }),
@@ -157,7 +158,7 @@ function signalBox(): Site {
   hip(b, tiles, { width: 2 * X, depth: 2 * Z, eave: FLOOR + 21, rise: 9, over: 4 });
   b.rod(P.steel, [11, FLOOR + 26, 3], [11, FLOOR + 35, 3], 0.8, { sides: 7 }).rod(P.steel, [11, FLOOR + 35, 3], [11, FLOOR + 36, 3], 1.4, { to: 0.3, sides: 7 });
   b.facing(Math.PI, 0, 0, -Z);
-  b.board(drawing('sign:box', 17, 3.2, (pen) => pen.ground('#f1ead6').frame(0.12, 16.88, 0.12, 3.08, 0.14, navy).text(here(`${NAME}信号扱所`, '火车站信号楼'), 8.5, 1.6, 1.9, navy, { type: 'plain', max: 15.8 })), trim, 0, FLOOR + 2.6, 0.1, 0.5);
+  b.board(drawing('sign:box', 17, 3.2, (pen) => pen.ground('#f1ead6').frame(0.12, 16.88, 0.12, 3.08, 0.14, navy).text(here(`${NAME}信号扱所`, '火车站信号楼', `${ROMAN} SIGNAL BOX`), 8.5, 1.6, 1.9, navy, { type: 'plain', max: 15.8 })), trim, 0, FLOOR + 2.6, 0.1, 0.5);
   // the stairs climb along its right end
   b.facing(-Math.PI / 2, -X, 0, 0);
   const steps = 11;
@@ -231,7 +232,7 @@ function engineShed(): Site {
       b.block(paint('#6f7f6c', 'ribs'), Math.min(s * (IN + 0.4), s * (X - 0.2)), Math.max(s * (IN + 0.4), s * (X - 0.2)), 1.4, EAVE - 3.4, 0.2, 1.2, false);
       for (const v of [8, 24, 40]) b.rect(trim, Math.min(s * (IN + 0.4), s * (X - 0.2)), Math.max(s * (IN + 0.4), s * (X - 0.2)), v, v + 1, 1.3);
     }
-    b.board(drawing('sign:shed', 14, 3, (pen) => pen.ground('#38332e').text(here(`${NAME}機関区`, '机务段'), 7, 1.5, 1.9, cream, { type: 'plain', max: 13 })), trim, 0, EAVE - 2.7, 0.1, 0.4);
+    b.board(drawing('sign:shed', 14, 3, (pen) => pen.ground('#38332e').text(here(`${NAME}機関区`, '机务段', 'ENGINE SHED'), 7, 1.5, 1.9, cream, { type: 'plain', max: 13 })), trim, 0, EAVE - 2.7, 0.1, 0.4);
   }
   // the pit under the engine is dark, and the floor beside it black with coal
   b.facing(0).block(paint('#6f675b', 'ground'), -IN, -9.6, 0, 0.5, -Z, Z, false).block(paint('#6f675b', 'ground'), 9.6, IN, 0, 0.5, -Z, Z, false);
@@ -312,7 +313,7 @@ function goodsShed(): Site {
   for (const u of [-66, -40, -14, 14, 40, 66]) {
     b.block(trim, u - 0.8, u + 0.8, 0, 24.8, 9.4, 11).rod(trim, [u, 18, 10.2], [Math.min(u + 5, 67), 23.8, 10.2], 0.5, { sides: 4 }).rod(trim, [u, 18, 10.2], [Math.max(u - 5, -67), 23.8, 10.2], 0.5, { sides: 4 });
   }
-  b.board(drawing('sign:goods', 20, 3.6, (pen) => pen.ground('#f1ead6').frame(0.12, 19.88, 0.12, 3.48, 0.14, '#38332e').text(here(`${NAME}貨物取扱所`, '货运营业厅'), 10, 1.8, 2, '#38332e', { type: 'plain', max: 18.4 })), trim, -23, 19.4, 0, 0.8);
+  b.board(drawing('sign:goods', 20, 3.6, (pen) => pen.ground('#f1ead6').frame(0.12, 19.88, 0.12, 3.48, 0.14, '#38332e').text(here(`${NAME}貨物取扱所`, '货运营业厅', 'GOODS OFFICE'), 10, 1.8, 2, '#38332e', { type: 'plain', max: 18.4 })), trim, -23, 19.4, 0, 0.8);
   // what waits: crates, sacks, barrels and a barrow
   for (const [u, w, s, v] of [[-60, 4, 5, 0], [-54.6, 4.4, 4.4, 0], [-58, 4, 4, 5], [28, 4, 5.4, 0], [33.6, 4.6, 4.4, 0]]) b.block(P.crate, u - s / 2, u + s / 2, v, v + s, w - s / 2, w + s / 2);
   for (const [u, v] of [[-31, 0], [-27, 0], [-23, 0], [-29, 2.6], [-25, 2.6], [-27, 5.2]]) b.ball(sack, u, v + 1.4, 4, 2.3, 1.5, 3, { round: 8, rows: 4 });
@@ -332,7 +333,7 @@ function goodsShed(): Site {
 }
 
 const DANGER = () =>
-  drawing('sign:danger', 5, 3.4, (pen) => pen.ground('#efc33c').frame(0.1, 4.9, 0.1, 3.3, 0.16, '#38332e').text(here('高圧危険', '高压危险'), 2.5, 1.05, 1.05, '#38332e', { type: 'plain', max: 4.4 }).poly([[2.7, 3.1], [2, 2.2], [2.45, 2.2], [2.2, 1.6], [3, 2.45], [2.55, 2.45]], red));
+  drawing('sign:danger', 5, 3.4, (pen) => pen.ground('#efc33c').frame(0.1, 4.9, 0.1, 3.3, 0.16, '#38332e').text(here('高圧危険', '高压危险', 'DANGER'), 2.5, 1.05, 1.05, '#38332e', { type: 'plain', max: 4.4 }).poly([[2.7, 3.1], [2, 2.2], [2.45, 2.2], [2.2, 1.6], [3, 2.45], [2.55, 2.45]], red));
 
 /** Here the current is made fit for the wire over the track. */
 function substation(): Site {
@@ -352,7 +353,7 @@ function substation(): Site {
   b.facing(Math.PI, 24.5, 0, -2);
   b.rect(P.bronze, -3, 3, 0.6, 14, 0.15).rect(P.dim, -2.2, 2.2, 8, 13, 0.25);
   for (const u of [-8.6, 8.6]) b.rect(P.steel, u - 2.6, u + 2.6, 9, 14, 0.15).rect(P.dim, u - 2.2, u + 2.2, 9.4, 13.6, 0.25);
-  b.drawn(drawing('sign:substation', 16, 2.4, (pen) => pen.ground('#d8ceb4').text(here(`${NAME}変電所`, '牵引变电所'), 8, 1.2, 1.7, '#3f4a46', { type: 'plain', max: 15 })), 0, 16.4, 0.1);
+  b.drawn(drawing('sign:substation', 16, 2.4, (pen) => pen.ground('#d8ceb4').text(here(`${NAME}変電所`, '牵引变电所', 'SUBSTATION'), 8, 1.2, 1.7, '#3f4a46', { type: 'plain', max: 15 })), 0, 16.4, 0.1);
   b.facing(-Math.PI / 2, 12, 0, 10);
   airCon(b, 4, 2, 0.2);
   sash(b, -5, 8, 6, 5);
@@ -432,12 +433,12 @@ function gantry(): Site {
   for (const z of [-12, 12]) b.block(coat, -74, 74, BEAM, BEAM + 8.6, z - 2, z + 2).block(dark, -74, 74, BEAM + 8.6, BEAM + 9.4, z - 0.6, z + 0.6, false);
   for (const x of [-73, 73]) b.block(coat, x - 1.6, x + 1.6, BEAM + 1, BEAM + 7, -10, 10);
   b.facing(Math.PI, 0, BEAM, -14);
-  b.drawn(drawing('gantry:name', 34, 5, (pen) => pen.ground('#d0923a').text(here(`${NAME}貨物駅`, '火车站货场'), 12, 2.5, 3.4, '#3b2c1c', { type: 'plain', max: 21 }).text('30.5t', 28.6, 2.5, 3, '#3b2c1c', { type: 'latin' }), 10), 0, 1.8, 0.1);
+  b.drawn(drawing('gantry:name', 34, 5, (pen) => pen.ground('#d0923a').text(here(`${NAME}貨物駅`, '火车站货场', 'FREIGHT YARD'), 12, 2.5, 3.4, '#3b2c1c', { type: 'plain', max: 21 }).text('30.5t', 28.6, 2.5, 3, '#3b2c1c', { type: 'latin' }), 10), 0, 1.8, 0.1);
   b.facing(0);
   // the trolley with the driver under it, and a box on its ropes
   const at = 22;
   b.block(paint('#c9c2b0'), at - 11, at + 11, BEAM + 10, BEAM + 17, -9, 9).block(dark, at - 12, at + 12, BEAM + 9, BEAM + 10, -13, 13).block(paint('#8d9a8e', 'ribs'), at - 11.6, at + 11.6, BEAM + 17, BEAM + 18.2, -9.6, 9.6, false);
-  b.block(P.ivory, at + 13, at + 20, BEAM - 8, BEAM + 1, -5, 3).block(P.glass, at + 13.6, at + 19.4, BEAM - 6.6, BEAM - 1, -5.2, 3.2, false).block(dark, at + 12, at + 21, BEAM + 9, BEAM + 10, -5, 3, false);
+  b.block(P.ivory, at + 13, at + 20, BEAM - 8, BEAM + 1, -5, 3).block(P.pane, at + 13.6, at + 19.4, BEAM - 6.6, BEAM - 1, -5.2, 3.2, false).block(dark, at + 12, at + 21, BEAM + 9, BEAM + 10, -5, 3, false);
   for (const x of [13.4, 19.6]) for (const z of [-4.6, 2.6]) b.block(dark, at + x - 0.4, at + x + 0.4, BEAM + 1, BEAM + 9, z - 0.4, z + 0.4, false);
   const lift = 24;
   for (const x of [-7, 7]) for (const z of [-5, 5]) b.rod(P.dark, [at + x, BEAM + 9, z], [at + x, lift + 20, z], 0.2, { sides: 3, open: true }).block(dark, at + x - 0.6, at + x + 0.6, lift + 17.4, lift + 18.6, z - 0.6, z + 0.6, false);
@@ -456,7 +457,7 @@ function trackHut(): Site {
   b.facing(Math.PI, -2.7, 0, -3);
   b.rect(trim, -5.6, 0.2, 0.6, 14.6, 0.15).rect(paint('#6b7f6d', 'ribs'), -5, -0.4, 0.8, 14, 0.25);
   sash(b, 4, 6.4, 5, 5, { frame: trim, inside: 'one' });
-  b.drawn(drawing('sign:hut', 5, 1.5, (pen) => pen.ground('#f1ead6').text(here('保線詰所', '养路工区'), 2.5, 0.75, 1, '#38332e', { type: 'plain', max: 4.6 })), 3.9, 13, 0.3);
+  b.drawn(drawing('sign:hut', 5, 1.5, (pen) => pen.ground('#f1ead6').text(here('保線詰所', '养路工区', 'TRACK GANG'), 2.5, 0.75, 1, '#38332e', { type: 'plain', max: 4.6 })), 3.9, 13, 0.3);
   // shovels lean on the wall, sleepers and a rail lie ready, and a trolley stands on its end
   b.facing(0);
   for (const [x, lean] of [[6.6, 0], [8, 0.4]]) b.rod(P.timber, [x, 0.6, -2 + lean], [5.8, 11, 0.4 + lean], 0.22, { sides: 4 });

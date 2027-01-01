@@ -1,0 +1,244 @@
+/* ---- models that players bring along: the drawer in which something is made of them, and their places in the shed and in the parts box ---- */
+
+.drawer.own {
+  width: min(622px, calc(100% - 28px));
+}
+
+.own .drawer-body > .segmented {
+  margin-top: 7px;
+}
+
+/* the picture stays where it is, whatever is being changed below it */
+.own-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-bottom: 1px;
+  background: var(--paper);
+}
+
+.own-picture {
+  position: relative;
+  aspect-ratio: 580 / 178;
+}
+
+.own-doing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 0 40px;
+  background: rgba(224, 210, 174, 0.72);
+  font-size: 16px;
+  text-align: center;
+}
+
+.own-empty {
+  display: grid;
+  gap: 13px;
+  padding: 20px 12px 10px;
+  font-size: 15.5px;
+  text-align: center;
+}
+
+.own-begin {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+
+.own-wait {
+  padding: 14px 0;
+  font-size: 17px;
+}
+
+.own-warning {
+  margin: 5px 4px 0;
+  color: var(--warn);
+  font-size: 14px;
+}
+
+.own-note {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+/* what is said about it: its name on the left, and beside it what there is to choose from */
+.own-line {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.own-name {
+  padding-left: 4px;
+  font-size: 15px;
+  line-height: 30px;
+}
+
+.own-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  min-width: 0;
+  min-height: 30px;
+}
+
+.own-choice .segmented button {
+  padding: 2px 12px;
+}
+
+.own-choice .figure {
+  grid-template-columns: auto 26px 62px 26px auto;
+  margin: 0;
+}
+
+.own-choice .figure.bare {
+  grid-template-columns: 26px 62px 26px auto;
+}
+
+.own-choice > :is(input[type='text'], textarea, select) {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: var(--rule);
+  border-radius: var(--corner);
+  background: var(--paper-light);
+  color: var(--ink);
+  font: 15px/1.4 var(--hand);
+  user-select: text;
+}
+
+.own-choice > textarea {
+  resize: none;
+}
+
+.own-choice ::placeholder {
+  color: var(--ink-3);
+  opacity: 0.75;
+}
+
+/* the list of all the types, on paper as well */
+.own-choice > select {
+  flex: 0 1 300px;
+  appearance: base-select;
+  cursor: pointer;
+}
+
+.own-choice > select::picker(select) {
+  appearance: base-select;
+  max-height: 340px;
+  padding: 4px;
+  border: var(--line);
+  border-radius: var(--corner);
+  background: var(--paper-light);
+  color: var(--ink);
+  font: 15px/1.4 var(--hand);
+}
+
+.own-choice > select::picker-icon {
+  color: var(--ink-3);
+}
+
+.own-choice optgroup {
+  color: var(--ink-3);
+  font-size: 13.5px;
+}
+
+.own-choice option {
+  padding: 2px 10px;
+  border-radius: 3px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.own-choice option:is(:hover, :focus) {
+  outline: none;
+  background: var(--ochre-pale);
+}
+
+.own-choice option:checked {
+  background: var(--ochre);
+}
+
+.own-choice option::checkmark {
+  display: none;
+}
+
+.own-paint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+.own-paint input {
+  width: 34px;
+  height: 26px;
+  padding: 0;
+  border: var(--rule);
+  border-radius: var(--corner);
+  background: none;
+  cursor: pointer;
+}
+
+.own-paint input::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.own-paint input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 2px;
+}
+
+.own-files {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 9px 0 0 82px;
+}
+
+.own-words {
+  margin-top: 11px;
+  padding-top: 3px;
+  border-top: 1.3px dashed var(--ink);
+}
+
+.own-end {
+  display: flex;
+  gap: 10px;
+  margin: 13px 0 4px 82px;
+}
+
+/* the first place among one's own is for the next one */
+.add-own {
+  display: grid;
+  place-content: center;
+  color: var(--ink-3);
+  font-size: 30px;
+}
+
+.shed .own-cards {
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+}
+
+.own-cards .card-tools {
+  flex-wrap: wrap;
+}
+
+/* two lines of a name are enough to know it by */
+.own-cards .card-open .card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.parts > .card-tools {
+  margin: 0 4px 4px;
+}

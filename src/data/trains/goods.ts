@@ -1,13 +1,14 @@
-import type { TrainType, Unit } from './kinds';
+import { type TrainType, type Unit, lastOne } from './kinds';
 
 /**
- * What a goods train is made up of: an engine, and behind it whatever wagons
- * anybody likes. The wagons of a train are written down as the names of their
- * models, front first, and that list is its load.
+ * What a train behind an engine is made up of: whatever goods wagons anybody
+ * likes, or coaches, which are made up in the same way. The wagons of a train
+ * are written down as the names of their models, front first, and that list is
+ * its load.
  */
 
-/** Where in the shed a kind of wagon is found. */
-export const SIDINGS = ['货车', '军列'] as const;
+/** Where in the shed a kind of wagon is found. Coaches are sorted by their colour. */
+export const SIDINGS = ['货车', '军列', '绿皮', '红皮', '蓝皮', '蓝白'] as const;
 export type Siding = (typeof SIDINGS)[number];
 
 /** A kind of wagon that can be coupled on. */
@@ -22,6 +23,8 @@ export interface Wagon {
   shape: Omit<Unit, 'model'> & { gap: number };
   /** It is the van that closes a train: what is coupled on later goes in front of it. */
   closes?: true;
+  /** It has tail lamps, which are on where it is the last of a train. There is another model of it for that. */
+  lamps?: true;
 }
 
 /** A way to make up a whole train, as there really are: the load of a train of so many wagons. */
@@ -31,8 +34,10 @@ export interface MakeUp {
 }
 
 export interface Goods {
-  /** The engine, with its tender or its other half. */
+  /** The engine, with its tender or its other half, or with a second one. */
   engine: readonly Unit[];
+  /** The gap that two of these would leave between them. */
+  gap: number;
   wagons: readonly Wagon[];
   /** The first one is what the train comes with. */
   makeUps: readonly MakeUp[];
@@ -40,27 +45,32 @@ export interface Goods {
 
 export const wagonOf = ({ wagons }: Goods, model: string): Wagon | undefined => wagons.find(({ models }) => models.includes(model));
 
+/** The gap between two vehicles, each of which would leave another one to its own like. */
+export const halfway = (a: number, b: number): number => +((a + b) / 2).toFixed(3);
+
 /** The engine with a load behind it. Any two vehicles meet half way between what each of them would leave to its own like. */
 function coupled(engine: readonly Unit[], gap: number, load: readonly (Wagon['shape'] & Unit)[]): Unit[] {
   if (!load.length) return [...engine];
-  const between = (a: number, b: number): number => +((a + b) / 2).toFixed(3);
   return [
     ...engine.slice(0, -1),
-    { ...engine[engine.length - 1], gap: between(gap, load[0].gap) },
-    ...load.map((unit, i) => (i + 1 < load.length ? { ...unit, gap: between(unit.gap, load[i + 1].gap) } : unit)),
+    { ...engine[engine.length - 1], gap: halfway(gap, load[0].gap) },
+    ...load.map((unit, i) => (i + 1 < load.length ? { ...unit, gap: halfway(unit.gap, load[i + 1].gap) } : unit)),
   ];
 }
 
-/** A type that hauls goods. `gap` is what two of its engines would leave between them. */
+/** A type that hauls goods or coaches. `gap` is what two of its engines would leave between them. */
 export function hauling(engine: readonly Unit[], gap: number, wagons: readonly Wagon[], makeUps: readonly MakeUp[]): Pick<TrainType, 'goods' | 'units'> {
-  const goods: Goods = { engine, wagons, makeUps };
+  const goods: Goods = { engine, gap, wagons, makeUps };
   return {
     goods,
     units: (count, load = makeUps[0].load(count - engine.length)) =>
-      coupled(engine, gap, load.flatMap((model) => {
+      coupled(engine, gap, load.flatMap((model, i): (Wagon['shape'] & Unit)[] => {
         const wagon = wagonOf(goods, model);
+        if (!wagon) return [];
+        const { shape, closes, lamps } = wagon;
         // the one that closes the train has its platform and its lamps at the rear
-        return wagon ? [{ model, ...wagon.shape, ...(wagon.closes && { turned: true }) }] : [];
+        const unit = { model, ...shape, ...(closes && { turned: true }) };
+        return [lamps && i === load.length - 1 ? { ...unit, ...lastOne(unit) } : unit];
       })),
   };
 }
@@ -74,11 +84,31 @@ export const block = (name: string, models: readonly string[], van?: string): Ma
   load: (count) => Array.from({ length: count }, (_, i) => (van && i && i === count - 1 ? van : models[i % models.length])),
 });
 
-/** Wagons in the order that they run in. The number says which of them come first where there is only room for a few. */
-export const ranked = (name: string, order: readonly (readonly [model: string, rank: number])[]): MakeUp => ({
-  name,
-  load: (count) => order.filter(([, rank]) => rank <= count).map(([model]) => model),
-});
+/** The most wagons that an engine can have behind it, which is more than any of them had. */
+export const MOST_WAGONS = 120;
+
+/** A wagon, and how soon it is there. */
+export type Ranked = readonly [model: string, rank: number];
+
+/**
+ * Wagons in the order that they run in. The number says which of them come
+ * first where there is only room for a few. A longer train has all of them
+ * again and again, and in front of those the few that there is still room for.
+ * The van is the last of any that is long enough to have one.
+ */
+export function ranked(name: string, order: readonly Ranked[], van?: Ranked): MakeUp {
+  const ranks = order.map(([, rank]) => rank).sort((a, b) => a - b);
+  return {
+    name,
+    load: (count) => {
+      const closing = van && van[1] <= count ? [van] : [];
+      const wagons = count - closing.length;
+      const times = Math.max(Math.ceil(wagons / order.length) - 1, 0);
+      const few = order.filter(([, rank]) => rank <= ranks[wagons - times * order.length - 1]);
+      return [...few, ...Array.from({ length: times }, () => order).flat(), ...closing].map(([model]) => model);
+    },
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Changing one

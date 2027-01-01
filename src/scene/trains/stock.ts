@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { Livery } from '../../data/trains';
+import { type Livery, isEngine } from '../../data/trains';
 import type { BogieStyle, Car } from './kit';
 
 /** Where smoke or steam leaves a vehicle, in its own frame. */
@@ -16,7 +16,7 @@ export interface Stack {
 /** How the vehicles of a type are built and what they run on, for each of the kinds that the type's units name. */
 export interface Stock {
   body(kind: string, livery: Livery): THREE.Group;
-  /** The kinds that have the same drawings on them as another one, which is named here: what tells them apart is on the roof, under the floor, or a lamp. */
+  /** The kinds that have the same drawings on them as another one, which is named here: what tells them apart is on the roof or under the floor. */
   alike?: Readonly<Record<string, string>>;
   /** The front bogie, the rear bogie, then any other trucks. Null where the wheels belong to the body. */
   trucks(kind: string, liveryId: string): (BogieStyle | null)[];
@@ -38,16 +38,13 @@ export const set = (build: (kind: string, livery: Livery) => Car, bogie: BogieSt
 /** An engine on trucks of its own. */
 export const engine = (build: (livery: Livery) => Car, under: BogieStyle[]): Stock => ({ body: (_kind, livery) => build(livery).body(), trucks: () => under });
 
-/** Whether a kind of vehicle is an engine or a part of one. */
-const leads = (kind: string): boolean => /^(engine|second|tender|half)/.test(kind);
-
 /** The same engine with something to pull, and what that runs on. */
 export const pulling = (first: Stock, load: (kind: string, livery: Livery) => Car, under: (kind: string) => BogieStyle): Stock => ({
   ...first,
-  body: (kind, livery) => (leads(kind) ? first.body(kind, livery) : load(kind, livery).body()),
-  trucks: (kind, liveryId) => (leads(kind) ? first.trucks(kind, liveryId) : [under(kind), under(kind)]),
+  body: (kind, livery) => (isEngine(kind) ? first.body(kind, livery) : load(kind, livery).body()),
+  trucks: (kind, liveryId) => (isEngine(kind) ? first.trucks(kind, liveryId) : [under(kind), under(kind)]),
   // only the engine has exhausts
-  stacks: (kind) => (leads(kind) ? (first.stacks?.(kind) ?? []) : []),
+  stacks: (kind) => (isEngine(kind) ? (first.stacks?.(kind) ?? []) : []),
 });
 
 /** The exhausts of a diesel, which are the same on every trip of the engine. */

@@ -10,7 +10,7 @@ const goesWith = ({ couples }: TrainType, livery: string, other: TrainType): boo
 export const canCouple = (front: TrainType, livery: string, rear: TrainType, its: string): boolean => goesWith(front, livery, rear) && goesWith(rear, its, front);
 
 /** A whole train the other way round. Every gap stays between the two vehicles that it was between. */
-const about = (units: readonly Unit[]): Unit[] => units.map((unit, i): Unit => ({ ...turnRound(unit), gap: units[i - 1]?.gap })).reverse();
+export const turnedAbout = (units: readonly Unit[]): Unit[] => units.map((unit, i): Unit => ({ ...turnRound(unit), gap: units[i - 1]?.gap })).reverse();
 
 /** A vehicle with the cover off the coupler at one of its ends, or whatever else is opened there. */
 function opened(unit: Unit, { nose, opens }: Coupling, end: 'lead' | 'trail'): Unit {
@@ -34,7 +34,7 @@ interface Part {
 export function joined(front: Part, rear: Part): Unit[] {
   const [one, other] = [front.type.couples, rear.type.couples];
   if (!one || !other) return [...front.units];
-  const [first, second] = [one.end === 'front' ? about(front.units) : [...front.units], other.end === 'rear' ? about(rear.units) : [...rear.units]];
+  const [first, second] = [one.end === 'front' ? turnedAbout(front.units) : [...front.units], other.end === 'rear' ? turnedAbout(rear.units) : [...rear.units]];
   const of = { type: rear.type.id, livery: rear.livery };
   return [
     ...first.slice(0, -1),

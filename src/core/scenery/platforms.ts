@@ -48,19 +48,19 @@ export const PLATFORMS: readonly SceneryDef[] = [
   { id: 'platform-roof', ...PLATFORM, rises: true },
   { id: 'platform-stairs', ...PLATFORM, rises: true },
   { id: 'platform-doors', ...PLATFORM, height: 38, rises: true },
-  { id: 'platform-end', ...PLATFORM, footprint: END, height: 24, rises: true, last: true },
+  { id: 'platform-end', ...PLATFORM, footprint: END, rises: true, last: true },
   { id: 'platform-wood', ...PLATFORM, footprint: { ...PLATFORM.footprint, d: HALT }, height: 31, trackside: { ...PLATFORM.trackside, offset: PLATFORM_GAP + HALT / 2 }, top: BOARDS_TOP },
   { id: 'island', ...ISLAND, rises: true },
   { id: 'island-roof', ...ISLAND, height: 39, rises: true },
   { id: 'island-stairs', ...ISLAND, height: 39, rises: true },
   { id: 'island-doors', ...ISLAND, height: 38, rises: true },
-  { id: 'island-end', ...ISLAND, footprint: { ...END, d: USUAL }, height: 24, rises: true, last: true },
+  { id: 'island-end', ...ISLAND, footprint: { ...END, d: USUAL }, rises: true, last: true },
 ];
 
 // ---------------------------------------------------------------------------
 // To measure
 
-const MADE = /^([a-z-]+?)(?:~(\d{2}(?:\.\d)?))?(?:\^(\d{2,3}(?:\.\d)?))?(-cn)?$/;
+const MADE = /^([a-z-]+?)(?:~(\d{2}(?:\.\d)?))?(?:\^(\d{2,3}(?:\.\d)?))?(-cn|-west)?$/;
 
 /** What the name of a kind says: which of those in the box it is, how wide it is if not as wide as usual, and how high the line lies that it is beside. */
 export interface Measures {

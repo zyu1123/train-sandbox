@@ -48,7 +48,7 @@ export function landmarks(layout: Layout, whole = false): THREE.Vector3[] {
     const reach = footprint.shape === 'rect' ? Math.max(footprint.w, footprint.d) / 2 : footprint.r;
     box.expandByPoint(new THREE.Vector2(pose.x - reach, pose.y - reach));
     box.expandByPoint(new THREE.Vector2(pose.x + reach, pose.y + reach));
-    tops.push(new THREE.Vector3(pose.x, ground.standing(item) - pose.z + height, -pose.y));
+    tops.push(new THREE.Vector3(pose.x, ground.standing(item) + height, -pose.y));
   }
   const table = new THREE.Box2(new THREE.Vector2(board.west, board.south), new THREE.Vector2(board.east, board.north));
   const hills = new THREE.Box2();

@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useStore } from '../../app/store';
+import { tableSeen, useStore } from '../../app/store';
 import { grainAt } from '../camera/framing';
 import { strengthOf, symbols } from './symbols';
 
@@ -17,7 +17,7 @@ export function SymbolMover() {
   useFrame(({ camera, size }) => {
     if (!symbols.size) return;
     camera.updateMatrixWorld();
-    for (const { id, pose } of useStore.getState().topo.signals) {
+    for (const { id, pose } of tableSeen(useStore.getState()).topo.signals) {
       const symbol = symbols.get(id);
       if (!symbol) continue;
       foot.set(pose.x, pose.z, -pose.y);

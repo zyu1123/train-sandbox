@@ -45,6 +45,23 @@ describe('saving', () => {
     expect(['platform-stairs', 'platform-wood-cn', 'platform^55', 'island', 'island-roof~50-cn'].map(standing)).toEqual([7, 7, 7, 7, 7]);
   });
 
+  it('keeps trains that somebody has put together, which no version before can read', () => {
+    const at = (piece: string) => ({ route: [{ piece, path: 0, dir: 1 as const }], front: 100, direction: 1 as const });
+    const data: SaveData = {
+      ...layout, switches: {}, held: [], chosen: 1, boxed: { type: 'd51', livery: 'blue', cars: 6 },
+      trains: [
+        { id: 1, ...at('s3'), spec: { type: 'd51', livery: 'brown', cars: 3, row: ['ef210/yo', '<d51:brown/engine+tender'] } },
+        { id: 101, ...at('s5'), spec: { type: 'ef210', livery: 'momotaro', cars: 1, row: ['ef210/hoki'] } },
+      ],
+    };
+    expect(JSON.parse(serializeSave(data)).version).toBe(8);
+    expect(parseSave(serializeSave(data))).toEqual(data);
+    // whatever is in there that is no name is left out
+    const odd = JSON.parse(serializeSave(data));
+    odd.trains[1].spec.row = [7, 'ef210/hoki', null];
+    expect(parseSave(JSON.stringify(odd))!.trains[1].spec.row).toEqual(['ef210/hoki']);
+  });
+
   it('has the usual table where none was written down, or none that there can be', () => {
     const board = (saved: unknown) => parseSave(JSON.stringify({ version: 4, pieces: [], board: saved }))?.board;
     expect(board({ west: -300, east: 300, south: -200, north: 250 })).toEqual({ west: -300, east: 300, south: -200, north: 250 });
@@ -69,7 +86,7 @@ describe('saving', () => {
   it('takes nothing but names for the wagons of a train', () => {
     const boxed = (load: unknown) => parseSave(JSON.stringify({ version: 5, pieces: [], boxed: { type: 'df4b', livery: 'green', cars: 3, load } }))?.boxed;
     expect(boxed(['tank', 7, null, 'boxcar'])?.load).toEqual(['tank', 'boxcar']);
-    expect(boxed(Array.from({ length: 5000 }, () => 'tank'))?.load).toHaveLength(100);
+    expect(boxed(Array.from({ length: 5000 }, () => 'tank'))?.load).toHaveLength(200);
     for (const odd of [undefined, null, 'tank', { length: 3 }]) expect(boxed(odd)).toEqual({ type: 'df4b', livery: 'green', cars: 3 });
   });
 
@@ -89,7 +106,7 @@ describe('saving', () => {
   it('refuses text that is not a layout', () => {
     expect(parseSave('')).toBeNull();
     expect(parseSave('{"version":1}')).toBeNull();
-    expect(parseSave('{"version":8,"pieces":[]}')).toBeNull();
+    expect(parseSave('{"version":9,"pieces":[]}')).toBeNull();
     expect(parseSave('{"version":2,"pieces":[{"id":"a","def":"S999","pose":{"x":0,"y":0,"z":0,"h":0}}]}')).toBeNull();
     expect(parseSave('{"version":2,"pieces":[{"id":"a","def":"S280","pose":{"x":0,"y":null,"z":0,"h":0}}]}')).toBeNull();
   });

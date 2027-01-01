@@ -82,7 +82,7 @@ export class Helm {
 /** So many times the height of what the window shows go by in a second. */
 const PACE = 0.95;
 /** Radians in a second. */
-const TURN = 1.3;
+export const TURN = 1.3;
 /** Beside a train the way to it grows or shrinks by this factor in a second. */
 const NEARER = 3;
 /** The middle of the picture goes no further than this over an edge of the table. */

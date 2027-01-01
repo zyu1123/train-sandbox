@@ -17,9 +17,9 @@ export function goblin(pen: SignPen, x: number, y: number, r: number, skin = '#7
   return pen.disc(x, y + 0.68 * r, 0.2 * r, '#e6b23f');
 }
 
-/** The mark of whoever owns a place: the goblin in Japan, and in China a plum blossom, light on what is dark. The skin of the goblin is given if the ground is dark. */
+/** The mark of whoever owns a place: the goblin where the town is called after it, and in China a plum blossom, light on what is dark. The skin of the goblin is given if the ground is dark. */
 export function badge(pen: SignPen, x: number, y: number, r: number, skin?: string): SignPen {
-  if (here(true, false)) return goblin(pen, x, y, r, skin);
+  if (here(true, false, true)) return goblin(pen, x, y, r, skin);
   const petals = skin ? '#f3e3b4' : '#c8503c';
   for (let i = 0; i < 5; i++) pen.disc(x + 0.62 * r * Math.sin((i * 2 * Math.PI) / 5), y + 0.62 * r * Math.cos((i * 2 * Math.PI) / 5), 0.48 * r, petals);
   return pen.disc(x, y, 0.26 * r, '#dba63d');
