@@ -178,7 +178,7 @@ export function kiha58(kind: string, livery: Livery): Car {
       // the lamps, each side of a box with the kind of train on it
       kit.add(cream, box(1.7, 2.4, 5.7, nose(22.4) - 0.5, 22.5, 0));
       const blind = (pen: FacePen): void => {
-        pen.round(-2.35, 2.35, 0, 1.65, 0.4, '#8f989b');
+        pen.fill(-2.35, 2.35, 0, 1.65, '#8f989b');
         pen.round(-2.15, 2.15, 0.2, 1.45, 0.25, '#e9efe4');
         pen.text(livery.blind ?? '', 0, 0.82, 1.15, '#a5322b');
         pen.backlit(-2.15, 2.15, 0.2, 1.45);

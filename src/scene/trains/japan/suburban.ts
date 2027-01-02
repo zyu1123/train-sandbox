@@ -382,7 +382,7 @@ export function jnr115(kind: string, livery: Livery): Car {
       // the box with the destination blind
       kit.add(paint(foot), box(7.4, 2.35, 5.6, x - 3.6, 22.9, 0));
       const blind = (pen: FacePen): void => {
-        pen.round(-2.3, 2.3, 0, 1.75, 0.35, GASKET);
+        pen.fill(-2.3, 2.3, 0, 1.75, GASKET);
         pen.round(-2.1, 2.1, 0.2, 1.55, 0.2, '#f3efe2');
         pen.text(livery.blind ?? '', 0, 0.88, 1.15, '#22262a', 3.8);
         pen.backlit(-2.1, 2.1, 0.2, 1.55);

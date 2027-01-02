@@ -105,7 +105,7 @@ function glass(width: number, height: number, seats: Point[] = [], frame = SASH,
   return pen.canvas;
 }
 
-/** The plate on the front, in the shape of a wedge, with the terminus and the kind of train. */
+/** The plate on the front, in the shape of a wedge, with the terminus and the kind of train. It is made of steel leaves that are turned over by hand, and has no lamp in it. */
 function plate(blind: string): HTMLCanvasElement {
   const pen = new FacePen(4.84, 7.43, 10.98, 48);
   pen.fill(-4.84, 4.84, 7.43, 10.98, '#c9cdcc');
@@ -113,7 +113,6 @@ function plate(blind: string): HTMLCanvasElement {
   pen.poly([[-2.95, 9.3], [2.95, 9.3], [1.25, 7.6], [-1.25, 7.6]], '#c4303a');
   pen.text(blind, 0, 10.02, 1.35, '#22262a', 6);
   pen.text('特急', 0, 8.55, 1.15, '#f6f4ee', 3);
-  pen.backlitPart([[-4.5, 10.8], [4.5, 10.8], [1.25, 7.6], [-1.25, 7.6]]);
   return pen.canvas;
 }
 

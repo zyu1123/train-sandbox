@@ -166,6 +166,8 @@ export function jnr485(model: string, livery: Livery): Car {
       kit.add(M.bright, hull.onFront(mirrored([[0, 17.3], [2.9, 19.5], [0, 18.3]])));
       kit.add(M.brass, hull.onFront(mirrored([[0, 18.3], [2.9, 19.5], [0, 19.05]])));
       const mark = (pen: FacePen): void => {
+        // what the board leaves bare is the nose, or its corners would be taken for panes with light behind them
+        pen.fill(-4.3, 4.3, 0, 4, CREAM);
         pen.poly([[-4.3, 1.2], [-3.9, 3.9], [3.9, 3.9], [4.3, 1.2], [2, 0.1], [-2, 0.1]], '#2d3338');
         pen.poly([[-4, 1.3], [-3.65, 3.68], [3.65, 3.68], [4, 1.3], [1.9, 0.35], [-1.9, 0.35]], '#fbfaf4');
         pen.text(livery.blind ?? '', 0, 2.5, 1.7, '#24407c', 6.6);
@@ -281,7 +283,7 @@ export function kiha40(livery: Livery): Car {
         // the box over the door with the blind in it, a little higher than the roof
         kit.add(paint(base), box(3.2, 2.9, 6, s * (nose(22.8) - 1.1), 22.95, 0));
         const blind = (pen: FacePen): void => {
-          pen.round(-2.45, 2.45, 0, 1.8, 0.3, SASH);
+          pen.fill(-2.45, 2.45, 0, 1.8, SASH);
           pen.round(-2.25, 2.25, 0.18, 1.62, 0.2, '#1d2124');
           pen.text(livery.blind ?? '', 0, 0.9, 1.2, '#e8efe6');
           pen.backlit(-2.25, 2.25, 0.18, 1.62);

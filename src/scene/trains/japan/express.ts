@@ -218,6 +218,7 @@ export function jnr583(kind: string, livery: Livery): Car {
       kit.add(M.brass, hull.onFront(mirrored([[0, 17.3], [3.3, 19.2], [0, 18.5]])));
       kit.add(M.bright, hull.onFront(mirrored([[0.12, 17], [2.7, 18.7], [0.9, 18.05]])));
       const mark = (pen: FacePen): void => {
+        pen.fill(-2.5, 2.5, 0, 3.2, CREAM_1);
         pen.round(-2.5, 2.5, 0, 3.2, 0.6, '#30363a');
         pen.round(-2.25, 2.25, 0.25, 2.95, 0.45, '#f4f1e6');
         pen.text(livery.blind ?? '', 0, 1.75, 1.5, '#24407c', 4);
