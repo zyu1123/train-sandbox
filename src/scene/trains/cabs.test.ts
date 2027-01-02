@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { TRAINS, trainType } from '../../data/trains';
+import { TRAINS, isCabBuilt, trainType } from '../../data/trains';
 import { cabOf, saloonOf } from './cabs';
 
 describe('the places inside a train', () => {
-  it('has a cab for every type, inside its front vehicle', () => {
-    for (const type of TRAINS) {
+  it('has a cab for every type that one was built for, inside its front vehicle', () => {
+    for (const type of TRAINS.filter(isCabBuilt)) {
       const [unit] = type.units(type.cars.usual);
       const { seats, inside, hand } = cabOf(type, unit);
       for (const [x, y, z] of seats) {

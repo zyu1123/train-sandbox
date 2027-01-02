@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cabinLight, extrasOf, trainType, TRAINS } from '.';
+import { cabinLight, extrasOf, isCabBuilt, trainType, TRAINS } from '.';
 
 describe('the light of the passengers', () => {
   it('is in coaches, and not in engines or goods wagons', () => {
@@ -10,8 +10,8 @@ describe('the light of the passengers', () => {
     expect(extrasOf(trainType('qj'))).not.toContain('saloon');
   });
 
-  it('can be lit in the cab of every engine', () => {
-    for (const type of TRAINS.filter(({ family }) => /机车|蒸汽/.test(family))) expect(extrasOf(type), type.id).toContain('cab');
+  it('can be lit in the cab of every engine that has one', () => {
+    for (const type of TRAINS.filter(({ family }) => /机车|蒸汽/.test(family))) expect(extrasOf(type).includes('cab'), type.id).toBe(isCabBuilt(type));
     expect(extrasOf(trainType('e5'))).not.toContain('cab');
   });
 

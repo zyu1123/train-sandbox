@@ -1,5 +1,6 @@
 import { TRAINS, type TrainType, type Unit, halfway, isEngine, isHauled, lastOne, liveryOf, trainType, turnedAbout, unlit } from '.';
-import type { Wagon } from './goods';
+import { type Wagon, asLast } from './goods';
+import { formerly } from './japan/coaches';
 
 /**
  * Trains that somebody has taken apart on the table, and coupled together
@@ -22,8 +23,8 @@ interface Block {
   units: readonly Unit[];
   /** The gap that it would leave to its own like in front of it and behind it. Any two blocks meet half way between that. */
   leaves: readonly [front: number, rear: number];
-  /** It can be the last of a train, and there is a model of it with its lamps on. */
-  lamps: boolean;
+  /** What it is as the last of a train, if there is a model of it with its lamps on. */
+  last: ((unit: Unit) => Unit) | null;
 }
 
 /** The blocks that trains of a type are made up of by their names, and the gap between any two of them that follow each other there. */
@@ -62,14 +63,15 @@ function kindsOf(type: TrainType): Kinds {
       if (i + 1 < train.length) next.set(pairOf(label, labelOf(train[i + 1])), space);
       // what one leaves follows from what there is between it and the next one, and what that one leaves
       const own = 2 * space - behind;
-      if (!blocks.has(label)) blocks.set(label, { units: units.map((unit) => ({ ...unit, model: unlit(unit.model) })), leaves: (pulls && ends) || [own, own], lamps: lamps && !pulls });
+      if (!blocks.has(label)) blocks.set(label, { units: units.map((unit) => ({ ...unit, model: unlit(unit.model) })), leaves: (pulls && ends) || [own, own], last: lamps && !pulls ? lastOne : null });
       behind = own;
     }
   };
   if (goods) {
     note(blocksOf(goods.engine), goods.gap);
-    for (const { models, shape: { gap: own, ...shape }, closes, lamps: lit = false } of goods.wagons) {
-      for (const model of models) blocks.set(model, { units: [{ model, ...shape, ...(closes && { turned: true }) }], leaves: [own, own], lamps: lit });
+    for (const wagon of goods.wagons) {
+      const { models, shape: { gap: own, ...shape }, closes, lamps } = wagon;
+      for (const model of models) blocks.set(model, { units: [{ model, ...shape, ...(closes && { turned: true }) }], leaves: [own, own], last: lamps || goods.coaches ? asLast(wagon) : null });
     }
   } else {
     // the longest train has most of them, each with another one behind it
@@ -105,8 +107,8 @@ function find(name: string): Found | null {
   const [, turned, id = '', livery = '', mate, label] = FORM.exec(name) ?? [];
   const type = trainType(id);
   // another one stands in for a type that is not there
-  const block = type.id === id && isHauled(type) ? kindsOf(type).blocks.get(label) : undefined;
-  return block ? { ...block, type, livery, label, mate: !!mate, turned: !!turned } : null;
+  const block = type.id === id && isHauled(type) ? (kindsOf(type).blocks.get(label) ?? kindsOf(type).blocks.get(formerly(id, livery, label))) : undefined;
+  return block ? { ...block, type, livery, label: labelOf(block.units), mate: !!mate, turned: !!turned } : null;
 }
 
 const pulls = ({ units }: Block): boolean => isEngine(units[0].model);
@@ -179,15 +181,19 @@ export function unitsInRow(row: Row, type: TrainType, livery: string): Unit[] {
     const isOwn = pulls(block) || !block.type.goods ? block.type === type && block.livery === livery : block.type.goods.wagons === type.goods?.wagons;
     const gap = i + 1 < found.length ? gapBetween(block, found[i + 1]) : undefined;
     const own = block.turned ? turnedAbout(block.units) : block.units;
+    // coaches of a kind are numbered one after the other
+    const nth = block.type.goods?.coaches && !pulls(block) ? found.slice(0, i).filter(({ type: other, label }) => label === block.label && other === block.type).length : 0;
     return own.map((unit, k): Unit => ({
       ...unit,
+      ...(nth && { nth }),
       gap: k + 1 < own.length ? (unit.gap ?? block.type.gap) : gap,
       ...(block.mate && { mate: true }),
       ...(!isOwn && { of: { type: block.type.id, livery: block.livery } }),
     }));
   });
   // nobody lights the lamps of wagons that are only left standing somewhere
-  if (found.some(pulls) && found[found.length - 1].lamps) units.push(lastOne(units.pop()!));
+  const last = found.some(pulls) && found[found.length - 1].last;
+  if (last) units.push(last(units.pop()!));
   return units;
 }
 

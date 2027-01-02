@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type TrainType, type Unit, coachIn, streamlined } from '../../data/trains';
+import { type TrainType, type Unit, coachIn, isCabBuilt, streamlined } from '../../data/trains';
 import { Assembly, bar, box, rod } from '../drawing/build';
 import { DEAD_INK, INK, paint } from '../drawing/ink';
 import { type Point, SIDES, drawn, pierced } from './china/engines';
@@ -310,8 +310,9 @@ const OWN: Record<string, { up?: number; set?: number }> = {
 const DEEP: Record<string, number> = { ss8: 20, ss9: 24, hxd1: 16, hxd3d: 16, df4b: 12.2, df4bk: 12.2 };
 
 /** From where to where along an engine there is light when the lamp in its cab is on, or null if that is a real one behind real windows. */
-export function cabSpan({ id }: TrainType, { length }: Unit): readonly [from: number, to: number] | null {
-  if (id === 'ivh') return null;
+export function cabSpan(type: TrainType, { length }: Unit): readonly [from: number, to: number] | null {
+  const { id } = type;
+  if (id === 'ivh' || !isCabBuilt(type)) return null;
   if (id === 'dd51' || id === 'hokutosei') return [-13, 13];
   const plate = FOOTPLATES[id === 'tsubame' ? 'c62' : id];
   return plate ? [plate.rear - 1, plate.front + 2] : [length / 2 - (DEEP[id] ?? 14), length / 2 + 2];

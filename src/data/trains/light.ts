@@ -1,8 +1,8 @@
 import { wagonOf } from './goods';
-import { EXTRAS, type Extra, type TrainType, isEngine } from './kinds';
+import { EXTRAS, type Extra, type TrainType, isEngine, streamlined } from './kinds';
 
 /** Whether somebody drives in it. The trains without an engine have their cabs in the coaches. */
-export const hasCab = ({ family }: TrainType, model: string): boolean => family !== '动车组' && /^(engine|second|half)/.test(model);
+export const hasCab = (type: TrainType, model: string): boolean => !streamlined(type) && /^(engine|second|half)(?!.*-b$)/.test(model);
 
 /** The engines whose cabs one can look into. Those of the steam engines and of the DD51 are not hollow: see scene/trains/driving.ts. */
 export const OPEN_CABS = ['hxd3d', 'hxd1', 'ss1', 'ss8', 'ss9', 'df4b', 'df4bk', 'df11', 'df11g', 'ef65', 'ef81', 'ef210'] as const;
@@ -11,12 +11,19 @@ export type OpenCab = (typeof OPEN_CABS)[number];
 export const SINGLE_CABS: readonly string[] = ['hxd1', 'df11g'];
 export const isCabOpen = ({ id }: TrainType): boolean => OPEN_CABS.some((one) => one === id);
 
+/** Engines whose cabs nobody has built, so that there is neither a seat in them nor a light. */
+const NO_CABS: readonly string[] = ['a3', 'a4', 'j3a', 'gs4', 'bigboy'];
+export const isCabBuilt = ({ id }: TrainType): boolean => !NO_CABS.includes(id);
+
+/** Whether there is anything under its frame to hang a lamp on. The wheels of the crocodile are all behind its rods. */
+export const hasGearLamps = (type: TrainType, model: string): boolean => type.id !== 'croc' && hasCab(type, model);
+
 /** From this year on they have white tubes under the ceiling. */
 const WHITE = 1990;
 /** The same for the lamp in the cab of an engine, which is a warm one in all of them. */
 export const CAB_LIGHT = { hue: '#ffcf85', strength: 0.85 };
 /** Whether there is a passage beside its machines, from one cab to the other, with windows in it. One with a bonnet has none. */
-export const hasHall = (type: TrainType, model: string): boolean => type.family === '内燃机车' && hasCab(type, model);
+export const hasHall = (type: TrainType, model: string): boolean => type.id.startsWith('df') && hasCab(type, model);
 export const HALL_LIGHT = { hue: '#ffe2ae', strength: 0.9 };
 /** People sleep in there, and most of them have drawn their curtains. */
 const SLEEPS = /sleep|soft|berth|bed/;
@@ -39,6 +46,6 @@ export function cabinLight({ since, goods }: TrainType, model: string, drawn = f
 export const extrasOf = (type: TrainType): readonly Extra[] => {
   const { extras = [], saloons, cars: { usual } } = type;
   const units = type.units(usual);
-  const has: Partial<Record<Extra, boolean>> = { lamps: true, gear: units.some(({ model }) => hasCab(type, model)), cab: units.some(({ model }) => hasCab(type, model)), hall: units.some(({ model }) => hasHall(type, model)), saloon: units.some(({ model }) => cabinLight(type, model)), folk: isCabOpen(type) || units.some(({ model }) => saloons?.includes(model)) };
+  const has: Partial<Record<Extra, boolean>> = { lamps: true, gear: units.some(({ model }) => hasGearLamps(type, model)), cab: isCabBuilt(type) && units.some(({ model }) => hasCab(type, model)), hall: units.some(({ model }) => hasHall(type, model)), saloon: units.some(({ model }) => cabinLight(type, model)), folk: isCabOpen(type) || units.some(({ model }) => saloons?.includes(model)) };
   return EXTRAS.filter((one) => has[one] || extras.includes(one));
 };

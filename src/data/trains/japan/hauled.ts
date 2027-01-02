@@ -15,8 +15,8 @@ const C62: Unit[] = [
   { model: 'engine', length: 92, width: 19, insets: [33.6, 32.6], trucks: [14.8, 75.8] },
   { model: 'tender', length: 48.8, width: 18.7, insets: [6.2, 12] },
 ];
-/** Its coupler does not come out further than its cowcatcher, and that of the tender by less than those of the coaches. */
-const C62_ENDS = [-0.7, 0.9] as const;
+/** Its coupler does not come out further than its cowcatcher. */
+const C62_ENDS = [-0.7, 2.4] as const;
 
 /** DD51, from beam to beam. */
 const DD51: Unit = { model: 'engine', length: 114.4, width: 19.67, insets: [16.9, 16.9], trucks: [57.2], gap: 4.6 };

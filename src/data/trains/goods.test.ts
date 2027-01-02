@@ -160,19 +160,19 @@ describe('a longer or a shorter train', () => {
 });
 
 describe('the coaches there are', () => {
-  it('are all those of their country behind every engine, its own set first', () => {
+  it('are all those of their country behind every engine', () => {
     const behind = (id: string): string[] => trainType(id).goods!.wagons.flatMap(({ models }) => models);
     for (const id of ['ss9', 'hxd3d', 'df4bk', 'df11', 'df11g', 'rm']) expect(behind(id).sort(), id).toEqual(behind('ss8').sort());
     for (const id of ['d51', 'tsubame', 'ef65', 'ef81', 'hokutosei']) expect(behind(id).sort(), id).toEqual(behind('c62').sort());
-    expect(trainType('ss9').goods!.wagons[0].siding).toBe('25T 白皮');
+    expect(trainType('ss9').goods!.wagons[0].siding).toBe('绿皮');
     expect(behind('ss8').some((model) => behind('c62').includes(model))).toBe(false);
   });
 
-  it('are numbered by kind, and the last one is turned round to show its lamps', () => {
+  it('are numbered by kind, and the last one shows its lamps', () => {
     const units = trainType('ss9').units(5, ['green22-seat', 'white25-sleeper', 'green22-seat', 'green22-seat']);
     expect(units.map(({ model }) => model)).toEqual(['engine', 'green22-seat', 'white25-sleeper', 'green22-seat', 'green22-seat-last']);
     expect(units.map(({ nth = 0 }) => nth)).toEqual([0, 0, 0, 1, 2]);
-    expect(units.map(({ turned }) => !!turned)).toEqual([false, false, false, false, true]);
+    expect(units.map(({ turned }) => !!turned)).toEqual([false, false, false, false, false]);
   });
 
   it('make up a train of any length, also a longer one than there really was', () => {

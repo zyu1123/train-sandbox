@@ -19,7 +19,8 @@ export const STOCK: Record<string, Stock> = Object.fromEntries(
         const body = stock.body(kind, livery);
         const fittings = fittingsOf(trainType(id), kind, livery.id, body, stock.axles?.(kind));
         if (fittings.length) body.add(...fittings);
-        if (hasCab(trainType(id), kind)) body.add(...cabinsOf(id));
+        const cabins = hasCab(trainType(id), kind) ? cabinsOf(id) : [];
+        if (cabins.length) body.add(...cabins);
         return body;
       },
     } satisfies Stock,

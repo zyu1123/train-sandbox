@@ -53,7 +53,8 @@ describe('a row of blocks', () => {
       const row = rowFrom(type, livery, type.units(count));
       const turned = turnedRow(row);
       expect(turnedRow(turned)).toEqual(row);
-      const plain = (units: Unit[]): Unit[] => units.map((unit) => ({ ...unit, model: unit.model.replace(/-last.*/, '') }));
+      // whichever way round the last of these old coaches stood, it has to show its lamps
+      const plain = (units: Unit[]): Unit[] => units.map((unit) => ({ ...unit, model: unit.model.replace(/-last.*/, ''), nth: undefined, ...(/oha35/.test(unit.model) && { turned: undefined }) }));
       expect(plain(unitsInRow(turned, type, livery)), id).toEqual(plain(turnedAbout(unitsInRow(row, type, livery)).map((unit, i, all) => (i + 1 < all.length ? unit : { ...unit, gap: undefined }))));
     }
   });
@@ -63,12 +64,12 @@ describe('a train of one\'s own', () => {
   const row = (...names: string[]): Row => names;
 
   it('says whose its vehicles are where that is not the engine that leads', () => {
-    const mixed = row('ef65:blue/engine', 'd51:brown/coach', 'ef210/container-0', '<dd51:jnr/engine');
+    const mixed = row('ef65:blue/engine', 'd51/brown-oha35', 'ef210/container-0', '<dd51:jnr/engine');
     expect(knownRow(mixed)).toEqual(mixed);
     const leader = leaderOf(mixed)!;
     expect([leader.type.id, leader.livery, leader.pulls, leader.ahead]).toEqual(['ef65', 'blue', true, true]);
     expect(unitsInRow(mixed, leader.type, leader.livery).map(({ model, of, turned }) => [model, of?.type, !!turned])).toEqual([
-      ['engine', undefined, false], ['coach', 'd51', false], ['container-0', 'ef210', false], ['engine', 'dd51', true],
+      ['engine', undefined, false], ['brown-oha35', undefined, false], ['container-0', 'ef210', false], ['engine', 'dd51', true],
     ]);
     expect(enginesOf(mixed).map(({ id }) => id)).toEqual(['ef65', 'dd51']);
   });
@@ -76,7 +77,7 @@ describe('a train of one\'s own', () => {
   it('is led by the engine that stands forwards, and by its first wagon without any', () => {
     expect(leaderOf(row('<ef65:blue/engine', 'ef210/yo', 'd51:blue/engine+tender'))).toMatchObject({ type: { id: 'd51' }, livery: 'blue', ahead: true });
     expect(leaderOf(row('ef210/yo', '<d51:blue/engine+tender'))).toMatchObject({ type: { id: 'd51' }, pulls: true, ahead: false });
-    expect(leaderOf(row('d51:blue/coach', 'ef210/yo'))).toMatchObject({ type: { id: 'd51' }, livery: 'blue', pulls: false });
+    expect(leaderOf(row('d51/navy-oha35', 'ef210/yo'))).toMatchObject({ type: { id: 'd51' }, pulls: false });
     expect(leaderOf([])).toBeNull();
   });
 
@@ -91,7 +92,12 @@ describe('a train of one\'s own', () => {
   });
 
   it('leaves out what nobody knows any more', () => {
-    expect(knownRow(['ef65:blue/engine', 'own-gone:v1/own-head', 'ef210/spaceship', 'e235:yamanote/cab', 'nonsense', 'ef65:pink/sleeper'])).toEqual(['ef65:blue/engine', 'ef65:blue/sleeper']);
+    expect(knownRow(['ef65:blue/engine', 'own-gone:v1/own-head', 'ef210/spaceship', 'e235:yamanote/cab', 'nonsense', 'ef65:pink/sleeper'])).toEqual(['ef65:blue/engine', 'd51/blue-sleeper']);
+  });
+
+  it('knows coaches by the names that they had before every engine could have them', () => {
+    const before = ['d51:blue/engine+tender', 'd51:blue/coach', '<d51:brown/coach', 'c62:niseko/coach', 'tsubame:tsubame/observation', 'ef65:blue/sleeper-tail', 'ef81:twilight/suite-tail', 'hokutosei:hokutosei/power-500'];
+    expect(knownRow(before)).toEqual(['d51:blue/engine+tender', 'd51/navy-oha35', '<d51/brown-oha35', 'd51/navy-suha45', 'd51/brown-observation', 'd51/blue-sleeper', 'd51/twilight-suite', 'd51/hokutosei-power-500']);
   });
 
   it('gets longer by more of its last wagon and shorter without that, and never loses an engine', () => {

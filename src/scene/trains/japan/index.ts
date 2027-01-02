@@ -1,4 +1,4 @@
-import type { Livery } from '../../../data/trains';
+import { type Livery, litEnd, plainModel } from '../../../data/trains';
 import { BULLET_BOGIE } from '../bullet';
 import type { BogieStyle, Car } from '../kit';
 import { type Stock, engine, fumes, pulling, set, steam } from '../stock';
@@ -54,8 +54,8 @@ const SETS: Record<string, Livery> = {
 
 /** A coach by the name of its set and what it is. The last of a train shows its lamps. */
 function coach(name: string, { nth }: Livery): Car {
-  const last = name.endsWith('-last');
-  const [set, ...rest] = name.replace('-last', '').split('-');
+  const last = litEnd(name) !== 0;
+  const [set, ...rest] = plainModel(name).split('-');
   const [kind, livery] = [rest.join('-'), { ...SETS[set], nth }];
   if (kind === 'observation') return maite49(livery);
   // the last of some kinds has a closed end, or a room for the guard

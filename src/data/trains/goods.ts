@@ -81,6 +81,13 @@ export function hauling(engine: readonly Unit[], gap: number, wagons: readonly W
   };
 }
 
+/** What a coach is at the end of its train, or null if nothing about it changes there. One whose lamps are at its front has to run turned round for that, whichever way it stood before. */
+export function asLast({ last, closes, lamps }: Wagon): ((unit: Unit) => Unit) | null {
+  if (lamps) return lastOne;
+  if (last === 'same' || closes) return null;
+  return (unit) => ({ ...(unit.turned ? unit : turnRound(unit)), model: last ?? `${unit.model}-last` });
+}
+
 /** A type that hauls coaches. The last of them has its lamps on, whichever it is, and runs turned round where they are at its front; and those of a kind are numbered one after the other. */
 export function coaching(engine: readonly Unit[], gap: number, coaches: readonly Wagon[], makeUps: readonly MakeUp[], own?: Goods['own']): Pick<TrainType, 'goods' | 'units'> {
   const goods: Goods = { engine, gap, wagons: coaches, makeUps, coaches: true, ...(own && { own }) };
@@ -90,10 +97,10 @@ export function coaching(engine: readonly Unit[], gap: number, coaches: readonly
       const known = load.filter((model) => wagonOf(goods, model));
       return coupled(engine, gap, known.map((model, i) => {
         const nth = known.slice(0, i).filter((other) => other === model).length;
-        const unit = { model, ...wagonOf(goods, model)!.shape, ...(nth && { nth }) };
-        const { last = `${model}-last`, closes, lamps } = wagonOf(goods, model)!;
-        if (i < known.length - 1 || last === 'same') return unit;
-        return { ...(lamps ? lastOne(unit) : turnRound({ ...unit, model: closes ? model : last })), gap: unit.gap };
+        const wagon = wagonOf(goods, model)!;
+        const { shape, closes } = wagon;
+        const unit = { model, ...shape, ...(closes && { turned: true }), ...(nth && { nth }) };
+        return { ...unit, ...(i === known.length - 1 && asLast(wagon)?.(unit)) };
       }));
     },
   };

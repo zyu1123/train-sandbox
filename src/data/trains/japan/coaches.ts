@@ -5,7 +5,8 @@ import type { TrainType, Unit } from '../kinds';
 
 /** A coach of the old kind, and the observation car that closes the best of the expresses. */
 const OLD: Wagon['shape'] = { length: 130, width: 18.7, insets: [18.3, 18.3], gap: 2.4 };
-const DECK: Wagon['shape'] = { length: 128, width: 18.7, insets: [22.2, 18.1], gap: 2.4 };
+/** Its deck is at its front, and it runs turned round. */
+const DECK: Wagon['shape'] = { length: 128, width: 18.7, insets: [18.1, 22.2], gap: 2.4 };
 /** Those of a blue train. */
 const night = (length: number, inset: number): Wagon['shape'] => ({ length, width: 19.33, insets: [inset, inset], gap: 3.6 });
 const [BED, MEAL, POWER] = [night(138.7, 19.7), night(133.3, 20), night(130, 18)];
@@ -35,8 +36,14 @@ export const JAPAN_COACHES: readonly Wagon[] = [
 /** Those behind an engine, which it has from a set of its own as long as nobody chooses others. */
 export function withJapanCoaches(engine: Unit[], gap: number, ways: Readonly<Record<string, readonly (readonly [model: string, rank: number])[]>>, own?: Goods['own']): Pick<TrainType, 'goods' | 'units'> {
   const makeUps = Object.entries(ways).map(([name, order]) => ranked(name, order));
-  const its = makeUps[0].load(1).map((model) => JAPAN_COACHES.find(({ models }) => models.includes(model))!.siding);
-  return coaching(engine, gap, [...JAPAN_COACHES.filter(({ siding }) => its.includes(siding)), ...JAPAN_COACHES.filter(({ siding }) => !its.includes(siding))], makeUps, own);
+  return coaching(engine, gap, JAPAN_COACHES, makeUps, own);
+}
+
+/** Before any engine could have all of them, each had its own, whose names did not tell of what set they were. They are still called that in tables that have been put away. */
+export function formerly(type: string, livery: string, model: string): string {
+  const sets: Record<string, string> = { d51: livery === 'blue' ? 'navy' : 'brown', c62: 'navy', tsubame: 'brown', ef65: 'blue', ef81: 'twilight', hokutosei: 'hokutosei' };
+  const seats: Record<string, string> = { d51: 'oha35', c62: 'suha45', tsubame: 'suha44' };
+  return `${sets[type]}-${model === 'coach' || model === 'coach-tail' ? seats[type] : model.replace('-tail', '')}`;
 }
 
 /** So many of the same. */

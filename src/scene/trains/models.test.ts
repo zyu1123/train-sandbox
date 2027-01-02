@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { OPEN, OPEN_CABS, SINGLE_CABS, TRAINS, type TrainType, type Unit, driveOf, hasCab, lengthsOf, litEnd, litModels, plainModel, trainType, unlit, wagonOf } from '../../data/trains';
+import { OPEN, OPEN_CABS, SINGLE_CABS, TRAINS, type TrainType, type Unit, driveOf, hasGearLamps, lengthsOf, litEnd, litModels, plainModel, trainType, unlit, wagonOf } from '../../data/trains';
 import { Assembly } from '../drawing/build';
 import { type Faces, Solid } from '../drawing/fewer';
 import { makeupOf } from '../drawing/makeup';
@@ -272,7 +272,7 @@ describe('what changes on a vehicle', () => {
 
   it('is the lamps by which its bogies are looked after, on every engine', () => {
     for (const type of TRAINS) for (const { model } of kindsOf(type)) {
-      if (!hasCab(type, model)) continue;
+      if (!hasGearLamps(type, model)) continue;
       const lamps = STOCK[type.id].body(model, type.liveries[0]).children.filter(({ name }) => name === 'gear');
       expect(lamps.length, `${type.id} ${model}`).toBeGreaterThan(0);
     }
