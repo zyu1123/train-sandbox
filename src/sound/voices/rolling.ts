@@ -54,6 +54,8 @@ export class Rolling implements Part {
     way: Way,
     private readonly old: boolean,
     private readonly cooling: number,
+    /** Its wheels and brakes ring at pitches that change with the speed. Under a steam engine that would sound like an electric motor, and there is the screech instead. */
+    private readonly sings = true,
   ) {
     this.roll = new Hiss(way);
     this.wind = new Hiss(way, 'noise', 'bandpass', 0.5);
@@ -76,6 +78,7 @@ export class Rolling implements Part {
     this.boom.play({ loud: 1.7 * rolling.loud * this.steel, bright: 165 }, now);
     this.wind.play(windOf(doing), now);
     this.fans.play(fansOf(doing, this.cooling), now);
+    if (!this.sings) return;
     const pressed = brakingOf(doing) * (this.old ? 0.06 : 0.014);
     // the slower the wheels turn, the lower the blocks sing
     const blocks = BLOCKS.map((hz, i) => ({ hz: hz * this.pitch * (0.93 + 0.0025 * doing.kmh), loud: (pressed * [0.5, 1, 0.55][i]) }));

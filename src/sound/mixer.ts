@@ -79,6 +79,8 @@ export class Mixer {
   readonly tunnel: GainNode;
   /** Those walls are a great deal of work, so nothing gets there as long as nothing is in a tunnel. */
   private readonly walls: ConvolverNode;
+  /** All that there is to hear, as it goes to the loudspeakers. */
+  readonly out: AudioNode;
   private readonly inside: Valve;
   private readonly last = new Map<SoundName, number>();
 
@@ -91,6 +93,7 @@ export class Mixer {
     const squeeze = ctx.createGain();
     squeeze.gain.value = 1 / ROOM;
     const top = ctx.createWaveShaper();
+    this.out = top;
     top.curve = softTop();
     this.master.connect(new DynamicsCompressorNode(ctx, HAND)).connect(squeeze).connect(top).connect(ctx.destination);
 
@@ -170,7 +173,8 @@ export class Mixer {
     if (made) this.sound(made, to, how);
   }
 
-  private sound(buffer: AudioBuffer, to: Section | AudioNode, { at = this.now, heard, gain = 1, rate = 1, echo = 0 }: Play): void {
+  /** Play what has been made or recorded already. */
+  sound(buffer: AudioBuffer, to: Section | AudioNode, { at = this.now, heard, gain = 1, rate = 1, echo = 0 }: Play): void {
     const { ctx } = this;
     const source = ctx.createBufferSource();
     source.buffer = buffer;

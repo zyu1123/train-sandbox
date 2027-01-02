@@ -1,10 +1,13 @@
 import type { HornName } from '../../data/trains';
 import type { Endless } from '../mixer';
+import { recordingsFor } from '../recordings';
 import { HORNS } from './horns';
 import type { Way } from './nodes';
 
 /** How much higher a horn goes when the air is let out of it, in hundredths of a semitone. */
 const LET_GO = 50;
+/** Seconds in which one recording gives way to the next. */
+const CHANGE = 0.05;
 const cents = (part: number): number => 1200 * Math.log2(part);
 
 /** One blow of a horn or a whistle, which lasts until it is let go. */
@@ -15,6 +18,8 @@ export class Blast {
   private readonly running: Endless[] = [];
   private readonly pitches: AudioParam[] = [];
   private readonly horn;
+  /** What is heard of a recorded whistle when it is let go, and how loud that is. */
+  private ending: { sound: AudioBuffer; level: number } | null = null;
 
   constructor(
     name: HornName,
@@ -30,6 +35,18 @@ export class Blast {
     this.loud.gain.setValueAtTime(0, now);
     this.loud.gain.setTargetAtTime(level, now, rise / 2);
     this.loud.connect(way.in);
+
+    const recorded = recordingsFor(name, ctx);
+    const whistle = recorded?.whistle;
+    if (whistle) {
+      if (recorded.ending) this.ending = { sound: recorded.ending, level };
+      // all but the beginning of the recording goes round for as long as somebody holds the cord
+      const source = Object.assign(ctx.createBufferSource(), { buffer: whistle.sound, loop: true, loopStart: whistle.from, loopEnd: whistle.to });
+      source.connect(this.loud);
+      source.start(now);
+      this.running.push(source);
+      return;
+    }
 
     const imag = Float32Array.from([0, ...overtones]);
     const wave = ctx.createPeriodicWave(new Float32Array(imag.length), imag);
@@ -73,6 +90,20 @@ export class Blast {
   /** Let it go, now or at some time later. Returns when nothing is left of it. */
   end(at = this.way.mixer.now): number {
     const { fall, breath } = this.horn;
+    if (this.ending) {
+      // the recording of its end takes over from the one that goes round
+      const { sound, level } = this.ending;
+      const { ctx } = this.way.mixer;
+      const [source, loud] = [Object.assign(ctx.createBufferSource(), { buffer: sound }), ctx.createGain()];
+      loud.gain.setValueAtTime(0, at);
+      loud.gain.linearRampToValueAtTime(level, at + CHANGE);
+      source.connect(loud).connect(this.way.in);
+      source.start(at);
+      this.loud.gain.cancelScheduledValues(at);
+      this.loud.gain.setTargetAtTime(0, at, CHANGE / 3);
+      for (const node of this.running) node.stop(at + 3 * CHANGE);
+      return at + sound.duration;
+    }
     for (const param of this.fading) {
       param.cancelScheduledValues(at);
       param.setTargetAtTime(0, at, fall / 2);

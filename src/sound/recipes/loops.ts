@@ -19,6 +19,14 @@ export const LOOPS = {
   drift: { seconds: 6, make: (t) => void t.wash([1, 26], 1) },
   /** The steam that leaves a boiler everywhere a little. */
   steam: { seconds: 4, make: (t) => void t.wash([1400, 5200], 0.3, sway(t, 0.12, 3, 7)).wash([4200, 14000], 0.4, sway(t, 0.12, 5, 8)) },
+  /** Iron blocks on iron tyres: they scrape, and the tyres ring at pitches that stay where they are. What is rung by a noise is never even, but flutters. */
+  squeal: {
+    seconds: 5,
+    make: (t) => {
+      t.wash([900, 4200], 1, sway(t, 0.5, 11, 23, 37)).wash([3000, 9000], 0.35);
+      for (const [hz, q, loud] of [[4262, 260, 19], [6950, 110, 4], [6420, 110, 2.6], [8524, 260, 3], [2150, 40, 2], [1680, 40, 2], [1090, 40, 2]]) t.colour(hz, q, loud);
+    },
+  },
   /** The machine that makes the air for the brakes: two pistons, driven by a motor through gears. */
   compressor: {
     seconds: 1.4,

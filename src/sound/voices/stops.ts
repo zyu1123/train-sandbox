@@ -12,19 +12,22 @@ const CLOSE = 9.5;
 /** Seconds after which the machine for the air starts, and for which it runs. */
 const PUMP = 2.4;
 const PUMPING = 7;
+/** How loud it is, and how bright: it stands under the floor or behind a wall, and nobody is to start at it. The old one knocks. It takes so many seconds to get going, and to run down. */
+const [SCREW, KNOCKS, RUN_UP] = [{ loud: 0.03, bright: 1100 }, { loud: 0.055, bright: 1800 }, 1.6];
 
 export class Stops implements Part {
   /** Whether there is a platform to get out on. */
   platform = false;
   private open = false;
   private pumping = 0;
+  private runs = 0;
   private braked = false;
   private readonly pump: Hiss;
 
   constructor(
     private readonly way: Way,
     private readonly doors: Doors,
-    old: boolean,
+    private readonly old: boolean,
     /** Steam engines have a pump of their own. */
     private readonly pumps = true,
   ) {
@@ -58,7 +61,9 @@ export class Stops implements Part {
     if (passed(CLOSE)) this.move(false);
     if (passed(PUMP) && this.pumps && Math.random() < 0.75) this.pumping = PUMPING * (0.6 + 0.8 * Math.random());
     this.pumping = Math.max(0, this.pumping - dt);
-    this.pump.play({ loud: this.pumping ? 0.13 : 0, bright: 3200 }, now);
+    this.runs = this.pumping ? Math.min(1, this.runs + dt / RUN_UP) : Math.max(0, this.runs - dt / RUN_UP);
+    const { loud, bright } = this.old ? KNOCKS : SCREW;
+    this.pump.play({ loud: loud * this.runs, bright }, now);
   }
 
   stop(): void {

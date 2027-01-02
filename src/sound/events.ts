@@ -112,6 +112,8 @@ function handling(s: State, before: State): Event[] {
     if (!old || spec.type !== old.spec.type || train.id === moved) events.push({ name: 'rerail', spot });
     else if (makeup(spec) !== makeup(old.spec)) events.push({ name: 'couple', spot });
     else if (spec.livery !== old.spec.livery || spec.behind?.livery !== old.spec.behind?.livery) events.push({ name: 'brush', spot });
+    // what is lit or put out in it has the click of its own switch
+    else if (train.dark !== old.dark) continue;
     else if (direction !== old.direction) events.push({ name: 'lever' });
     else if (throttle !== old.throttle) {
       // one that has come to the end of the track, which it says, stops without anybody's hand on the dial

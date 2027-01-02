@@ -131,3 +131,14 @@ describe('running', () => {
     expect(heard(() => s().setMode('build'))).toEqual(['page']);
   });
 });
+
+describe('the switch of a lamp', () => {
+  it('clicks by itself, and nothing else is heard of it', () => {
+    s().loadSample('town');
+    s().setTrainType('ivh');
+    for (const extra of ['fire', 'cab', 'saloon'] as const) {
+      expect(heard(() => s().toggleExtra(extra)), extra).toEqual([]);
+      expect(heard(() => s().toggleExtra(extra)), extra).toEqual([]);
+    }
+  });
+});

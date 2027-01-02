@@ -92,4 +92,6 @@ export const HORNS: Record<HornName, Horn> = {
   /** Six chambers, one of which is hardly heard: measured on number 4449 with the Freedom Train of 1976. */
   gs4: steam([[255, 1], [285, 0.35], [320, 0.85], [375, 0.4], [425, 0.5]], { below: 0.08, warm: 0.6, fall: 0.18 }),
   j3a: steam([[262, 0.7], [330, 0.9], [392, 1], [523, 0.8]], { below: 0.08, warm: 0.5, fall: 0.16 }),
+  /** In Germany an engine had a whistle of a single note. */
+  baden: steam([[440, 1]], { below: 0.1, breath: 0.2 }),
 };

@@ -24,6 +24,18 @@ export const AIR_SOUNDS = {
   release: { seconds: 1.3, takes: 3, make: (t) => void leaves(t, 0, 0.012, t.between(0.12, 0.3), t.between(0.12, 0.19), 1).ring(0, [[210, 0.02, 0.3], [470, 0.012, 0.2]], 0.5) },
   /** A short breath of it, as when the driver turns the handle a little. */
   breath: { seconds: 0.5, takes: 4, make: (t) => void leaves(t, 0, 0.008, t.between(0.02, 0.09), t.between(0.04, 0.07), 1) },
+  /** The conductor's whistle, with a pea in it that stops the hole some forty times a second. */
+  conductor: {
+    seconds: 1.25,
+    takes: 1,
+    make: (t) => {
+      const pea = (s: number): number => Math.sin(2 * Math.PI * 43 * s);
+      // it goes up as he blows, and down again when he is out of breath
+      t.tone(0, (s) => 2550 + 480 * Math.sin(Math.PI * Math.min(s / 0.9, 1)) ** 0.6 + 65 * pea(s), { rise: 0.03, hold: 0.72, fall: 0.05 }, [1, 0.07]);
+      t.burst(0.01, [2300, 3600], { rise: 0.02, hold: 0.7, fall: 0.05 }, 0.07);
+      for (let i = 0; i < t.x.length; i++) t.x[i] *= 0.72 + 0.28 * pea(i / t.rate + 0.006);
+    },
+  },
   /** Doors that air moves: they rumble open, and the air goes on hissing out for a while. */
   airOpen: { seconds: 2.6, takes: 2, make: (t) => void panel(rolls(leaves(leaves(t, 0, 0.008, 0.1, 0.5, 0.62), 0.05, 0.05, 0.9, 0.3, 0.18), 0.12, 0.62, 1), 0.76, 1) },
   airClose: { seconds: 1.9, takes: 2, make: (t) => void panel(panel(rolls(leaves(t, 0, 0.008, 0.16, 0.14, 0.55), 0.1, 0.8, 1), 0.92, 1.15), 1.0, 0.4) },

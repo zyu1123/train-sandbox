@@ -10,6 +10,8 @@ import { Hiss, Way } from './voices/nodes';
 
 /** What is heard of all that stands on the table, and of the sky over it. */
 
+/** How much louder the rain is for somebody under a roof of sheet iron, on which it drums, and how much of its hiss gets through. */
+const ON_THE_ROOF = { louder: 2.6, bright: 2600 };
 /** Of things that call now and then, this much near by is plenty. */
 const PLENTY = 2.4;
 /** Seconds between two looks round, for nothing on the table changes quickly. */
@@ -37,6 +39,8 @@ function oneOf<T extends { how: number }>(things: readonly T[], roll: number): T
 
 export class Ambience {
   private readonly way: Way;
+  /** What comes from the sky has a way of its own: whoever sits inside hears less of the world, but not of the rain. */
+  private readonly above: Way;
   private readonly grounds: Hiss[];
   private readonly sky: Hiss[];
   /** How much of each of those there is at the moment. The wind drops and comes up again, and so do the crickets. */
@@ -47,13 +51,15 @@ export class Ambience {
 
   constructor(private readonly mixer: Mixer) {
     this.way = new Way(mixer, 'world');
+    this.above = new Way(mixer, 'world');
     this.grounds = GROUNDS.map(({ name }) => new Hiss(this.way, name));
-    this.sky = SKY.map(({ name }) => new Hiss(this.way, name));
+    this.sky = SKY.map(({ name }) => new Hiss(this.above, name));
   }
 
-  /** Listen again after `dt` seconds. Somebody who sits `inside` a train hears little of it. */
-  step(layout: Layout, air: Air, ears: Ears, inside: boolean, dt: number, now: number): void {
+  /** Listen again after `dt` seconds. Somebody who sits `inside` a train hears little of it, and in a tunnel, where they are `covered`, nothing of the sky. */
+  step(layout: Layout, air: Air, ears: Ears, inside: boolean, dt: number, now: number, covered = false): void {
     this.way.turn({ gain: inside ? 0.25 : 1, pan: 0, dull: inside ? 900 : muffled(air) }, 0, now);
+    this.above.turn({ gain: covered ? 0 : 1, pan: 0, dull: 18000 }, 0, now);
     this.wait -= dt;
     if (this.wait > 0 && this.air === air) return;
     this.wait = LOOK;
@@ -64,7 +70,10 @@ export class Ambience {
       this.moods[i] = clamp(this.moods[i] + 0.2 * (Math.random() - 0.5), 0.15, 1);
       this.grounds[i].play({ loud: loud * much * this.moods[i] * there ** 0.7, bright }, now);
     });
-    SKY.forEach(({ loud, bright, when }, i) => this.sky[i].play({ loud: loud * share(air, when), bright }, now));
+    SKY.forEach(({ name, loud, bright, when }, i) => {
+      const { louder, bright: dull } = !inside ? { louder: 1, bright } : name === 'rain' ? ON_THE_ROOF : { louder: 0.25, bright: 900 };
+      this.sky[i].play({ loud: loud * louder * share(air, when), bright: dull }, now);
+    });
     if (inside) return;
     /** Whether something that is heard so many times a minute is heard before the next look round. */
     const falls = (often: number): boolean => Math.random() < (often / 60) * LOOK;
@@ -86,5 +95,6 @@ export class Ambience {
   close(): void {
     for (const hiss of [...this.grounds, ...this.sky]) hiss.stop();
     this.way.close();
+    this.above.close();
   }
 }

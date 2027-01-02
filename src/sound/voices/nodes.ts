@@ -1,6 +1,7 @@
 import type { Heard } from '../hearing';
 import { type Endless, Knob, type Mixer, type Play, type Section } from '../mixer';
 import type { LoopName, SoundName } from '../recipes';
+import type { Endless as Round } from '../recordings';
 import { Valve } from '../valve';
 import type { Doing } from './doing';
 
@@ -90,6 +91,11 @@ export class Way {
   /** Play something there that is over by itself. */
   play(name: SoundName, how?: Omit<Play, 'heard' | 'echo'>): void {
     this.mixer.play(name, this.in, how);
+  }
+
+  /** The same with a recording. */
+  sound(made: AudioBuffer, how: Omit<Play, 'heard' | 'echo'>): void {
+    this.mixer.sound(made, this.in, how);
   }
 
   close(): void {
@@ -186,6 +192,36 @@ export class Hiss implements Pick<Part, 'stop'> {
 
   stop(): void {
     this.source?.stop();
+  }
+}
+
+/** How loud recordings are that go round and round, as the root of their mean square. */
+const RECORDED = 0.16;
+
+/** A recording that goes round and round, as loud as it is wanted. */
+export class Reel implements Pick<Part, 'stop'> {
+  private readonly source: AudioBufferSourceNode;
+  private readonly loud: Knob;
+  private readonly out: Valve;
+
+  constructor(way: Pick<Way, 'mixer' | 'in'>, { sound, from, to }: Round) {
+    const { ctx } = way.mixer;
+    this.source = Object.assign(ctx.createBufferSource(), { buffer: sound, loop: true, loopStart: from, loopEnd: to });
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    this.source.connect(gain);
+    this.source.start();
+    this.loud = new Knob(gain.gain, 0.05);
+    this.out = new Valve(gain, way.in);
+  }
+
+  play(loud: number, now: number): void {
+    this.loud.turn(loud / RECORDED, now);
+    this.out.let(loud > 0, now);
+  }
+
+  stop(): void {
+    this.source.stop();
   }
 }
 

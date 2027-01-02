@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import * as THREE from 'three';
-import { useStore } from '../app/store';
+import { useStore, isAboard } from '../app/store';
 import { leanIn, listen, openSound } from '../sound';
 import { running } from './fleet/running';
 
@@ -23,7 +23,7 @@ export function Hearing() {
     const { seat, chosen } = useStore.getState();
     const eyes = onTable(camera.position);
     const target = (get().controls as { target?: THREE.Vector3 } | null)?.target;
-    const aboard = seat === 'cab' ? chosen : null;
+    const aboard = isAboard(seat) ? chosen : null;
     right.setFromMatrixColumn(camera.matrixWorld, 0);
     listen({ ears: { at: aboard === null && target ? leanIn(eyes, onTable(target)) : eyes, right: onTable(right) }, aboard, trains: running });
   }, -0.5);

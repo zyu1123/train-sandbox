@@ -4,9 +4,11 @@ import { isLoose, sim } from '../app/fleet';
 import { type State, useStore } from '../app/store';
 import { paces } from '../app/turner';
 import { crossingsOf } from '../core/crossings';
+import { isRoofed, roofsOf } from '../core/terrain/roofed';
 import { Ambience } from './ambience';
 import { Bells } from './bells';
 import { Clock } from './clock';
+import { jointsFor, switchFor } from './recordings';
 import { APART, LOUD, USUAL, eventsOf } from './events';
 import { hear } from './hearing';
 import { Mixer } from './mixer';
@@ -49,6 +51,8 @@ const SOON = 1200;
 const AWAY = 180_000;
 /** How loud a wheel is that knocks at full speed beside the listener: well above the noise of the rolling, as it is beside a real train. */
 const KNOCK = 2.1;
+/** What it strikes: the heavier that is, the lower it sounds. */
+const PITCH: Partial<Record<Strike['name'], number>> = { joint: 1, below: 0.94, frog: 0.86, girder: 0.74 };
 
 /** Is any of this to be heard, or of anything? */
 const isLoud = (which: Volume = 'all'): boolean => {
@@ -66,6 +70,8 @@ class Sounding {
   /** What there is besides the trains, unless nobody wants to hear it. */
   private world: { ambience: Ambience; bells: Bells; turntables: Turntables } | null = null;
   private last: number;
+  /** The blow of a wheel that was heard last, which does not come twice in a row. */
+  private struck = 0;
 
   constructor(
     readonly ctx: AudioContext,
@@ -124,14 +130,22 @@ class Sounding {
     }
     const loud = ({ heard, gain }: Strike): number => heard.gain * gain;
     strikes.sort((a, b) => loud(b) - loud(a));
+    const joints = jointsFor(this.ctx);
     for (const strike of strikes.slice(0, MOST_KNOCKS)) {
       if (loud(strike) < LOST * loud(strikes[0])) break;
-      mixer.play(strike.name, 'trains', { ...strike, gain: KNOCK * strike.gain * (0.8 + 0.4 * Math.random()), rate: 0.95 + 0.1 * Math.random() });
+      const how = { ...strike, gain: KNOCK * strike.gain * (0.8 + 0.4 * Math.random()), rate: 0.95 + 0.1 * Math.random() };
+      const pitch = PITCH[strike.name];
+      if (!joints.length || !pitch) {
+        mixer.play(strike.name, 'trains', how);
+        continue;
+      }
+      this.struck = (this.struck + 1 + Math.floor(Math.random() * (joints.length - 1))) % joints.length;
+      mixer.sound(joints[this.struck], 'trains', { ...how, rate: how.rate * pitch });
     }
     if (!isLoud('world')) return this.hush();
     const { ambience, bells, turntables } = (this.world ??= { ambience: new Ambience(mixer), bells: new Bells(mixer), turntables: new Turntables(mixer) });
     const inside = moment.aboard !== null;
-    ambience.step(layout, useAir.getState(), moment.ears, inside, step, now);
+    ambience.step(layout, useAir.getState(), moment.ears, inside, step, now, isRoofed(roofsOf(layout), moment.ears.at.x, moment.ears.at.y, moment.ears.at.z));
     bells.step(crossingsOf(layout), closed, moment.ears, inside, dt, now);
     turntables.step(paces(), topo, moment.ears, inside, step, now);
   }
@@ -150,6 +164,11 @@ class Sounding {
   /** Blow the horn of this train, and let go of any other: somebody may have gone over to the next train with the key held down. */
   blow(train: number | null, on: boolean): void {
     for (const [id, voice] of this.voices) voice.blow(on && id === train && this.audible);
+  }
+
+  /** Have the conductor of this train blow his whistle. */
+  conduct(train: number | null): void {
+    if (train !== null && this.audible) this.voices.get(train)?.conduct();
   }
 }
 
@@ -170,6 +189,13 @@ export function listen(now: Moment): void {
 export function blow(on: boolean): boolean {
   const { on: audible, all, trains } = useSettings.getState();
   sounding?.blow(useStore.getState().chosen, on);
+  return audible && all > 0 && trains > 0;
+}
+
+/** Have the conductor of the chosen train blow his whistle. Returns whether there is anything to hear. */
+export function conduct(): boolean {
+  const { on: audible, all, trains } = useSettings.getState();
+  sounding?.conduct(useStore.getState().chosen);
   return audible && all > 0 && trains > 0;
 }
 
@@ -199,9 +225,21 @@ function changed(s: State, before: State): void {
   }
 }
 
+/** What is lit or put out clicks once, like the switch on a wall, in the one direction or the other. */
+const SNAP = 0.5;
+
 /** Every button clicks, unless there is something better to hear of what it does. One that is marked `data-sounds` sees to that itself. */
 function clicked({ target }: MouseEvent): void {
-  if (!(target instanceof Element) || !target.closest('button:not([data-sounds])')) return;
+  const button = target instanceof Element ? target.closest('button:not([data-sounds])') : null;
+  if (!button) return;
+  if (button.hasAttribute('data-switch')) {
+    if (!sounding?.audible || !isLoud('desk')) return;
+    // it says how it has been until now
+    const was = [button.getAttribute('aria-pressed'), button.getAttribute('aria-checked')].includes('true');
+    const snap = switchFor(sounding.ctx)[was ? 'off' : 'on'];
+    if (snap) sounding.mixer.sound(snap, 'desk', { gain: SNAP });
+    return;
+  }
   answered = false;
   setTimeout(() => {
     if (!answered && sounding?.audible && isLoud('desk')) sounding.mixer.play('press', 'desk', { gain: LOUD.press });
@@ -219,6 +257,26 @@ export function openSound(): void {
   if (isLoud()) loudspeakers();
 }
 
+/** Somebody makes a film. The sound has to go on for that, even if there is nothing to hear any more. */
+let taping = false;
+
+/** What there is to hear, for a film. Null if nothing has sounded yet. */
+export function soundtrack(): { stream: MediaStream; end(): void } | null {
+  if (sounding?.ctx.state !== 'running') return null;
+  const { ctx, mixer } = sounding;
+  const tape = ctx.createMediaStreamDestination();
+  mixer.out.connect(tape);
+  taping = true;
+  return {
+    stream: tape.stream,
+    end: () => {
+      mixer.out.disconnect(tape);
+      taping = false;
+      if (!isLoud()) void ctx.suspend();
+    },
+  };
+}
+
 /**
  * Begin to listen for what happens. The sound comes on by itself a little
  * after the first picture, unless it is turned off. An ordinary browser, in
@@ -234,6 +292,7 @@ export function startSound(): void {
     if (!sounding) {
       sounding = new Sounding(loudspeakers(), shelf);
       sounding.setVolume();
+      switchFor(sounding.ctx);
     }
     if (stops || sounding.ctx.state !== 'running') void sounding.ctx.resume();
     stops = false;
@@ -247,6 +306,7 @@ export function startSound(): void {
   };
   /** Nobody hears anything for the time being. If that goes on for long, nothing is kept for it. */
   const rest = (): void => {
+    if (taping) return;
     void sounding?.ctx.suspend();
     stops = true;
     window.clearInterval(ticking);

@@ -1,5 +1,5 @@
 import { isLoose } from '../app/fleet';
-import type { State } from '../app/store';
+import { type State, isAboard } from '../app/store/state';
 import type { Air } from '../core/air';
 import { crossingsOf } from '../core/crossings';
 import { getDef, isSteel } from '../core/pieces';
@@ -23,7 +23,7 @@ export function needsOf({ trains, layout, seat, mode }: Pick<State, 'trains' | '
   const types = new Set(trains.filter(({ id }) => !isLoose(id)).flatMap(({ spec }) => [spec.type, ...(spec.behind ? [spec.behind.type] : [])]));
   const names: (LoopName | SoundName)[] = [
     ...[...types].flatMap((type) => soundsOf(trainType(type))),
-    ...(seat === 'cab' ? (['below'] as const) : []),
+    ...(isAboard(seat) ? (['below'] as const) : []),
     ...HANDS.filter((name) => mode === 'build' || !BUILDING.includes(name)),
     ...(trains.length && layout.pieces.some(({ def }) => isSteel(getDef(def))) ? (['girder'] as const) : []),
     ...(crossingsOf(layout).length ? (['bell'] as const) : []),

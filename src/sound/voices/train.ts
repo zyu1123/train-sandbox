@@ -11,6 +11,7 @@ import type { Clock } from '../clock';
 import { type Ears, type Heard, type Spot, hear, hearAll } from '../hearing';
 import type { Mixer } from '../mixer';
 import type { LoopName, SoundName } from '../recipes';
+import { type Recordings, type Common, commonFor, recordingsFor } from '../recordings';
 import { type Knock, groundUnder, knocksOf } from '../wheels';
 import { Engines } from './diesel';
 import { type Doing, Watch } from './doing';
@@ -18,6 +19,7 @@ import { Motoring } from './electric';
 import { Blast } from './horn';
 import { type Part, Way } from './nodes';
 import { Rolling } from './rolling';
+import { Screech } from './screech';
 import { Steaming } from './steam';
 import { type Doors, Stops } from './stops';
 
@@ -65,7 +67,9 @@ const OWN_HORN: Heard = { gain: 0.42, pan: 0, dull: 3400 };
 /** What the windows let through of the other trains. */
 const WINDOWS = { gain: 0.5, dull: 2400 };
 /** And a wheel the less the further back it is. */
-const FLOOR = 120;
+const FLOOR = 75;
+/** How quickly the blows of the other wheels are lost, for somebody beside the track. */
+const APART = 3;
 const UNDER_THE_SEAT = 0.7;
 
 /** How loud a horn is beside everything else on a train: it is there to be heard. */
@@ -73,6 +77,8 @@ const HORN = 2.6;
 /** A steam engine that has been standing for longer than this whistles before it goes, for so many seconds, and not as loud as when somebody asks for it. */
 const LONG = 4;
 const WHISTLE = 0.55;
+/** How loud the conductor is, and the seconds after which the engine answers. */
+const [CONDUCTOR, ANSWER] = [0.55, 1.2];
 const SOFTLY = 0.55;
 
 /** Trains from before this had blocks of iron for brakes, and doors that nobody was warned of. */
@@ -90,7 +96,7 @@ export function soundsOf(type: TrainType): (LoopName | SoundName)[] {
   return [
     'noise',
     ...(motors || mains ? (['drift'] as const) : []),
-    ...(steam ? (['steam', 'slowBeat', 'cock', 'beat', 'rods', 'fastBeat', 'pump'] as const) : []),
+    ...(steam ? (['steam', 'squeal', 'conductor', 'slowBeat', 'cock', 'beat', 'rods', 'fastBeat', 'pump'] as const) : []),
     'release',
     'breath',
     'joint',
@@ -138,7 +144,11 @@ export class TrainVoice {
   private readonly rolling: Rolling;
   private readonly stops: Stops;
   private readonly whistles: boolean;
+  private readonly recorded: Recordings | null = null;
+  private common: Common | null = null;
   private blast: Blast | null = null;
+  /** Seconds until the engine answers the conductor, if it has to. */
+  private answer = 0;
 
   constructor(
     mixer: Mixer,
@@ -168,10 +178,17 @@ export class TrainVoice {
 
     if (drive.motors || drive.mains) this.parts.push(new Motoring(drive, this.engine));
     if (drive.diesel) this.parts.push(new Engines(drive.diesel, this.engine));
-    if (drive.steam && beat) this.parts.push(new Steaming(beat, this.engine, clock.at));
-    this.rolling = new Rolling(this.wheels, old && !streamlined(type), FANS[type.family] ?? 0);
+    if (drive.steam && beat) {
+      this.recorded = recordingsFor(drive.horn, mixer.ctx);
+      this.parts.push(new Steaming(beat, this.engine, clock.at, this.recorded));
+    }
+    this.rolling = new Rolling(this.wheels, old && !streamlined(type), FANS[type.family] ?? 0, !drive.steam);
     this.stops = new Stops(this.wheels, doorsOf(type), old, !drive.steam);
     this.parts.push(this.rolling, this.stops);
+    if (drive.steam) {
+      const own = (this.common = commonFor(mixer.ctx));
+      this.parts.push(new Screech(this.wheels, () => own.brake));
+    }
   }
 
   /** What the train does now is taken over into its sounds. Returns the blows of its wheels since the last time. */
@@ -225,10 +242,20 @@ export class TrainVoice {
     this.rolling.bend = share(cars, ({ ground }) => ground.bend);
     this.rolling.steel = share(cars, ({ ground }) => Number(isSteel(ground)));
     if (doing.standing && doing.standing <= dt) this.stops.platform = this.atPlatform(cars);
-    if (doing.going && stood > LONG && this.whistles) this.blow(true, WHISTLE);
+    const answers = this.answer > 0 && (this.answer -= dt) <= 0;
+    const leaves = !!doing.going && stood > LONG && this.whistles;
+    // at a platform it is the conductor who says when, and the engine answers
+    if (leaves && this.atPlatform(cars)) {
+      this.conduct();
+      this.answer = ANSWER;
+    } else if (leaves || answers) this.blow(true, WHISTLE);
     for (const part of this.parts) part.step(doing, now);
 
+    // an engine with a voice of its own goes without these knocks: ten of them in a second drown its steam, and sound like a drum
+    if (this.recorded?.beats) return [];
     const hard = knocking(doing);
+    /** Beside the track one hears the joint that is nearest, and those along the rest of the train far less: all of them at once are no more than a crackle. */
+    const nearest = Math.max(...cars.map(({ spot }) => hear(ears, spot).gain), 1e-3);
     return knocksOf(topo, moving.at, doing.moved, axles).map((knock): Strike => {
       const { route, front } = moving.at;
       const spot = poseOnRoute(topo, route, front - axles[knock.axle]);
@@ -238,7 +265,7 @@ export class TrainVoice {
       return {
         name: struck(knock, own),
         at: this.clock.at(knock.when),
-        heard: own ? { gain: UNDER_THE_SEAT * Math.exp(-far / FLOOR), pan: 0, dull: 1600 } : { ...heard, gain: heard.gain ** 1.3 },
+        heard: own ? { gain: UNDER_THE_SEAT * Math.exp(-far / FLOOR), pan: 0, dull: 1600 } : { ...heard, gain: heard.gain ** 1.3 * Math.min(heard.gain / nearest, 1) ** APART },
         gain: hard * (covered && !own ? COVERED : 1),
         echo: covered ? ECHO : 0,
       };
@@ -250,6 +277,14 @@ export class TrainVoice {
     const platforms = useStore.getState().layout.scenery.filter(({ kind }) => sortOf(kind) === 'platform');
     const isBeside = (item: SceneryItem, { x, y, z }: Spot): boolean => Math.abs(z - MIDDLE - (getSceneryDef(item.kind).level ?? 0)) < MIDDLE && footprintDistance(item, x, y) < PLATFORM_GAP + 2;
     return cars.some(({ spot }) => platforms.some((item) => isBeside(item, spot)));
+  }
+
+  /** The conductor blows his whistle, on any train with a steam engine. */
+  conduct(): void {
+    if (!this.common) return;
+    const { conductor } = this.common;
+    if (conductor) this.wheels.sound(conductor, { gain: CONDUCTOR });
+    else this.wheels.play('conductor', { gain: 0.64 * CONDUCTOR });
   }
 
   /** Blow the horn for as long as `on`, or only for so many seconds. */

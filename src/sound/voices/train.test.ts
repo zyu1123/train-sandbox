@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sim, unitsOf } from '../../app/fleet';
 import { stepSim } from '../../app/sim';
 import { chosenTrain, useStore } from '../../app/store';
@@ -8,6 +8,10 @@ import { Clock } from '../clock';
 import type { Mixer } from '../mixer';
 import { HORNS } from './horns';
 import { type Listener, type Seen, type Strike, TrainVoice, soundsOf } from './train';
+
+// what somebody has recorded may be on one computer and not on another, and here it is about what is made
+const own = vi.hoisted((): { recorded: object | null } => ({ recorded: null }));
+vi.mock('../recordings', () => ({ recordingsFor: () => own.recorded, commonFor: () => ({ brake: null, conductor: null }) }));
 
 /** A part of the audio that is never heard, but minds what it is told as the real one does: it takes no number that is none. */
 function part(): object {
@@ -179,14 +183,35 @@ describe('a steam engine', () => {
     expect(run(1, 8).names.filter((name) => BEATS.includes(name)).at(-1)).toBe('fastBeat');
   });
 
+  it('goes over the joints without knocking if its own steam has been recorded', () => {
+    expect(drive('ivh').run(0.6, 6).strikes.length).toBeGreaterThan(0);
+    own.recorded = { whistle: null, boiler: null, chuffs: [], beats: true };
+    try {
+      expect(drive('ivh').run(0.6, 6).strikes).toEqual([]);
+    } finally {
+      own.recorded = null;
+    }
+  });
+
   it('whistles before it goes, if it has been standing for long', () => {
-    const { run } = drive('d51');
+    const { run, voice } = drive('d51');
+    vi.spyOn(voice as unknown as { atPlatform(): boolean }, 'atPlatform').mockReturnValue(false);
     const notes = HORNS.d51.notes.length;
     expect(count(run(0.3, 1).names, 'tone')).toBe(notes);
     run(0, 3);
     expect(count(run(0.3, 1).names, 'tone')).toBe(0);
     run(0, 7);
     expect(count(run(0.3, 1).names, 'tone')).toBe(notes);
+  });
+
+  it('waits for the conductor at a platform, and answers him', () => {
+    const { run, voice } = drive('d51');
+    vi.spyOn(voice as unknown as { atPlatform(): boolean }, 'atPlatform').mockReturnValue(true);
+    const notes = HORNS.d51.notes.length;
+    const first = run(0.3, 1).names;
+    expect([count(first, 'conductor'), count(first, 'tone')]).toEqual([1, 0]);
+    const then = run(0.3, 1).names;
+    expect([count(then, 'conductor'), count(then, 'tone')]).toEqual([0, notes]);
   });
 
   it('goes on as it went when the sound is put on again while it runs', () => {
