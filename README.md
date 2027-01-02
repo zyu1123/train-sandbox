@@ -32,6 +32,8 @@ N 比例的铁道模型沙盘：自己铺轨道、摆房子，挑几列火车放
   2. **蓝色窗口，写着“Windows 已保护你的电脑”**：一开始只有“不运行”这个按钮。先点正文里的小字“更多信息”，下面才会出现“仍要运行”，点它就能装。
 - **Mac**：打开 dmg，把“火车沙盘”拖进旁边的“应用程序”文件夹，再打开它。系统说无法验证时先关掉提示，到“系统设置 → 隐私与安全性”往下找，点“仍要打开”。只需要做一次。
 
+**APK**：玩家 Rainstone103 做了一个 [APK 移植版](https://github.com/Rainstone103/zyu1123-train-sandbox-apk-version)，Android 8.0 以上能用，安装文件在它的 [Releases](https://github.com/Rainstone103/zyu1123-train-sandbox-apk-version/releases) 里。它由玩家自己维护，内容和这里不完全一样，有问题请到那边反馈。
+
 ## 版本更新
 
 **1.3**：

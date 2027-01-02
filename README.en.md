@@ -34,6 +34,8 @@ This is a free program made by one person, without a paid developer signature, s
   2. **A blue window, “Windows protected your PC”**: at first there is only a “Don't run” button. Click the small “More info” in the text, and “Run anyway” appears below. Click that to install.
 - **Mac**: open the dmg, drag Train Sandbox into the “Applications” folder beside it, and open it there. When macOS says that it cannot verify the app, close the message, go to System Settings → Privacy & Security, scroll down and click “Open Anyway”. You only have to do this once.
 
+**APK**: a player, Rainstone103, has made an [APK version](https://github.com/Rainstone103/zyu1123-train-sandbox-apk-version). It needs Android 8.0 or later, and the installers are in its [Releases](https://github.com/Rainstone103/zyu1123-train-sandbox-apk-version/releases). The player maintains it, and it differs from this version in some ways, so please report problems there. Some of its screens are only in Chinese.
+
 ## What is new
 
 **1.3**:
