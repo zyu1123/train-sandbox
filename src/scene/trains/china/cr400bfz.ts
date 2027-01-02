@@ -131,7 +131,7 @@ function side(pen: SidePen, livery: Livery, kind: string, coat: Coat): void {
     pen.disc(at(d + 5.7), 14.4, 0.24, '#c9cbc8');
     pen.fill(from - 0.6, to + 0.6, 21, 21.16, SEAM);
   }
-  for (const d of plan.displays) pen.fill(at(d + 5), at(d), 18.2, 19.85, '#2c2f31');
+  for (const d of plan.displays) pen.board(at(d + 5), at(d), 18.2, 19.85, 'G81 北京西→长沙南');
   pen.fill(at(plan.outlet + 6.3), at(plan.outlet), 21.4, 23.3, '#dedcd5');
   pen.louvre(at(plan.outlet + 5.8), at(plan.outlet + 0.5), 21.75, 22.95, 4, '#77797a', '#a9aaa6');
   coat.over?.(pen, kind);

@@ -25,7 +25,7 @@ const DOTS_LIT = wash('#ff6c3c');
 const TAIL_DARK = unlit(TAIL[0]);
 
 /** The lamps at a vehicle's front, and those at its rear if it has a cab there too. */
-type LampName = 'head' | 'tail' | 'guide' | 'rear-head' | 'rear-tail' | 'rear-guide' | 'glass' | 'pane' | 'tint' | 'milk' | 'marker' | 'board' | Extra;
+type LampName = 'head' | 'tail' | 'rear-head' | 'rear-tail' | 'glass' | 'pane' | 'tint' | 'milk' | 'marker' | 'board' | Extra;
 
 /** How much power such a lamp on a vehicle has now. */
 const lampOf = (body: THREE.Object3D, name: string): number => Math.max(0, ...body.children.filter((one) => one.name === name).map((one) => (one.userData.power as number | undefined) ?? 0));
@@ -41,13 +41,6 @@ export function setLamps(body: THREE.Object3D, leading: boolean | null, end: '' 
     if (!(child instanceof THREE.Mesh)) continue;
     // the lanterns that are hung on the last one of a train, and taken off again when it is no longer that
     if (child.name === `${end}lantern`) child.visible = leading === false;
-    if (child.name === DRIVER && leading !== true) child.visible = false;
-    // the white side of a lamp at the corner of the last coach
-    if (child.name === `${end}guide`) turnTo(child, leading === false, bulb, (power) => {
-      child.material = glassOf(power, [HEAD_DARK, HEAD_LIT], HEAD);
-      // it is there to be seen from the engine, and lights nothing
-      child.userData.lights = power ? (child.userData.lights ?? lightsIn(child, () => [{ way: new THREE.Vector3(end ? 1 : -1, 0, 0), hue: WARM, size: 0.95, mute: true }])) : undefined;
-    });
     const head = child.name === `${end}head`;
     if (!head && child.name !== `${end}tail`) continue;
     // it throws light on what is in front of it: see drawing/beams.ts
@@ -123,7 +116,7 @@ const GLASS = wash('#43524f', 0.26, 0);
 /** And that in front of whoever drives: of a fast train it is dark. */
 const [PANE, TINT] = [glazing(false), glazing(true)];
 /** White glass, through which one sees no more than that there is something, with the lamps on behind it and without. */
-const [MILK_LIT, MILK_WARM, MILK_DARK] = [frosted('#dfe8ee', 0.94), frosted('#f0dcb4', 0.94), frosted('#b3bdb8', 0)];
+const [MILK_LIT, MILK_WARM, MILK_DARK] = [frosted('#a7b4bb', 0.95), frosted('#b3a07a', 0.95), frosted('#a3aca8', 0)];
 /** Whether a light is rather yellow than white or blue. */
 const isYellow = (hue: string): boolean => parseInt(hue.slice(1, 3), 16) > parseInt(hue.slice(5, 7), 16);
 
@@ -132,19 +125,17 @@ const rooms = new Map<string, { lamps: readonly Spot[]; lit: (power: number) => 
 /** One over a door outside lights the steps as well, and one under the ceiling of a saloon is a bare bulb, which leaves most of the light to those on the tables. */
 type Spot = readonly [x: number, y: number, z: number, where?: 'outside' | 'ceiling'];
 const BULB = 0.42;
-/** Say where the lamps of a room are. It is enough to do so once for all the coaches that have one like it. They may be tubes, which have a colour of their own, and each of them so strong. */
-export function lampsOfRoom(name: string, lamps: readonly Spot[], tubes?: { hue: string; each: number; shaded?: boolean }): void {
+/** Say where the lamps of a room are. It is enough to do so once for all the coaches that have one like it. They may be tubes, which have a colour of their own, and each of them so strong; `bright` is for a room that is lit all over by more than these. */
+export function lampsOfRoom(name: string, lamps: readonly Spot[], tubes?: { hue: string; each: number; shaded?: boolean; bright?: number }): void {
   const at = lamps.map(([x, y, z, where]) => [x, y, z, tubes?.each ?? (where === 'ceiling' ? BULB : 1)] as const);
   // what tubes throw out of the windows is made like that of any other coach
   const lit = new Map<number, THREE.Material>();
-  const litBy = (power: number): THREE.Material => lit.get(power) ?? lit.set(power, roomInk(at, power, tubes?.hue, name.startsWith('cab-'), tubes?.shaded)).get(power)!;
+  const litBy = (power: number): THREE.Material => lit.get(power) ?? lit.set(power, roomInk(at, power, tubes?.hue, name.startsWith('cab-'), tubes?.shaded, tubes?.bright)).get(power)!;
   rooms.set(name, { lamps: tubes ? [] : lamps, lit: litBy, dark: roomInk(at, 0, tubes?.hue, false, tubes?.shaded), dials: roomInk(at, 0, tubes?.hue, true, tubes?.shaded) });
 }
 const ROOM = 'room:';
 /** What the people are called, by themselves or after the room that they are in. */
 const FOLK = 'folk';
-/** Whoever drives a train with a cab in its first coach and in its last. */
-const DRIVER = `driver-${FOLK}`;
 const isFolk = ({ name }: THREE.Object3D): boolean => name.endsWith(FOLK);
 
 /** Have the people get on, or off. Those who work on the engine are only there while the train is in use. Who drives is at the end that leads: see `setCabWindows`. */
@@ -175,6 +166,15 @@ const [OUT, REACH] = [1.5, 48];
 /** The lamps in a coach are seen at no more than so many steps on their way, or there would be too many kinds of everything. */
 const dimmed = (power: number): number => (power > 0 && power < 1 ? Math.min(Math.ceil(power * 5), 4) / 5 : power);
 
+/** Where the light comes out of a coach: the middle of that, and how far it is from there to either end. It is as long as the room of the passengers, as there are no lamps of theirs in a nose, or about as long as the coach if none is modelled. */
+function lengthOf(body: THREE.Object3D, shell: THREE.Mesh): [middle: number, half: number] {
+  const room = body.children.find((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name.startsWith(ROOM) && !isCab(child) && !isFolk(child) && rooms.has(child.name.slice(ROOM.length)));
+  if (!room) return [0, (shell.geometry.boundingSphere?.radius ?? 0) * 0.85];
+  if (!room.geometry.boundingBox) room.geometry.computeBoundingBox();
+  const { min, max } = room.geometry.boundingBox!;
+  return [(min.x + max.x) / 2, Math.max((max.x - min.x) / 2 - 6, 0)];
+}
+
 /** Light the lamps of the passengers, as far as their `power` goes from 0 to 1, or put them out: behind the windows that are drawn on a vehicle, and in the rooms of one that can be looked into. What falls out of them lies beside the track. */
 export function setSaloonLamps(body: THREE.Object3D, power: number, light: CabinLight, folk = true): void {
   const [on, part] = [power > 0, dimmed(power)];
@@ -189,7 +189,7 @@ export function setSaloonLamps(body: THREE.Object3D, power: number, light: Cabin
       child.userData.power = power;
       // whoever sits in there is in the light of the same lamps, which shine only once
       if (folk !== undefined) continue;
-      child.userData.lights = on ? room.lamps.map((at) => ({ at: new THREE.Vector3(at[0], at[1], at[2]), way: DOWN, hue: WARM, ...(at[3] === 'outside' ? { strength: 1.5, reach: 20, size: 0.7, spare: true } : { strength: at[3] ? 0.8 : 0.55, size: 0.5, bare: true }) })) : undefined;
+      child.userData.lights = on ? room.lamps.map((at) => ({ at: new THREE.Vector3(at[0], at[1], at[2]), way: DOWN, hue: isYellow(light.hue) ? WARM : light.hue, ...(at[3] === 'outside' ? { strength: 1.5, reach: 20, size: 0.7, spare: true } : { strength: at[3] ? 0.8 : 0.55, size: 0.5, bare: true }) })) : undefined;
       continue;
     }
     if (child.name === 'milk') child.material = power <= 0.5 ? MILK_DARK : isYellow(light.hue) ? MILK_WARM : MILK_LIT;
@@ -199,9 +199,8 @@ export function setSaloonLamps(body: THREE.Object3D, power: number, light: Cabin
     // where one sees what is in there, one does so without light as well
     child.material = light.seats ? sheet.withLight({ ...light, strength: part * light.strength, folk }) : on || light.tinted ? sheet.withLight({ ...light, strength: part * light.strength }) : sheet.material;
     child.userData.power = power;
-    const { boundingSphere } = child.geometry;
-    const half = (boundingSphere?.radius ?? 0) * 0.85;
-    child.userData.lights = on && half ? [{ at: new THREE.Vector3(0, 15.5, 0), way: DOWN, hue: light.hue, strength: OUT * light.strength, reach: REACH, long: half }] : undefined;
+    const [middle, half] = lengthOf(body, child);
+    child.userData.lights = on && half ? [{ at: new THREE.Vector3(middle, 15.5, 0), way: DOWN, hue: light.hue, strength: OUT * light.strength, reach: REACH, long: half }] : undefined;
   }
 }
 
@@ -258,7 +257,7 @@ const lightsIn = ({ userData }: THREE.Object3D, of: (y: number, z: number) => Om
 
 /** All the lamps of one name on a vehicle. They are dark until somebody sets them. A hidden one cannot be seen until it is lit. */
 export function lens(name: string, shape: THREE.BufferGeometry, isHidden: boolean, rows: readonly THREE.Vector3[] = []): THREE.Mesh {
-  const mesh = new THREE.Mesh(shape, name === 'glass' ? GLASS : name === 'pane' ? PANE : name === 'tint' ? TINT : name === 'milk' ? MILK_DARK : name === 'fire' ? ASHES : name === 'cab' ? ROOF_DARK : name === 'gear' || name === 'marker' || name.endsWith('guide') || name === 'board' || name.endsWith('head') ? HEAD_DARK : TAIL_DARK);
+  const mesh = new THREE.Mesh(shape, name === 'glass' ? GLASS : name === 'pane' ? PANE : name === 'tint' ? TINT : name === 'milk' ? MILK_DARK : name === 'fire' ? ASHES : name === 'cab' ? ROOF_DARK : name === 'gear' || name === 'marker' || name === 'board' || name.endsWith('head') ? HEAD_DARK : TAIL_DARK);
   mesh.name = name;
   mesh.userData.hidden = isHidden;
   mesh.visible = !isHidden;
@@ -328,10 +327,6 @@ export class Car extends Assembly {
     return this.apart(room ? ROOM + room + FOLK : FOLK, seat);
   }
   /** Somebody on the engine who stays when the driver gives up the seat. */
-  /** Whoever drives a train that has a cab at either end: only the one that leads has somebody in it. */
-  driver(seat: (kit: Assembly) => void): this {
-    return this.apart(DRIVER, seat);
-  }
   mate(seat: (kit: Assembly) => void): this {
     return this.apart(`mate-${FOLK}`, seat);
   }

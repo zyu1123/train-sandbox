@@ -4,7 +4,7 @@ import { type Assembly, bar, box, rod } from '../drawing/build';
 import { type Paint, paint } from '../drawing/ink';
 import { SIDES } from './china/engines';
 import { FOOTPLATES, type Footplate } from './footplates';
-import { AT_REAR, type Openings, lampsOfRoom, roomOf } from './kit';
+import { AT_REAR, type Openings, lampsOfRoom, roomOf, slab } from './kit';
 import { CREW, person } from './people';
 
 /**
@@ -237,7 +237,6 @@ function furnishRound(kit: Assembly, cabin: Cabin, long: number, e: 1 | -1, d: n
   const block = (colour: Paint, [da, db]: [number, number], [ya, yb]: [number, number], [a, b]: [number, number]): void =>
     void kit.add(colour, box(db - da, yb - ya, b - a, ...at((da + db) / 2, (ya + yb) / 2, (a + b) / 2)));
   const near = d - 6.4;
-  block(FLOOR, [near - 0.6, deep], [floor - 0.3, floor], [-half, half]);
   block(WALL, [d1 + 1.4, deep], [head + 0.6, head + 0.8], [-crown, crown]);
   block(WALL, [deep - 0.3, deep], [floor, head - 1.2], [-half, half]);
   block(WALL, [deep - 0.3, deep], [head - 1.2, head + 0.7], [-crown, crown]);
@@ -263,6 +262,25 @@ function furnishRound(kit: Assembly, cabin: Cabin, long: number, e: 1 | -1, d: n
   kit.add(LAMP, rod(0.9, 0.25, 'y', ...at(dl, y + 0.45, 0), 14));
 }
 
+/** The floor, from under the windscreen to the wall behind and out to the sides of the body everywhere. With any gap in it one sees the track from above, lit by the lamp in there. */
+function ground(kit: Assembly, cabin: Cabin, long: number, e: 1 | -1, room: (x: number, y: number) => number, most: number): void {
+  const { sill: [, d0], deep } = cabin;
+  const at = placeIn(long, e);
+  const floor = floorOf(cabin);
+  // under a front that stands nearly upright it ends behind that
+  const front = Math.max(d0 - 0.6, 0.3);
+  const parts = Math.ceil((deep - front) / 1.2);
+  const edge = Array.from({ length: parts + 1 }, (_, i) => {
+    const d = front + ((deep - front) * i) / parts;
+    return [d, Math.min(room(at(d, 0, 0)[0], floor) + CLEAR, most) - 0.05] as const;
+  });
+  for (const [i, [d, a]] of edge.slice(1).entries()) {
+    const [before, wide] = edge[i];
+    const plan = [[before, -wide], [before, wide], [d, a], [d, -a]].map(([x, z]): [number, number] => [e * (long / 2 - x), e * z]);
+    kit.add(FLOOR, slab(plan, floor - 0.3, floor));
+  }
+}
+
 function furnish(kit: Assembly, cabin: Cabin, long: number, e: 1 | -1): void {
   const { sill: [sill, d0], head: [head, d1], deep, screens, half = HALF, crown = half - LEAN, through } = cabin;
   const at = placeIn(long, e);
@@ -270,7 +288,6 @@ function furnish(kit: Assembly, cabin: Cabin, long: number, e: 1 | -1): void {
   const out = outOf(cabin);
   const block = (colour: Paint, [da, db]: [number, number], [ya, yb]: [number, number], [a, b]: [number, number]): void =>
     void kit.add(colour, box(db - da, yb - ya, b - a, ...at((da + db) / 2, (ya + yb) / 2, (a + b) / 2)));
-  block(FLOOR, [d0 + 0.8, deep], [floor - 0.3, floor], [-half, half]);
   if (!through) {
     block(WALL, [d1 + 1.4, deep], [head + 0.6, head + 0.8], [-crown, crown]);
     // the wall behind, a door in it, a cupboard, and what puts out a fire
@@ -372,6 +389,7 @@ export function cabinsOf(id: string, long: number, body: THREE.Object3D): THREE.
   const old = trainType(id).since < 1950;
   const look = { ...CREW.driver, moustache: old };
   const round = !!cabin && isRound(trainType(id));
+  const wide = Math.min(...trainType(id).units(trainType(id).cars.min).map(({ width }) => width));
   return endsOf(id).flatMap((e) => {
     const ends = cabin ? [long / 2 - cabin.deep - 1, long / 2 - cabin.sill[1] + 1].map((x) => e * x) : [];
     const room = cabin ? roomIn(body, Math.min(...ends), Math.max(...ends)) : null;
@@ -382,6 +400,7 @@ export function cabinsOf(id: string, long: number, body: THREE.Object3D): THREE.
       if (round) furnishRound(kit, cabin, long, e, middle);
       else furnish(kit, cabin, long, e);
       kit.within(room!);
+      ground(kit, cabin, long, e, room!, wide / 2);
     }),
     roomOf(`${nameOf(id, long, e)}folk`, (kit) => {
       if (round) person(kit, look, placeIn(long, e)(middle + 0.2, floorOf(cabin) + SEAT, 0), e > 0 ? 0 : Math.PI, SEAT, true);

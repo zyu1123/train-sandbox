@@ -44,6 +44,8 @@ const BEAMS = 32;
 const GLOWS = 64;
 /** And so many of those may be on the roads, which are seen from afar, while the bulbs in the coaches are mostly hidden. */
 const ROADS = 24;
+/** Lamps at one end of a vehicle are no further behind one another than this, in millimetres. */
+const TOGETHER = 20;
 /** Corners that are no further apart than this, in millimetres, belong to the same lamp. */
 const ONE_LAMP = 2.6;
 /** How far the light of a headlight goes, and that of any other lamp. */
@@ -60,7 +62,7 @@ const HEADLIGHT = new THREE.Vector3(1, 0.84, 0.6);
 const COLD = new THREE.Vector3(0.84, 0.88, 1.2);
 const TAILLIGHT = new THREE.Vector3(1, 0.07, 0.04);
 /** So much brighter than any other lamp of its size a tail light is, which is there to be seen from afar: its shine, and what it throws on the track. */
-const [WARNS, REDDENS] = [2.2, 2.8];
+const [WARNS, REDDENS] = [2.2, 1.9];
 /** The shine of one that is made up of many small lights, which would not be seen for themselves behind more of it. */
 const DOTTED = 1.5;
 /** Such a lamp lies flat in a long nose. Nothing keeps light from what is in its way, so it is small, and what it throws begins only beyond that nose: or the housings of the headlights before it would be red too. */
@@ -92,6 +94,9 @@ export function lampsOf(geometry: THREE.BufferGeometry): THREE.Vector3[] {
 
 const many = (count: number): THREE.Vector4[] => Array.from({ length: count }, () => new THREE.Vector4());
 const hues = (count: number): THREE.Vector3[] => Array.from({ length: count }, () => new THREE.Vector3());
+
+/** What is needed of one to light what falls. If it is on the side of a coach, that is in the way of its light: `out` leads away from there. */
+type Falls = Pick<Thrown, 'at' | 'way' | 'hue'> & { out?: THREE.Vector3 };
 
 /** What one lamp, or all at the same end of a train, throw on what is in front. */
 interface Thrown {
@@ -136,7 +141,7 @@ export class Beams {
   /** The headlights among them, the nearest first, as the camera sees them: what falls through their light shines. */
   heads: readonly Pick<Thrown, 'at' | 'way' | 'hue'>[] = [];
   /** And the tail lamps of the trains, whose light does not go far. */
-  tails: readonly Pick<Thrown, 'at' | 'way' | 'hue'>[] = [];
+  tails: readonly Falls[] = [];
   private readonly tiles = new Tiles();
   private readonly span = new THREE.Vector2();
 
@@ -174,6 +179,7 @@ export class Beams {
       if (one.at.z < 0 && facing > 0) glows.push({ ...one, facing: Math.min(facing, 1) });
     };
     // the headlights at one end of a train may be made of several parts, such as bulbs and rows of small lights, but they throw one light
+    const falling: Falls[] = [];
     const ends: { of: THREE.Object3D; name: string }[] = [];
     for (const thing of this.lit) {
       const { power = 1 } = thing.userData as { power?: number };
@@ -210,24 +216,32 @@ export class Beams {
         }
       const size = head ? BROAD : flush ? FLUSH : SMALL;
       const rows = !head && thing.userData.rows;
+      // where lamps are at both ends of a coach, its light comes from those at the one that they shine from, and not from the middle between them
+      const ahead = (x: number): number => (thing.name.startsWith('rear-') ? -x : x);
+      const first = Math.max(...lamps.map(([x]) => ahead(x)));
       const middle = new THREE.Vector3();
+      let many = 0;
       for (const lamp of lamps) {
         const at = seen(new THREE.Vector3(...lamp));
-        middle.add(at);
+        if (ahead(lamp[0]) > first - TOGETHER) {
+          middle.add(at);
+          many++;
+        } else if (!head) falling.push({ at: at.clone().addScaledVector(way, 1.5), way, out: turned(new THREE.Vector3(0, 0, Math.sign(lamp[2]))), hue: hue.clone().multiplyScalar(REDDENS) });
         // the shine gets no smaller than a few pixels, and then that of one place lies on that of the next
         const apart = rows ? Math.min((ROWS.size * lens) / (-1.3 * at.z || 1), 1) ** 2 : 1;
         const strength = rows ? ROWS.far + (ROWS.near - ROWS.far) * apart : flush ? DOTTED : WARNS;
         shine({ at, way, hue: head ? hue : hue.clone().multiplyScalar(strength), head, size: rows ? ROWS.size : size });
       }
-      beams.push({ at: middle.divideScalar(lamps.length).addScaledVector(way, flush ? NOSE : 1.5), way, hue: head ? thrown : thrown.clone().multiplyScalar(REDDENS), head, tail: !head, size });
+      beams.push({ at: middle.divideScalar(many).addScaledVector(way, flush ? NOSE : 1.5), way, hue: head ? thrown : thrown.clone().multiplyScalar(REDDENS), head, tail: !head, size });
     }
     // what is behind the camera for as far as its light goes is not to be seen
     const seen = beams.filter(({ at, head, along }) => at.z < (head ? FAR : NEAR + (along?.length() ?? 0)));
     const thrown = nearest(seen.filter(({ along, spare }) => !along && !spare), BEAMS);
     thrown.push(...nearest(seen.filter(({ along, spare }) => along || spare), BEAMS - thrown.length));
-    const first = (a: Thrown, b: Thrown): number => a.at.lengthSq() - b.at.lengthSq();
+    const first = (a: Pick<Thrown, 'at'>, b: Pick<Thrown, 'at'>): number => a.at.lengthSq() - b.at.lengthSq();
     this.heads = seen.filter(({ head }) => head).sort(first);
-    this.tails = seen.filter(({ tail }) => tail).sort(first);
+    // the lamp at the other end of the last coach lights only what falls past it
+    this.tails = [...seen.filter(({ tail }) => tail), ...falling].sort(first);
     // those in the coaches and on the roads, of which there are a great many, get what the lamps of the trains and signals leave
     const shining = nearest(glows.filter(({ bare, mute }) => !bare && !mute), GLOWS);
     shining.push(...nearest(glows.filter(({ mute }) => mute), Math.min(ROADS, GLOWS - shining.length)));
@@ -305,8 +319,9 @@ vec3 lamplight(vec2 uv, vec3 at, vec3 facing) {
     to /= max(off, 1e-3);
     float ahead = dot(to, uBeamWay[i].xyz);
     float cone = head ? smoothstep(0.93, 0.99, ahead) + 0.1 * smoothstep(0.45, 0.95, ahead) : smoothstep(0.0, 0.8, ahead);
-    // out of the windows of a coach it falls beside that, and not under it
-    if (length2 > 0.0) cone = smoothstep(9.5, 13.0, length(to * off - uUp * dot(to * off, uUp))) * smoothstep(-0.1, 0.25, -dot(to, uUp))
+    // out of the windows of a coach it falls beside that, and not under it, nor under a nose or a coach that comes after the last of them
+    vec3 beside = to * off - uUp * dot(to * off, uUp);
+    if (length2 > 0.0) cone = smoothstep(9.5, 13.0, length(beside - uBeamLong[i] * dot(beside, uBeamLong[i]) / length2)) * smoothstep(-0.1, 0.25, -dot(to, uUp))
       // nor on what stands across its ends, such as the next coach
       * (1.0 - smoothstep(0.4, 0.8, abs(dot(facing, uBeamLong[i])) / sqrt(length2)));
     // what stands higher than the lamp gets only what strays from it: the light is for the track, and not for the trees

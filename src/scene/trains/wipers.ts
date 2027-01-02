@@ -34,6 +34,8 @@ const straight = (foot: Spot, tip: Spot, within?: Spot): Wiper => {
   return { foot, knee: on(0.6), blade: [on(0.28), tip], ...(within && { within }) };
 };
 const jointed = (foot: Spot, knee: Spot, from: Spot, to: Spot, upright?: true): Wiper => ({ foot, knee, blade: [from, to], ...(upright && { upright }) });
+/** Two thin arms beside each other hold the blade of a fast train, so that it always stays parallel to how it was. */
+const level = (foot: Spot, knee: Spot, from: Spot, to: Spot): Wiper => jointed(foot, knee, from, to, true);
 /** The same on the other side. */
 const pair = (make: (s: 1 | -1) => Wiper): Wiper[] => [make(-1), make(1)];
 const lying = (...all: Wiper[]): Set => ({ lies: true, all });
@@ -43,7 +45,7 @@ const lyingAbreast = (one: Wiper): Set => ({ ...abreast(one), lies: true });
 
 const DF4B: Set = { all: pair((s) => jointed([s * 5.75, 23.6], [s * 6.95, 21.35], [s * 7.33, 22], [s * (s > 0 ? 7.15 : 6.45), 19.6])) };
 const ROUND = lyingAbreast(straight([3.6, 23], [0.9, 28]));
-const S700 = lying(jointed([0, 27.6], [-2.5, 31.5], [-2.8, 29.4], [-2.4, 34.8]));
+const S700 = lying(level([0, 27.6], [-2.5, 31.5], [-2.8, 29.4], [-2.4, 34.8]));
 
 /** As they lie in photographs, or where nobody has measured them, as they usually do. A type that has them otherwise in some colours is there with these after its name, and a vehicle that has them otherwise after a stroke. */
 const WIPERS: Partial<Record<OpenCab | `${OpenCab}:${string}` | `${OpenCab}/${string}`, Set>> = {
@@ -102,39 +104,39 @@ const WIPERS: Partial<Record<OpenCab | `${OpenCab}:${string}` | `${OpenCab}/${st
   s0: ROUND,
   s200: ROUND,
   s100: lyingAbreast(straight([3.6, 21.4], [0.7, 25.5])),
-  s300: lyingAbreast(jointed([2.6, 15.4], [4.9, 17.6], [3.4, 16.6], [6.2, 18.4])),
-  s500: lying(jointed([0, 26.6], [1.9, 34], [2.2, 30], [1.6, 39])),
-  e2: lyingAbreast(jointed([3.1, 17.2], [3.8, 19.5], [3.95, 18.2], [3.3, 22.6])),
+  s300: lyingAbreast(level([2.6, 15.4], [4.9, 17.6], [3.4, 16.6], [6.2, 18.4])),
+  s500: lying(level([0, 26.6], [1.9, 34], [2.2, 30], [1.6, 39])),
+  e2: lyingAbreast(level([3.1, 17.2], [3.8, 19.5], [3.95, 18.2], [3.3, 22.6])),
   e4: lyingAbreast(straight([1.4, 21.5], [3, 25])),
   s700: S700,
   s923: S700,
-  s800: lyingAbreast(jointed([1.6, 30.6], [2.7, 34], [3.1, 32], [2.6, 37])),
-  n700: lying(jointed([0, 27.2], [-2.5, 31.3], [-3, 29.3], [-2.6, 34])),
-  n700s: lying(jointed([0, 24.8], [-2.25, 29.1], [-2.45, 27.4], [-2.3, 30.9])),
-  e5: lying(jointed([0, 37], [-2.6, 41.5], [-3, 39.2], [-2.6, 44.8])),
-  e6: lying(jointed([0, 23.6], [-2.6, 29], [-3, 26.5], [-2.6, 33.8])),
-  e7: lyingAbreast(jointed([1.6, 18.9], [4, 22.5], [4.4, 20.6], [4, 25.6])),
-  e8: lyingAbreast(jointed([1.2, 14.7], [2.45, 18], [2.45, 15.8], [2.45, 20.9])),
+  s800: lyingAbreast(level([1.6, 30.6], [2.7, 34], [3.1, 32], [2.6, 37])),
+  n700: lying(level([0, 27.2], [-2.5, 31.3], [-3, 29.3], [-2.6, 34])),
+  n700s: lying(level([0, 24.8], [-2.25, 29.1], [-2.45, 27.4], [-2.3, 30.9])),
+  e5: lying(level([0, 37], [-2.6, 41.5], [-3, 39.2], [-2.6, 44.8])),
+  e6: lying(level([0, 23.6], [-2.6, 29], [-3, 26.5], [-2.6, 33.8])),
+  e7: lyingAbreast(level([1.6, 18.9], [4, 22.5], [4.4, 20.6], [4, 25.6])),
+  e8: lyingAbreast(level([1.2, 14.7], [2.45, 18], [2.45, 15.8], [2.45, 20.9])),
 
-  crh2a: lyingAbreast(jointed([3.6, 17.2], [3.65, 20.5], [3.85, 18.6], [3.3, 22.8])),
-  crh380a: lying(jointed([0, 24.4], [-2.1, 31.8], [-2.5, 27.4], [-2.1, 33.8])),
-  crh380b: { all: [jointed([-0.1, 14.1], [-2.95, 16.1], [-2.35, 14.9], [-3.5, 17.1])] },
-  crh5a: lying(jointed([0.2, 18.7], [-4.04, 24.7], [-3.17, 21], [-3.7, 26.5])),
-  cr200j: lying(jointed([-1.5, 9.5], [-4.7, 14.2], [-2.9, 12.2], [-5.1, 17.3])),
-  cr200jc: lying(jointed([-0.9, 11.1], [-3.8, 14.2], [-2.5, 12.2], [-5.5, 16.9])),
-  cr300af: lying(jointed([0.1, 9.8], [-3.35, 15.6], [-2.7, 11.9], [-4.05, 18.4])),
-  cr300bf: lying(jointed([-0.17, 11.1], [-3.35, 14.7], [-3.45, 11.9], [-3.3, 17.9])),
+  crh2a: lyingAbreast(level([3.6, 17.2], [3.65, 20.5], [3.85, 18.6], [3.3, 22.8])),
+  crh380a: lying(level([0, 24.4], [-2.1, 31.8], [-2.5, 27.4], [-2.1, 33.8])),
+  crh380b: { all: [level([-0.1, 14.1], [-2.95, 16.1], [-2.35, 14.9], [-3.5, 17.1])] },
+  crh5a: lying(level([0.2, 18.7], [-4.04, 24.7], [-3.17, 21], [-3.7, 26.5])),
+  cr200j: lying(level([-1.5, 9.5], [-4.7, 14.2], [-2.9, 12.2], [-5.1, 17.3])),
+  cr200jc: lying(level([-0.9, 11.1], [-3.8, 14.2], [-2.5, 12.2], [-5.5, 16.9])),
+  cr300af: lying(level([0.1, 9.8], [-3.35, 15.6], [-2.7, 11.9], [-4.05, 18.4])),
+  cr300bf: lying(level([-0.17, 11.1], [-3.35, 14.7], [-3.45, 11.9], [-3.3, 17.9])),
   // one that is large, and no second
-  cr400af: lying(jointed([-0.1, 16.2], [-2.85, 23.4], [-3.15, 18.6], [-2.25, 29.2])),
-  cr400bf: lying(jointed([0, 11.1], [-1.85, 17.3], [-2, 13.4], [-1.8, 20.9])),
-  cr400bfz: lying(jointed([0.2, 14.5], [-2.9, 19.4], [-3.2, 17.5], [-2.6, 25.2])),
-  cr400afz: lying(jointed([0.2, 16.3], [-2.8, 22.2], [-2.7, 19.4], [-2.9, 26.4])),
+  cr400af: lying(level([-0.1, 16.2], [-2.85, 23.4], [-3.15, 18.6], [-2.25, 29.2])),
+  cr400bf: lying(level([0, 11.1], [-1.85, 17.3], [-2, 13.4], [-1.8, 20.9])),
+  cr400bfz: lying(level([0.2, 14.5], [-2.9, 19.4], [-3.2, 17.5], [-2.6, 25.2])),
+  cr400afz: lying(level([0.2, 16.3], [-2.8, 22.2], [-2.7, 19.4], [-2.9, 26.4])),
 
-  tgvpse: lyingAbreast(jointed([4.5, 15.2], [5.6, 17.8], [5.8, 16.3], [5.5, 19.9])),
-  e373: lying(jointed([0.2, 9.9], [-2.6, 13.4], [-2.8, 12.2], [-2.4, 17])),
-  ice1: abreast(jointed([4, 15.1], [1.05, 17.4], [0.72, 16], [0.95, 18.6])),
+  tgvpse: lyingAbreast(level([4.5, 15.2], [5.6, 17.8], [5.8, 16.3], [5.5, 19.9])),
+  e373: lying(level([0.2, 9.9], [-2.6, 13.4], [-2.8, 12.2], [-2.4, 17])),
+  ice1: abreast(level([4, 15.1], [1.05, 17.4], [0.72, 16], [0.95, 18.6])),
   hst: { all: [jointed([0.1, 16.75], [2.1, 17.4], [1, 17.15], [4.1, 18.1])] },
-  acela: abreast(jointed([2.8, 16.45], [5, 19], [5.2, 17.3], [4.7, 20.6])),
+  acela: abreast(level([2.8, 16.45], [5, 19], [5.2, 17.3], [4.7, 20.6])),
 };
 
 /** The glass flattened out: how far across it goes, and how far up from its lower edge. */
@@ -153,8 +155,14 @@ export const [FURTHEST, EDGE] = [105, 0.25];
 /** And as far beyond it, if they lie there. */
 const SLACK = 0.1;
 
-/** How far round its foot a wiper goes on a flat pane, from right to up if it is more than nothing, and as far as the blade stays on the glass. */
-export function swingOn({ a0, a1, high }: Rect, foot: Flat, knee: Flat, blade: readonly [Flat, Flat], upright = false): number {
+/**
+ * How far round its foot a wiper goes on a flat pane, from right to up if it is
+ * more than nothing, and as far as the blade stays on the glass. Seen from the
+ * inside, where nobody sees what is behind the frame, one that stays upright may
+ * go `beyond` the edge across from its foot.
+ */
+export function swingOn({ a0, a1, high }: Rect, foot: Flat, knee: Flat, blade: readonly [Flat, Flat], upright = false, beyond = false): number {
+  const reach = beyond ? 130 : FURTHEST;
   const turned = ([a, up]: Flat, by: number): Flat => {
     const [da, du, c, s] = [a - foot[0], up - foot[1], Math.cos(by), Math.sin(by)];
     return [foot[0] + da * c - du * s, foot[1] + da * s + du * c];
@@ -165,13 +173,14 @@ export function swingOn({ a0, a1, high }: Rect, foot: Flat, knee: Flat, blade: r
       const [a, up] = upright ? [k[0] + tip[0] - knee[0], k[1] + tip[1] - knee[1]] : turned(tip, by);
       // one that begins above the glass or below it comes no further out than it is at rest
       const [low, top] = [Math.min(EDGE, tip[1] - SLACK), Math.max(high - EDGE, tip[1] + SLACK)];
-      return Math.max(a0 + EDGE - a, a - a1 + EDGE, low - up, up - top);
+      const under = foot[1] < high / 2;
+      return Math.max(a0 + EDGE - a, a - a1 + EDGE, beyond && !under ? 0 : low - up, beyond && under ? 0 : up - top);
     }));
   };
   const most = Math.max(0, gone(0));
   const [one, other] = [1, -1].map((way) => {
     let far = 0;
-    for (let deg = 3; deg <= FURTHEST; deg += 3) {
+    for (let deg = 3; deg <= reach; deg += 3) {
       // what rests beyond the edge has to come onto the glass first
       if (gone((way * deg * Math.PI) / 180) > Math.max(most * (1 - deg / 40), 0)) break;
       far = way * deg;
@@ -202,7 +211,7 @@ export const wipersOn = (id: string, kind: string, liveryId: string): Set | unde
 /** All of them, each on its glass. */
 export function laidOut({ sill: [y0, d0], head: [y1, d1], pane: [inner, outer] }: Cabin, { lies, all: made, twice }: Set): Laid[] {
   const aside = ([a, at]: Spot): Spot => [a - inner - outer, at];
-  const all = twice ? made.flatMap((one): Wiper[] => [{ foot: aside(one.foot), knee: aside(one.knee), blade: [aside(one.blade[0]), aside(one.blade[1])] }, one]) : made;
+  const all = twice ? made.flatMap((one): Wiper[] => [{ foot: aside(one.foot), knee: aside(one.knee), blade: [aside(one.blade[0]), aside(one.blade[1])], ...(one.upright && { upright: true }) }, one]) : made;
   const high = Math.hypot(y1 - y0, d1 - d0);
   const up = (at: number): number => high * (lies ? (at - d0) / (d1 - d0) : (at - y0) / (y1 - y0));
   const flat = ([a, at]: Spot): Flat => [a, up(at)];
@@ -227,7 +236,7 @@ export function laidInside(id: string, kind: string, liveryId: string, [within, 
     const across = (a: number): number => (isOne ? (a * wide) / outer : s * (within + ((s * a - inner) * (wide - within)) / (outer - inner)));
     const over = (p: Flat): Flat => [across(p[0]), Math.min(Math.max(p[1] / rect.high, -0.12), 1.12) * tall];
     const made = { foot: over(foot), knee: over(knee), blade: [over(blade[0]), over(blade[1])] as const, upright, rect: { a0: across(rect.a0), a1: across(rect.a1), high: tall } };
-    return { ...made, by: swingOn(made.rect, made.foot, made.knee, made.blade, upright) };
+    return { ...made, by: swingOn(made.rect, made.foot, made.knee, made.blade, upright, upright) };
   });
   return set.twice ? all.map((one) => ({ ...one, by: together(all.map(({ by }) => by)) })) : all;
 }

@@ -105,7 +105,7 @@ function side(pen: SidePen, livery: Livery, kind: string, long: boolean): void {
     pen.fill(x0 + 0.5, x1 - 0.5, low - 0.42, low - 0.08, '#6f7173');
   };
   /** Where the train is going, and beside it the number of the car. */
-  const display = (d0: number, wide: number, y = 18): void => pen.fill(at(d0 + wide), at(d0), y, y + 1, '#41474b');
+  const display = (d0: number, wide: number, y = 18): void => (wide < 2 ? pen.fill(at(d0 + wide), at(d0), y, y + 1, '#41474b') : pen.board(at(d0 + wide), at(d0), y, y + 1, '上海→南京'));
   const hatch = (d0: number, wide = 2.3): void => pen.seam(at(d0 + wide), at(d0), 8.1, 9.5, '#b3b1a9', 0.1);
   const socket = (d: number, slot: number): void => {
     pen.fill(at(d + 0.9), at(d), 4.6, 5.35, DARK);

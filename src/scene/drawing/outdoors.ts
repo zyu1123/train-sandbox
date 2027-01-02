@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AIR } from './air';
 import { LAMPLIGHT } from './beams';
+import { HALO } from './halo';
 import { PAINT } from './look';
 import { STARS } from './stars';
 import { BLOCK } from './survey';
@@ -60,6 +61,8 @@ export const daylight = {
 /** From when on the lamps are lit, and when they are as bright as they get: at dusk. In between they follow the night, or they would all seem to be switched on at once. */
 const [DARK, FULL] = [0.01, 0.8];
 export const isDark = (): boolean => AIR.uNight.value > DARK;
+/** How bright they are at this hour, from 0 to 1. */
+export const lampsNow = (): number => Math.min(AIR.uNight.value / FULL, 1);
 
 /** See what time it is. */
 export function lookUp(): void {
@@ -79,7 +82,7 @@ export function lookUp(): void {
   daylight.uLamps.value = a.lamps + (b.lamps - a.lamps) * part;
   daylight.uNight.value = isDark();
   daylight.uLate.value = THREE.MathUtils.smoothstep(night, 0.6, 1);
-  daylight.uLit.value = Math.min(night / FULL, 1);
+  daylight.uLit.value = lampsNow();
 }
 
 /** The second step for a picture in the light of the sun or the moon. */
@@ -148,6 +151,7 @@ ${LAMPLIGHT}
 #define TRUE_MOON
 ${STARS}
 ${TOWNLIGHT}
+${HALO}
 
 vec3 toLight(vec3 c) {
   return pow(c, vec3(2.2));
@@ -360,6 +364,7 @@ void main() {
   } else {
     col = washed(uv, here, far);
   }
+  col = haloed(col, uv, here);
   if (uGlows > 0) col = 1.0 - (1.0 - min(col, 1.0)) * exp(-shine(uv, here));
   result = vec4(col, 1.0);
 }

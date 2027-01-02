@@ -7,6 +7,7 @@ import { backhead } from './europe/ivh';
 import { FOOTPLATES, type Footplate } from './footplates';
 import { seatsBehind } from './china/coaches';
 import { seatsOfAF } from './china/cr400af';
+import { seatsInFast } from './china/rooms';
 import { seatsOfGlacier } from './west/switzerland/glacier-inside';
 import { SALOONS } from './europe/rheingold';
 import { CABINS, cabReach, isRound } from './driving';
@@ -467,6 +468,6 @@ export function saloonOf(type: TrainType, units: readonly Unit[], wanted = -1): 
   const vehicle = coachIn(type, units, wanted);
   if (vehicle < 0) return null;
   const { model } = units[vehicle];
-  const room = seatsBehind(model) ?? (type.id === 'cr400af' ? seatsOfAF(model) : type.id === 'glacier' ? seatsOfGlacier(model) : SALOONS[model]);
+  const room = seatsBehind(model) ?? seatsInFast(type, model) ?? (type.id === 'cr400af' ? seatsOfAF(model) : type.id === 'glacier' ? seatsOfGlacier(model) : SALOONS[model]);
   return room ? { vehicle, room } : null;
 }

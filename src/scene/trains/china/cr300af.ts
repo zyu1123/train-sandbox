@@ -104,7 +104,7 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
     pen.pane(mid - 1.65, mid + 1.65, 14.1, 18.75, 1.65, '#22272b', 0.12);
     pen.line([[at(d1 + 0.9), 21.3], [at(d0 - 0.3), 21.3]], 0.12, SEAM);
   };
-  const display = (d: number): void => pen.fill(at(d + 4.1), at(d), 18.65, 19.65, '#34393b');
+  const display = (d: number): void => pen.board(at(d + 4.1), at(d), 18.65, 19.65, 'D南京南→杭州东');
   const outlet = (d0: number): void => {
     pen.seam(at(d0 + 6.2), at(d0 - 0.2), 21.75, 23.05, SEAM, 0.1);
     pen.louvre(at(d0 + 6), at(d0), 21.9, 22.75, 5, '#4b525a', '#8a929a');

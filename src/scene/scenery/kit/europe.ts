@@ -1,4 +1,4 @@
-import { type Paint, lamplit, paint } from '../../drawing/ink';
+import { type Paint, atWindow, lamplit, paint } from '../../drawing/ink';
 import { P, posy } from './parts';
 import type { SignPen } from './pen';
 import { type Drawing, drawing } from './sheet';
@@ -165,8 +165,9 @@ export function casement(b: Site, u: number, v: number, wide: number, high: numb
   };
   if (round) flat(round, band, 0.1);
   flat(frame, 0, round ? 0.2 : 0.12);
-  flat(glass, -0.35, 0.3);
-  if (curtains) for (const s of [-1, 1]) b.shape(P.curtain, s < 0 ? [[u - h + 0.35, v + 0.35], [u - h * 0.72, v + 0.35], [u - h * 0.4, v + high - 0.35], [u - h + 0.35, v + high - 0.35]] : [[u + h * 0.72, v + 0.35], [u + h - 0.35, v + 0.35], [u + h - 0.35, v + high - 0.35], [u + h * 0.4, v + high - 0.35]], w + 0.4);
+  // one lamp behind all of it
+  flat(atWindow(glass, u, v), -0.35, 0.3);
+  if (curtains) for (const s of [-1, 1]) b.shape(atWindow(P.curtain, u, v), s < 0 ? [[u - h + 0.35, v + 0.35], [u - h * 0.72, v + 0.35], [u - h * 0.4, v + high - 0.35], [u - h + 0.35, v + high - 0.35]] : [[u + h * 0.72, v + 0.35], [u + h - 0.35, v + 0.35], [u + h - 0.35, v + high - 0.35], [u + h * 0.4, v + high - 0.35]], w + 0.4);
   const [across, up] = panes;
   for (let i = 1; i < across; i++) {
     const [x, thick] = [u - h + (wide * i) / across, i * 2 === across ? 0.24 : 0.13];

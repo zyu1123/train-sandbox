@@ -102,13 +102,40 @@ export function lightsUp(geometry: THREE.BufferGeometry, lights: readonly Shinin
 /** All the copies of a model that has lights on it, and how often their places have been written anew. */
 export interface Lit {
   lights: readonly Shining[];
+  /** Its lamps that are to be seen in the air, twelve numbers for each: see `shine` in scenery/kit/site.ts. */
+  hazes?: readonly number[];
   copies: THREE.InstancedMesh;
 }
 
 /** The copies of a model, if it has any lights. */
 export function litBy(geometry: THREE.BufferGeometry, copies: THREE.InstancedMesh): Lit | null {
   const lights = known.get(geometry);
-  return lights ? { lights, copies } : null;
+  const hazes = geometry.userData.lamps as readonly number[] | undefined;
+  return lights || hazes ? { lights: lights ?? [], hazes, copies } : null;
+}
+
+/** For the light in the air round every lamp: from where to where it is, how far from there it is seen, and how much there is of it. */
+export const HAZE = 8;
+/** What is left of the light of a lamp in the air, as a part of how far that reaches. */
+const AIRY = 0.42;
+
+export function hazesOn(lit: readonly Lit[]): number[] {
+  const all: number[] = [];
+  const [from, to] = [new THREE.Vector3(), new THREE.Vector3()];
+  const matrix = new THREE.Matrix4();
+  for (const { hazes, copies } of lit) {
+    for (let i = 0; hazes && i < copies.count; i++) {
+      copies.getMatrixAt(i, matrix);
+      for (let k = 0; k < hazes.length; k += 12) {
+        const [reach, isBeam, much] = [hazes[k + 3], hazes[k + 7] > 0, hazes[k + 11]];
+        if (isBeam || !much) continue;
+        from.fromArray(hazes, k).applyMatrix4(matrix);
+        to.fromArray(hazes, k + 4).applyMatrix4(matrix);
+        all.push(...from.toArray(), reach * AIRY * matrix.getMaxScaleOnAxis(), ...to.toArray(), much);
+      }
+    }
+  }
+  return all;
 }
 
 /** For each light on the table: where it is, how much there is of it, which way it looks, how high it is above the ground. */
@@ -209,6 +236,8 @@ export class Town {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.RawShaderMaterial>;
   /** What the lamps on the roads look like, for whoever draws the shine of lamps. */
   readonly roads = new THREE.Object3D();
+  /** The light in the air round all lamps: see `hazesOn`. There is another list whenever anything has changed. */
+  hazes: number[] = [];
   private lit: Lit[] = [];
   /** What is on the map: these things, each written anew so many times. */
   private drawn: (THREE.InstancedMesh | number)[] | null = null;
@@ -259,6 +288,7 @@ export class Town {
     this.drawn = now;
     const lights = lightsOn(this.lit);
     this.roads.userData.lights = shineOn(this.lit);
+    this.hazes = hazesOn(this.lit);
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < lights.length; i += NUMBERS) {
       [left, right] = [Math.min(left, lights[i] - REACH), Math.max(right, lights[i] + REACH)];

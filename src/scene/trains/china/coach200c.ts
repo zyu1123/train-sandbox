@@ -72,7 +72,7 @@ export function sign(pen: SidePen, x: number, look: Look): void {
   const [y, half] = look.over ? [20.85, 1.9] : [17.85, 1.1];
   pen.round(x - half - 0.12, x + half + 0.12, y - 0.72, y + 0.72, 0.15, look.over ? '#8d9294' : look.rim);
   pen.fill(x - half, x + half, y - 0.6, y + 0.6, '#231f20');
-  for (const [dy, long] of [[0.22, 0.72], [-0.22, 0.5]]) pen.fill(x - half * long, x + half * long, y + dy - 0.12, y + dy + 0.12, '#d9813c');
+  pen.board(x - half, x + half, y - 0.55, y + 0.55, look.over ? 'D735 北京→上海' : '北京→上海', '#231f20');
 }
 
 /** A small plate with two sockets for the lamps at the end of a train. */

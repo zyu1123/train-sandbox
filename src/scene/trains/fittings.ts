@@ -131,10 +131,10 @@ function* wipersOf(id: OpenCab, kind: string, liveryId: string, body: THREE.Obje
     const common = set.twice && together(plans.map(({ by }) => by));
     for (const { upright, normal, root, tips, k, turned, by: alone } of plans) {
       let by = common || alone;
-      // on a pane that is bowed it turns about an axis that keeps its tip near the glass all the way
+      // on a pane that is bowed it turns about an axis that keeps its tip near the glass all the way, or the end of the arm if the blade only follows that
       const axis = normal.clone();
-      if (!upright) {
-        const [tip] = tips.slice(-1);
+      {
+        const tip = upright ? k : tips[1];
         const onto = ({ x, y, z }: THREE.Vector3): THREE.Vector3 => surface(z, lies ? long / 2 - x : y).addScaledVector(normal, OVER);
         const [half, far] = [onto(turned(tip, normal, by / 2)), onto(turned(tip, normal, by))];
         const better = half.clone().sub(tip).cross(far.clone().sub(tip)).normalize();

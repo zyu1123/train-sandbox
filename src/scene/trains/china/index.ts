@@ -27,6 +27,7 @@ import { BOGIE_HXD1D, REAR_HXD1D } from './hxd1d-bogie';
 import { BOGIE_HXD3D, REAR_HXD3D, hxd3d } from './hxd3d';
 import { QJ } from './qj';
 import { RM } from './rm';
+import { drawnToo, furnished } from './rooms';
 import { sfm04 } from './sfm04';
 import { TRUCKS1, ss1 } from './ss1';
 import { TRUCKS8, ss8 } from './ss8';
@@ -49,7 +50,7 @@ const METRO_BOGIE: BogieStyle = { base: 15.6, wheel: 2.66, frame: 'slim' };
 
 for (const { name, lamps, old } of ROOMS) lampsOfRoom(name, lamps, old ? { hue: '#ffd093', each: 0.9 } : { hue: '#e4efff', each: 0.96 });
 
-for (const { name, lamps } of ROOMS_AF) lampsOfRoom(name, lamps, { hue: '#ffe9c4', each: 0.9 });
+for (const { name, lamps } of ROOMS_AF) lampsOfRoom(name, lamps, { hue: '#ffe9c4', each: 0.9, bright: 1.6 });
 
 /** What is behind the windows of these is only drawn. */
 const DRAWN = '-drawn';
@@ -91,20 +92,23 @@ const pushPull = (build: (kind: string, livery: Livery) => Car): Stock => ({
   trucks: (kind) => (kind.startsWith('engine') ? [ENGINE_BOGIE, ENGINE_BOGIE] : [COACH_BOGIE, COACH_BOGIE]),
 });
 
+/** A train that one can look into. */
+const inhabited = (id: string, build: (kind: string, livery: Livery) => Car, bogie: BogieStyle, alike?: Stock['alike']): Stock => ({ ...set(furnished(id, build), bogie), ...drawnToo(id, alike) });
+
 /** How the trains of China are built, by the id of their type. */
 export const CHINESE: Record<string, Stock> = {
   cr400af: { ...set(cr400af, FUXING_BOGIE), drawn: (kind) => (isOpen(kind) ? null : kind + DRAWN) },
-  cr400bf: set(cr400bf, FUXING_BOGIE),
-  cr400afz: set(cr400afz, FUXING_BOGIE, { 'pan-down': 'pan' }),
-  cr400bfz: set(cr400bfz, FUXING_BOGIE, { 'pan-down': 'pan' }),
-  cr300af: set(cr300af, FUXING_BOGIE),
-  cr300bf: set(cr300bf, FUXING_BOGIE),
-  crh2a: set(crh2a, SIFANG_BOGIE),
-  crh380a: set(crh380a, SIFANG_BOGIE),
-  crh380b: set(crh380b, FUXING_BOGIE, { 'panto-down': 'panto', 'panto-down-long': 'panto-long' }),
-  crh5a: set(crh5a, { base: 16.9, wheel: 2.78, frame: 'slim' }),
-  cr200j: pushPull(cr200j),
-  cr200jc: pushPull(cr200jc),
+  cr400bf: inhabited('cr400bf', cr400bf, FUXING_BOGIE),
+  cr400afz: inhabited('cr400afz', cr400afz, FUXING_BOGIE, { 'pan-down': 'pan' }),
+  cr400bfz: inhabited('cr400bfz', cr400bfz, FUXING_BOGIE, { 'pan-down': 'pan' }),
+  cr300af: inhabited('cr300af', cr300af, FUXING_BOGIE),
+  cr300bf: inhabited('cr300bf', cr300bf, FUXING_BOGIE),
+  crh2a: inhabited('crh2a', crh2a, SIFANG_BOGIE),
+  crh380a: inhabited('crh380a', crh380a, SIFANG_BOGIE),
+  crh380b: inhabited('crh380b', crh380b, FUXING_BOGIE, { 'panto-down': 'panto', 'panto-down-long': 'panto-long' }),
+  crh5a: inhabited('crh5a', crh5a, { base: 16.9, wheel: 2.78, frame: 'slim' }),
+  cr200j: { ...pushPull(furnished('cr200j', cr200j)), ...drawnToo('cr200j') },
+  cr200jc: { ...pushPull(furnished('cr200jc', cr200jc)), ...drawnToo('cr200jc') },
   hxd3d: withCoaches(engine(hxd3d, [BOGIE_HXD3D, REAR_HXD3D])),
   hxd1d: withCoaches(engine(hxd1d, [BOGIE_HXD1D, REAR_HXD1D])),
   hxd1: withWagons(DATONG),

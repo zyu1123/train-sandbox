@@ -95,6 +95,8 @@ function lantern(kit: Car, livery: Livery): void {
   kit.add(DARK, rod(1.14, 0.4, 'x', face - 0.31, y, 0, 18));
   for (const up of [0.55, -0.55]) kit.lamp('head', 0.5, face - 0.04, y + up, 0);
   kit.add(IRON, box(1.8, 1.7, 1.6, at(0.2), DECK + 0.7, 0));
+  // two red ones over the steps, for when it runs backwards by itself
+  for (const side of SIDES) kit.add(IRON, turned([[0.5, at(-5.2) - 0.1], [0.56, at(-5.2)], [0.56, at(-5.2) - 0.7], [0, at(-5.2) - 0.8]], 11.2, side * 6.6, 14)).lamp('tail', 0.42, at(-5.2) - 0.08, 11.2, side * 6.6);
   // the boards look nearly straight ahead, close beside the lamp
   const [wide, turn] = [1.7, 0.3];
   for (const side of SIDES) {

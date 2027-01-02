@@ -561,6 +561,8 @@ void main() {
     bool isGround = vPen.x == TURF || vPen.x == CROP;
     float lies = (isGreen ? smoothstep(0.05, 0.75, inkLevel) : isRough ? smoothstep(0.2, 0.55, inkLevel) : isGround ? smoothstep(0.3, 0.55, inkLevel) : smoothstep(0.5, 0.85, inkLevel)) * (0.93 + 0.07 * smoothstep(0.25, 0.6, uneven));
     lies *= smoothstep(0.0, 0.5, uSnow * 1.5 - uneven);
+    // on a nose that slopes down from a roof it gets thinner and thinner, and does not end in a line
+    lies *= clamp((vAt.y - uRoof - 1.5 * uneven) / 3.0, 0.0, 1.0);
     // none of it has come into a tunnel
     if (lies > 0.01 && roofed(vPlace, ${UNDER}.0)) lies = 0.0;
     colour = mix(colour, vec3(0.925, 0.945, 0.975) - 0.035 * uneven, lies);
@@ -568,6 +570,12 @@ void main() {
   }
   #endif
   float shines = vShines;
+  // the letters on a board made of small lights, which are written in a colour that nothing else has: see the boards in kit/pen.ts
+  // their edges run into the dark of the board, and shine as well. Only trains have them: brown letters on wood would look the same
+  vec3 painted = pow(sheet.rgb, vec3(1.0 / 2.2));
+  float letter = clamp((painted.r - 0.078) / 0.922, 0.0, 1.0);
+  vec3 onBoard = mix(vec3(0.078, 0.090, 0.102), vec3(1.0, 0.455, 0.0), letter);
+  shines = max(shines, 0.97 * step(uOpen, 0.5) * lettering * smoothstep(0.12, 0.45, letter) * (1.0 - smoothstep(0.06, 0.13, distance(painted, onBoard))));
   // how strong the light is that a lamp indoors adds to what falls on it from outside
   float adds = 0.0;
   // and how much of that does not get there
@@ -669,6 +677,16 @@ void main() {
     else colour *= 0.28;
   } else if (vPen.x == LAMP) colour *= vec3(0.80, 0.78, 0.74);
   #endif
+  #ifndef ROOM
+  // there is a lamp behind every sign in the street, or in front of it, but nobody puts one behind what lies on a roof
+  if (uOpen > 0.0 && uNight > 0.0 && vSheet.x > -0.5 && shines < 0.1) {
+    float sign = step(0.74, sheet.a) * (1.0 - smoothstep(0.82, 0.86, sheet.a)) * (1.0 - smoothstep(0.3, 0.5, inkLevel));
+    if (sign > 0.5) {
+      shines = uSketch ? 0.62 : 0.97;
+      if (!uSketch) colour *= mix(1.0, 0.8, uNight);
+    }
+  }
+  #endif
   if (uSketch) {
     // by day only the lamps in a train that are brighter than the day
     float glow = shines > 0.92 && shines < 0.96 ? 0.94 : uNight * shines;
@@ -682,7 +700,8 @@ void main() {
         if (vSheet.x > -0.5) lamp *= pow(sheet.rgb, vec3(1.0 / 2.2));
         glow = uNight * (isLamp ? 1.0 : step(vHome.x + 0.5, uAwake)) * (vPen.x == BLIND ? 0.6 : 1.0);
         colour = mix(colour, isLamp ? lamp : vHome.y < 0.62 ? vec3(1.0, 0.835, 0.480) : vHome.y < 0.86 ? vec3(1.0, 0.740, 0.370) : vec3(0.930, 0.930, 0.800), glow);
-      } else if (vSheet.x > -0.5 && shines < 0.1) {
+      } else if (uOpen > 0.0 && vSheet.x > -0.5 && shines < 0.1) {
+        // a window that is only drawn on a house; a train has other ways to light its own
         float clear = 1.0 - sheet.a;
         float pane = clamp(clear * 64.0, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.05, clear)) * inkGlass(pow(sheet.rgb, vec3(1.0 / 2.2)));
         colour = mix(colour, vec3(1.0, 0.870, 0.560), uNight * pane);
@@ -769,14 +788,14 @@ export function withLight({ vertexShader, fragmentShader, uniforms, defaultAttri
 }
 
 /** For the inside of a coach that can be looked into, or of a cab, which is `shaded` if it is behind dark glass. Its lamps light nothing but that, and so there may be as many as there really are. */
-export function roomInk(lamps: readonly (readonly [x: number, y: number, z: number, strength?: number])[], lit: number, hue?: string, dials = false, shaded = false): THREE.ShaderMaterial {
+export function roomInk(lamps: readonly (readonly [x: number, y: number, z: number, strength?: number])[], lit: number, hue?: string, dials = false, shaded = false, bright = 1): THREE.ShaderMaterial {
   const material = inked();
   material.defines = { ...material.defines, ROOM: '', ...(shaded && { SHADED: '' }) };
   const at = Array.from({ length: LAMPS }, (_, i) => {
     const [x, y, z, strength = 1] = lamps[i] ?? [0, 0, 0];
     return new THREE.Vector4(x, y, z, strength);
   });
-  Object.assign(material.uniforms, { uOpen: { value: 0 }, uLamps: { value: Math.min(lamps.length, LAMPS) }, uLampAt: { value: at }, uLampHue: { value: hue ? new THREE.Vector3().fromArray(paint(hue)).divideScalar(255) : new THREE.Vector3(1, 0.66, 0.34) }, uDials: { value: dials }, uLit: { value: lit } });
+  Object.assign(material.uniforms, { uOpen: { value: 0 }, uLamps: { value: Math.min(lamps.length, LAMPS) }, uLampAt: { value: at }, uLampHue: { value: hue ? new THREE.Vector3().fromArray(paint(hue)).multiplyScalar(bright / 255) : new THREE.Vector3(1, 0.66, 0.34) }, uDials: { value: dials }, uLit: { value: lit } });
   return material;
 }
 
@@ -836,16 +855,19 @@ void main() {
 /**
  * What one sees of a pane from outside: a little of the sky and the ground in
  * it, and what is behind it. All of it is tinted, and that of a fast train so
- * much that hardly anything is to be seen behind it by day. It is the same at
- * any hour.
+ * much that little is to be seen behind it by day, in its cab as in its coaches.
+ * At night there is no light outside to outshine the lamps behind it, and one
+ * sees more of these.
  */
+const [BY_DAY, LIT_BEHIND] = ['0.70', '0.06'];
 const PANE = /* glsl */ `
+uniform float uNight;
 void pane(vec3 own, vec3 way, vec3 facing) {
   vec3 back = reflect(way, own);
   float much = pow(1.0 - min(abs(dot(way, own)), 1.0), 4.0);
   vec3 sky = mix(vec3(0.42, 0.43, 0.38), vec3(0.66, 0.77, 0.86), smoothstep(-0.05, 0.35, back.y));
   #ifdef TINTED
-  float cover = 0.87 + 0.12 * much;
+  float cover = mix(${BY_DAY}, ${LIT_BEHIND}, uNight) + 0.12 * much;
   gl_FragColor = vec4(mix(vec3(0.075, 0.088, 0.100), sky, 0.07 + 0.75 * much), cover);
   #else
   float cover = 0.30 + 0.50 * much;
@@ -881,6 +903,7 @@ varying vec3 vWay;
 void main() {
   pane(normalize(vOwn), normalize(vWay), normalize(vFacing));
 }`,
+    uniforms: { uNight: AIR.uNight },
     ...(isTinted && { defines: TINT }),
     ...SHEETS,
     depthWrite: isTinted,
@@ -923,7 +946,7 @@ void main() {
   if (vSheet.x < -0.5 || glass < 0.5 || along < uGap.x || along > uGap.y) discard;
   pane(normalize(vOwn), normalize(vWay), normalize(vFacing));
 }`,
-    uniforms: { uSheet, uFull, uGap: { value: new THREE.Vector2(from, to) }, uBoth: { value: atBoth } },
+    uniforms: { uNight: AIR.uNight, uSheet, uFull, uGap: { value: new THREE.Vector2(from, to) }, uBoth: { value: atBoth } },
     ...(isTinted && { defines: TINT }),
     ...SHEETS,
     depthWrite: isTinted,
@@ -943,15 +966,17 @@ void main() {
     fragmentShader: `${WRITES}
 uniform vec3 uColour;
 uniform float uShines;
+uniform float uNight;
 varying vec3 vAt;
 void main() {
   // the lamp is above it, and what stands behind it is a soft shadow
   float shade = 0.90 + 0.09 * sin(vAt.x * 1.1 + vAt.z) * sin(vAt.y * 0.8 + vAt.x * 0.37) + 0.05 * smoothstep(14.0, 20.0, vAt.y);
-  gl_FragColor = vec4(uColour * shade, 0.0);
+  gl_FragColor = vec4(uColour * shade * mix(0.62, 1.0, uNight), 0.0);
   inkSurface = vec4(0.5, 0.5, 1.0, 1.0);
-  inkChanges = vec4(1.0, uShines, 0.0, 0.0);
+  // by day it is the sky that one sees it by
+  inkChanges = vec4(1.0, uShines * uNight, 0.0, 0.0);
 }`,
-    uniforms: { uColour: { value: new THREE.Vector3(r / 255, g / 255, b / 255) }, uShines: { value: shines } },
+    uniforms: { uNight: AIR.uNight, uColour: { value: new THREE.Vector3(r / 255, g / 255, b / 255) }, uShines: { value: shines } },
   });
 }
 

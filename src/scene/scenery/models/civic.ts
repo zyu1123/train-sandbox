@@ -1,4 +1,4 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, atWindow, paint } from '../../drawing/ink';
 import { here } from '../kit/country';
 import { FRAME, P, airCon, bars, bicycle, bush, chillers, easel, hut, parapet, pent, ribbon, sapling, sash, vending, waterTank } from '../kit/parts';
 import { FOLK, figure, folk } from '../kit/people';
@@ -385,7 +385,8 @@ function postOffice(): Site {
     waterTank(b, 16, TALL + 0.4, 3, true);
   });
   const arched = (u: number, v: number, wide: number, high: number): void => {
-    b.rect(trim, u - wide / 2 - 0.9, u + wide / 2 + 0.9, v - 0.8, v + high, 0.12).disc(trim, u, v + high, wide / 2 + 0.9, 0.12, 20).rect(P.glass, u - wide / 2, u + wide / 2, v, v + high, 0.26).disc(P.glass, u, v + high, wide / 2, 0.26, 20);
+    const glass = atWindow(P.glass, u, v);
+    b.rect(trim, u - wide / 2 - 0.9, u + wide / 2 + 0.9, v - 0.8, v + high, 0.12).disc(trim, u, v + high, wide / 2 + 0.9, 0.12, 20).rect(glass, u - wide / 2, u + wide / 2, v, v + high, 0.26).disc(glass, u, v + high, wide / 2, 0.26, 20);
     b.rect(P.white, u - 0.2, u + 0.2, v, v + high + wide / 2, 0.4).rect(P.white, u - wide / 2, u + wide / 2, v + high - 0.2, v + high + 0.2, 0.4).rect(P.white, u - wide / 2, u + wide / 2, v + high * 0.5 - 0.15, v + high * 0.5 + 0.15, 0.4);
   };
   b.facing(Math.PI, 0, 0, FRONT);

@@ -357,6 +357,22 @@ function lipped(stations: Station[], cuts: readonly number[], open: number, lip:
   return [inside, ...rows];
 }
 
+/** The glass in one side of a car, each pane as an outline of points (d, y), on the right (1) and on the left (-1). */
+export type Panes = Readonly<Record<1 | -1, readonly Outline[]>>;
+/** What there is behind the windows of a car that is being made: which of the panes are holes, and who furnishes it. */
+export type Rooms = (length: number, panes: Panes, hull: Hull) => { holes: Panes; fit: (kit: Car, hull: Hull) => void } | null;
+let rooms: Rooms | null = null;
+/** Make a car with something behind its windows. Without this they are only drawn on it. */
+export function withRooms<T>(furnish: Rooms, make: () => T): T {
+  const before = rooms;
+  rooms = furnish;
+  try {
+    return make();
+  } finally {
+    rooms = before;
+  }
+}
+
 /**
  * A car shaped by its cross-sections. The paint is laid on from the side, so
  * anything drawn above the outline, such as a windscreen, wraps over the top.
@@ -387,7 +403,11 @@ export function buildStreamliner(plan: StreamPlan): Car {
   const rows = lip && open ? lipped(stations, cuts, open, lip, deep) : cuts.map((d) => halfAt(stations, d));
   if (!lip || !open) rows.unshift(open ? within(rows[0], deep) : rows[0].map(([, y, d]) => [0, y, d]));
   const per = rows[0].length;
-  const drawings = bothSides(length, low, high, px, (pen) => plan.side(pen));
+  const panes: Record<1 | -1, Outline[]> = { [1]: [], [-1]: [] };
+  const drawings = bothSides(length, low, high, px, (pen) => plan.side(pen), (pen) => {
+    panes[pen.far ? -1 : 1] = pen.panes.map((line) => line.map(([x, y]) => [length - x, y] as const));
+  });
+  const room = rooms?.(length, panes, new Hull(stations, length));
   ([1, -1] as const).forEach((side, k) => {
     const position: number[] = [];
     const uv: number[] = [];
@@ -426,6 +446,7 @@ export function buildStreamliner(plan: StreamPlan): Car {
       for (const line of openings.sides) smooth = cutOut(smooth, line, (x, y) => [back(x), y], () => true);
       if (openings.top) smooth = cutOut(smooth, openings.top, (x, _, z) => [back(x), Math.abs(z)], (x, y) => y > stationAt(stations, back(x)).belt + 1);
     }
+    for (const line of room?.holes[side] ?? []) smooth = cutOut(smooth, line, (x, y) => [length / 2 - x, y], () => true);
     if (!pits) return void kit.paste(drawings[k], smooth);
     const pitted = pits.lines.reduce((skin, line) => cutOut(skin, line, (x, _, z) => [length / 2 - x, Math.abs(z)], (x, y) => y > stationAt(stations, length / 2 - x).belt + (pits.above ?? 1)), smooth);
     kit.afar(pits.until, () => void kit.paste(drawings[k], pitted), () => void kit.paste(drawings[k], smooth));
@@ -450,5 +471,6 @@ export function buildStreamliner(plan: StreamPlan): Car {
   }
   if (!wells) kit.add(M.dark, box(length - (nosed ? full.d * 0.7 : 0) - 4, 1, full.half * 1.5, nosed ? -full.d * 0.3 : 0, full.bottom + 0.9, 0));
   plan.fit(kit, new Hull(stations, length));
+  room?.fit(kit, new Hull(stations, length));
   return kit;
 }

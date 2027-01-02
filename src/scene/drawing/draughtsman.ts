@@ -5,9 +5,10 @@ import type { Weather } from '../../core/air';
 import { AIR } from './air';
 import { Beams, LAMPLIGHT } from './beams';
 import { Fall, type Falling } from './fall';
+import { HALO, Halo } from './halo';
 import { uPage, uRatio, uSketch, uSnow } from './ink';
 import { OPENNESS } from './openness';
-import { OUTDOORS, SMOOTH, daylight, isDark, lookUp } from './outdoors';
+import { OUTDOORS, SMOOTH, daylight, isDark, lampsNow, lookUp } from './outdoors';
 import { STARS } from './stars';
 import { Pass } from './pass';
 import { oneOfEach } from './oneOfEach';
@@ -112,6 +113,7 @@ float nearness(vec2 uv) {
 
 ${LAMPLIGHT}
 ${TOWNLIGHT}
+${HALO}
 
 /** Whatever lies well behind the subject is drawn faintly. */
 float farness(float here) {
@@ -251,6 +253,7 @@ void main() {
   } else {
     col = washed(uv, here, far);
   }
+  col = haloed(col, uv, here);
   if (uGlows > 0) col = 1.0 - (1.0 - min(col, 1.0)) * exp(-shine(uv, here));
   result = vec4(col, 1.0);
 }
@@ -340,8 +343,10 @@ export class InkRenderer {
     uClip: { value: new THREE.Vector2(1, 2) },
     uSpan: { value: new THREE.Vector2(1, 1) },
   };
+  private readonly halo = new Halo(this.known);
   private readonly drawing = {
     ...this.known,
+    ...this.halo.uniforms,
     ...this.town.uniforms,
     uLit: daylight.uLit,
     uTable: { value: new THREE.Matrix4() },
@@ -414,7 +419,7 @@ export class InkRenderer {
     const { scenery, shades } = oneOfEach();
     // they depend on what sort of picture they are for
     gl.setRenderTarget(this.written);
-    const made = [scenery, shades, ...[this.survey, this.spread, this.draw, this.look, this.lit, this.smooth, PRINT, ...Object.values(SHRINK), this.town].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
+    const made = [scenery, shades, ...this.halo.meshes, ...[this.survey, this.spread, this.draw, this.look, this.lit, this.smooth, PRINT, ...Object.values(SHRINK), this.town].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
     gl.setRenderTarget(null);
     await Promise.all(made);
     // Direct3D goes over them again when they are really used, and better now than later
@@ -483,6 +488,7 @@ export class InkRenderer {
     this.first = null;
     this.survey.draw(gl, this.found);
     this.spread.draw(gl, this.busy);
+    this.halo.draw(gl, camera, this.written, AIR.uNight.value, this.town.hazes);
     this.drawing.uAround.value.setFromMatrix4(camera.matrixWorld);
     this.drawing.uEye.value = camera.matrixWorld.elements[13];
     const { elements: e } = camera.projectionMatrix;
@@ -533,7 +539,7 @@ export class InkRenderer {
     if (!this.still || !this.fall || !this.isFalling) return;
     this.copy.mesh.material.uniforms.tPage.value = this.still.texture;
     this.copy.draw(gl, null);
-    this.fall.draw(gl, this.falling, AIR.uNight.value > 0.6, performance.now() / 1000);
+    this.fall.draw(gl, this.falling, { night: AIR.uNight.value, lamps: lampsNow() }, performance.now() / 1000);
   }
 
   /** The pixels that are worked out for a picture. */
@@ -596,6 +602,7 @@ export class InkRenderer {
     this.still = this.fall = null;
     this.beams.dispose();
     this.town.dispose();
+    this.halo.dispose();
     for (const pass of [this.survey, this.spread, this.draw, this.look, this.lit, this.smooth, this.copy]) pass.dispose();
     this.shades.dispose();
   }

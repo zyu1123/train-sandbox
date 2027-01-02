@@ -113,7 +113,7 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
     pen.disc(at(d1 - 0.75), 14.6, 0.2, '#b9bcb8');
     pen.fill(at(d1 + 0.9), at(d0 - 0.9), 21.22, 21.42, SEAM);
   };
-  const display = (d: number): void => pen.fill(at(d + 4.65), at(d), 18.95, 20.3, '#34393b');
+  const display = (d: number): void => pen.board(at(d + 4.65), at(d), 18.95, 20.3, 'D广州南→深圳');
   const outlet = (d0: number): void => pen.louvre(at(d0 + 6.2), at(d0), 22.4, 23.4, 4, '#3c4349', '#8a929a');
   /** The number of a car stands nearer to its front than its class does, on both sides. */
   const label = (d: number, number: string): void => {

@@ -134,11 +134,39 @@ class Pen {
     return g;
   }
 
+  /** Where there is glass that one could look in through, each pane as an outline. Whoever furnishes the vehicle cuts it out: see `withRooms` in hull.ts. */
+  readonly panes: (readonly (readonly [x: number, y: number])[])[] = [];
+  /** Say that there is such a pane. Those that are drawn by `pane` are known already. */
+  pierce(x0: number, x1: number, y0: number, y1: number, r: number): void {
+    const round = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2);
+    this.panes.push(([[x1, y1, 0], [x0, y1, 1], [x0, y0, 2], [x1, y0, 3]] as const).flatMap(([x, y, turn]) =>
+      Array.from({ length: 5 }, (_, i) => {
+        const way = ((turn + i / 4) * Math.PI) / 2;
+        return [x + (x === x1 ? -round : round) + round * Math.cos(way), y + (y === y1 ? -round : round) + round * Math.sin(way)] as const;
+      }),
+    ));
+  }
+
   /** A window: glass inside a frame `rim` wide. */
   pane(x0: number, x1: number, y0: number, y1: number, r = 0.5, frame = GASKET, rim = 0.15): void {
     if (rim) this.round(x0 - rim, x1 + rim, y0 - rim, y1 + rim, r + rim, frame);
     this.round(x0, x1, y0, y1, r, this.glassFill(y0, y1));
     this.lit();
+    this.pierce(x0, x1, y0, y1, r);
+  }
+
+  /** A board made of small lights that says where the train goes, with a dark one behind them. */
+  board(x0: number, x1: number, y0: number, y1: number, says: string, dark = '#14171a'): void {
+    this.fill(x0, x1, y0, y1, dark);
+    const size = (y1 - y0) * 0.78;
+    this.text(says, (x0 + x1) / 2, (y0 + y1) / 2, size, LED, Math.abs(x1 - x0) * 0.92, 'hei');
+    this.quiet(x0, x1, y0, y1);
+  }
+
+  /** A window that is always dark, as there is no lamp behind it. */
+  dark(x0: number, x1: number, y0: number, y1: number, r: number, frame: string, rim: number): void {
+    this.round(x0 - rim, x1 + rim, y0 - rim, y1 + rim, r + rim, frame);
+    this.round(x0, x1, y0, y1, r, '#20272b');
   }
 
   /** White glass, which glows a little less than clear glass. */
@@ -200,6 +228,9 @@ class Pen {
   }
 }
 
+/** The colour of the small lights on a board. The ink knows it, and lets it shine. */
+const LED = '#ff7400';
+
 /** The side of a vehicle. Distances run from its rear end to its front, on either side of it. */
 export class SidePen extends Pen {
   protected override readonly hasRooms = true;
@@ -252,10 +283,11 @@ export class FacePen extends Pen {
 }
 
 /** The two sides of a vehicle, drawn once for the near side and once mirrored for the far one. */
-export const bothSides = (length: number, low: number, high: number, px: number, draw: (pen: SidePen) => void): [HTMLCanvasElement, HTMLCanvasElement] => {
+export const bothSides = (length: number, low: number, high: number, px: number, draw: (pen: SidePen) => void, seen?: (pen: SidePen) => void): [HTMLCanvasElement, HTMLCanvasElement] => {
   const side = (mirrored: boolean): HTMLCanvasElement => {
     const pen = new SidePen(length, low, high, mirrored, px);
     draw(pen);
+    seen?.(pen);
     return pen.canvas;
   };
   return [side(false), side(true)];

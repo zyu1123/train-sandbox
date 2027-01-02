@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type Beams, FAR, NEAR } from './beams';
+import { type Beams, FAR } from './beams';
 import { Pass } from './pass';
 import { ROOFED, VAULT, roofs, roofsNear, uRoofAt, uRoofOf, uRoofs } from './roofs';
 
@@ -28,7 +28,11 @@ const [SNOW, RAIN] = [24_000, 20_000];
 /** So many headlights have a box, which is as long as this, with so many drops in it. */
 const [HEADS, AHEAD, LIT] = [4, 280, 7000];
 /** And so many tail lamps. */
-const [TAILS, BEHIND, RED] = [3, 70, 650];
+const [TAILS, BEHIND] = [6, 84];
+/** There are as many of them in every cubic millimetre as before a headlight, or the red would look like a downpour of its own. */
+const RED = Math.round(LIT * (BEHIND / AHEAD) ** 3);
+/** How far drops are red, and how much more of that light they show than the track does. */
+const [REDDER, SHOWN] = [84, 3.2];
 const LAMPS = HEADS + TAILS;
 /** Seconds until nothing falls in front of a train that has gone into a tunnel. */
 const CLEARS = 0.25;
@@ -58,6 +62,8 @@ uniform int uTails;
 uniform vec3 uLampAt[${LAMPS}];
 uniform vec3 uLampWay[${LAMPS}];
 uniform vec3 uLampHue[${LAMPS}];
+uniform float uBright; // how bright all of them are at this hour
+uniform vec3 uLampOut[${LAMPS}]; // away from the coach that one of them is on the side of, or nothing
 uniform bool uInLight; // these are the boxes in front of them
 uniform bool uIsTail;  // and those of tail lamps
 in vec3 position;
@@ -77,11 +83,13 @@ vec3 lit(vec3 at, int i) {
   vec3 to = at - uLampAt[i];
   float off = length(to);
   bool isHead = i < ${HEADS};
-  if (off > (isHead ? ${FAR}.0 : ${NEAR}.0)) return vec3(0.0);
+  if (off > (isHead ? ${FAR}.0 : ${REDDER}.0)) return vec3(0.0);
   float ahead = dot(to / max(off, 1e-3), uLampWay[i]);
   if (!isHead) {
-    float less = 1.0 - off / ${NEAR}.0;
-    return uLampHue[i] * smoothstep(0.1, 0.8, ahead) * less * less / (1.0 + off * off / 600.0);
+    float less = 1.0 - off / ${REDDER}.0;
+    // the coach is in the way of what would go to its other side
+    less *= smoothstep(-1.0, -0.3, dot(to, uLampOut[i]));
+    return uLampHue[i] * ${SHOWN} * smoothstep(0.4, 0.9, ahead) * less * less / (1.0 + off * off / 1200.0);
   }
   float fade = 1.0 - off / ${FAR}.0;
   return uLampHue[i] * smoothstep(0.94, 0.99, ahead) * fade * fade / (1.0 + off * off / 30000.0);
@@ -108,6 +116,7 @@ void main() {
     for (int i = 0; i < uHeads; i++) vLit += lit(at, i);
     for (int i = 0; i < uTails; i++) vLit += lit(at, ${HEADS} + i);
   }
+  vLit *= uBright;
   vAt = position.xy;
   vec3 indoors = (uHouse * vec4(at, 1.0)).xyz;
   gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
@@ -237,6 +246,11 @@ export interface Falling {
   fog: number;
 }
 
+/** From when to when it changes its colour for the night, and what it has by day and then. */
+const DUSK = [0.3, 0.8] as const;
+const hue = (r: number, g: number, b: number): THREE.Color => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
+const HUES = { rain: [hue(0.86, 0.9, 0.95), hue(0.42, 0.5, 0.66)], snow: [hue(1, 1, 1), hue(0.5, 0.56, 0.7)] } as const;
+
 const canvas = new THREE.Vector2();
 const triples = (): THREE.Vector3[] => Array.from({ length: LAMPS }, () => new THREE.Vector3());
 
@@ -261,8 +275,9 @@ export class Fall {
     uTails: { value: 0 },
     uIsTail: { value: false },
     uLampAt: { value: triples() },
-    uLampWay: { value: triples() },
+    uLampWay: { value: triples() }, uLampOut: { value: triples() },
     uLampHue: { value: triples() },
+    uBright: { value: 0 },
     uRoofs,
     uRoofAt,
     uRoofOf,
@@ -308,13 +323,15 @@ export class Fall {
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
     uSpan.value.set(half * camera.aspect, half);
     uTable.value.copy(camera.matrixWorld);
-    const { uSee, uThrow, uFrom, uAhead, tDepth, uHeads, uTails, uLampAt, uLampWay, uLampHue } = this.uniforms;
+    const { uSee, uThrow, uFrom, uAhead, tDepth, uHeads, uTails, uLampAt, uLampWay, uLampHue, uLampOut } = this.uniforms;
     uHeads.value = Math.min(heads.length, HEADS);
     uTails.value = Math.min(tails.length, TAILS);
-    const all = [...heads.slice(0, HEADS).map((lamp, i) => [lamp, i] as const), ...tails.slice(0, TAILS).map((lamp, i) => [lamp, HEADS + i] as const)];
-    all.forEach(([{ at, way, hue }, i]) => {
+    const all: (readonly [Beams['tails'][number], number])[] = [...heads.slice(0, HEADS).map((lamp, i) => [lamp, i] as const), ...tails.slice(0, TAILS).map((lamp, i) => [lamp, HEADS + i] as const)];
+    all.forEach(([{ at, way, hue, out }, i]) => {
       uLampAt.value[i].copy(at).applyMatrix4(camera.matrixWorld);
       uLampWay.value[i].copy(way).transformDirection(camera.matrixWorld);
+      if (out) uLampOut.value[i].copy(out).transformDirection(camera.matrixWorld);
+      else uLampOut.value[i].set(0, 0, 0);
       // that of a lantern is weak, but at night even that is enough to see a drop by
       uLampHue.value[i].copy(hue).multiplyScalar(Math.max(hue.x, hue.y, hue.z) ** -0.6);
     });
@@ -329,7 +346,9 @@ export class Fall {
   }
 
   /** Draw it over what is on the canvas, as it is at this time in seconds. */
-  draw(gl: THREE.WebGLRenderer, { rain, snow }: Falling, isNight: boolean, now: number): void {
+  draw(gl: THREE.WebGLRenderer, { rain, snow }: Falling, { night, lamps }: { night: number; lamps: number }, now: number): void {
+    // it gets its colour for the night little by little, as everything does
+    const late = THREE.MathUtils.smoothstep(night, ...DUSK);
     const dt = Math.min(Math.max(now - this.last, 0), 0.25);
     this.last = now;
     this.seen = roofs.dry ? Math.max(this.seen - dt / CLEARS, 0) : Math.min(this.seen + dt / CLEARS, 1);
@@ -349,18 +368,20 @@ export class Fall {
       for (const box of own.uCome.value) box.set(come.x, come.y, come.z, box.w);
       own.uWay.value.copy(SPEED[kind]).normalize();
       own.uSnows.value = isSnow;
-      own.uHue.value.setRGB(...((isNight ? (isSnow ? [0.5, 0.56, 0.7] : [0.42, 0.5, 0.66]) : isSnow ? [1, 1, 1] : [0.86, 0.9, 0.95]) as [number, number, number]), THREE.LinearSRGBColorSpace);
+      const [byDay, byNight] = HUES[kind];
+      own.uHue.value.copy(byDay).lerp(byNight, late);
+      own.uBright.value = lamps;
       if (!isSnow) {
-        this.onWater.uMuch.value = (isNight ? 0.4 : 0.55) * much;
+        this.onWater.uMuch.value = THREE.MathUtils.lerp(0.55, 0.4, late) * much;
         this.rings.draw(gl, null);
       }
-      own.uMuch.value = (isSnow ? 0.95 : isNight ? 0.3 : 0.42) * much;
+      own.uMuch.value = (isSnow ? 0.95 : THREE.MathUtils.lerp(0.42, 0.3, late)) * much;
       mesh.geometry.instanceCount = Math.round(Math.min(isSnow ? SNOW : RAIN, MOST) * this.part * much);
       mesh.material.uniformsNeedUpdate = true;
       gl.render(mesh, this.eye);
       own.uInLight.value = true;
       own.uMuch.value = (isSnow ? 2.6 : 1.8) * much;
-      for (const [isTail, count] of [[false, LIT * own.uHeads.value], [true, RED * own.uTails.value]] as const) {
+      if (lamps > 0) for (const [isTail, count] of [[false, LIT * own.uHeads.value], [true, RED * own.uTails.value]] as const) {
         if (!count) continue;
         own.uIsTail.value = isTail;
         mesh.geometry.instanceCount = Math.round(count * much);

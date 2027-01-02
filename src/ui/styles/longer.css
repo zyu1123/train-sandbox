@@ -48,6 +48,16 @@
     padding-inline: 5px;
   }
 
+  /* the flag of a country stands over its name, as not every one of them has room beside it */
+  .flag {
+    display: block;
+    margin: 0 0 4px;
+  }
+
+  button:has(> .flag) {
+    word-break: keep-all;
+  }
+
   .train-setup {
     row-gap: 7px;
   }

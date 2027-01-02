@@ -95,10 +95,11 @@ export function useOwnPortrait(id: string, livery: string, role: Role): string |
 }
 
 function* sit(type: TrainType, units: Unit[], livery: string, span: number, from: THREE.Vector3): Generator<Pause, Sitting> {
-  yield* prepare(type, units, { livery });
+  // in a picture as small as that nobody sees more of what is behind the windows than can be drawn on them
+  yield* prepare(type, units, { livery }, true);
 
   const placed = placeTrain(topo, {}, FRONT, consistLength(units, type.gap));
-  const train = new TrainModel(type, units, { livery });
+  const train = new TrainModel(type, units, { livery }, true);
   if (placed) train.place(carPoses(topo, placed.train, units, type.gap));
   train.light(1);
   const model = new THREE.Group().add(train.group);

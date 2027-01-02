@@ -1,4 +1,4 @@
-import { type Paint, paint } from '../../drawing/ink';
+import { type Paint, atWindow, paint } from '../../drawing/ink';
 import { GILT, GREEN, GREY_DARK, PAVING, RED, STONE, TILES, VERGE, couplets, lantern, lattice, luck, sign, sunHeater } from '../kit/china';
 import { car, fruitTree, hen, kitchenGarden } from '../kit/garden';
 import { P, airCon, bars, bicycle, gable, hip, hut, parapet, pent, posy, potted, sapling, sash, washing, waterTank } from '../kit/parts';
@@ -250,8 +250,9 @@ function villa(): Site {
   b.facing(Math.PI, 0, 0, FRONT);
   /** A window with a white frame, round at the top if there is room for that. */
   const window = (u: number, v: number, half: number, high: number, arched = false): void => {
-    b.rect(P.white, u - half - 0.6, u + half + 0.6, v - 0.6, v + high + (arched ? 0 : 0.6), 0.1).rect(P.glass, u - half, u + half, v, v + high, 0.25);
-    if (arched) b.disc(P.white, u, v + high, half + 0.6, 0.1, 18).disc(P.glass, u, v + high, half, 0.24, 18);
+    const glass = atWindow(P.glass, u, v);
+    b.rect(P.white, u - half - 0.6, u + half + 0.6, v - 0.6, v + high + (arched ? 0 : 0.6), 0.1).rect(glass, u - half, u + half, v, v + high, 0.25);
+    if (arched) b.disc(P.white, u, v + high, half + 0.6, 0.1, 18).disc(glass, u, v + high, half, 0.24, 18);
     b.rect(P.white, u - 0.2, u + 0.2, v, v + high + (arched ? half : 0), 0.36).rect(P.white, u - half, u + half, v + high * 0.62, v + high * 0.62 + 0.4, 0.36);
   };
   for (const u of [-12.4, 12.4]) {

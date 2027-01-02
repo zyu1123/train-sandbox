@@ -38,6 +38,7 @@ export function pane(pen: SidePen, x: number, half: number, y0 = 13.62, y1 = 18.
   const [x0, x1, sky] = [x - half + 0.3, x + half - 0.3, y1 - 0.45];
   pen.fill(x0, x1, (y0 + y1) / 2, sky, '#5c6a71');
   pen.shineThrough([[x - half + 0.15, y0 + 0.15], [x + half - 0.15, y0 + 0.15], [x + half - 0.15, y1 - 0.15], [x - half + 0.15, y1 - 0.15]]);
+  pen.pierce(x - half + 0.15, x + half - 0.15, y0 + 0.15, y1 - 0.15, 0.58);
 }
 
 /** One that opens at the top, with a bar across. */
@@ -54,6 +55,7 @@ export function door(pen: SidePen, x: number, out: 1 | -1, body: string): void {
   pen.round(x - 1.56, x + 1.56, 13.34, 19.76, 1.56, DARK);
   pen.round(x - 1.3, x + 1.3, 13.6, 19.5, 1.3, '#56636a');
   pen.lit();
+  pen.pierce(x - 1.3, x + 1.3, 13.6, 19.5, 1.3);
   for (const y of [11.55, 7.2]) pen.fill(x - out * 0.85 - 0.08, x - out * 0.85 + 0.08, y, y + 1, '#1f4a33');
   pen.disc(x - out * 1.4, 10.45, 0.2, '#1f4a33');
   const [near, far] = [x + out * 3, x - out * 3.6];
@@ -64,8 +66,8 @@ export function door(pen: SidePen, x: number, out: 1 | -1, body: string): void {
 /** The sign beside a door that tells where the train goes. */
 export function sign(pen: SidePen, x: number, car: number): void {
   pen.round(x - 1.2, x + 1.2, 17.5, 19, 0.15, '#22262a');
-  pen.text(String(car), x + (pen.far ? 0.72 : -0.72), 18.25, 1, '#e08a3c', 0.6, 'hei');
-  for (const [y, half] of [[18.52, 0.5], [17.96, 0.62]]) pen.fill(x + (pen.far ? -0.35 : 0.35) - half, x + (pen.far ? -0.35 : 0.35) + half, y - 0.12, y + 0.12, '#c9793a');
+  pen.board(x - 1.1, x + 1.1, 18.3, 18.95, `D${700 + car} ${car}车`);
+  pen.board(x - 1.1, x + 1.1, 17.55, 18.2, '北京→上海');
   pen.quiet(x - 1.2, x + 1.2, 17.5, 19);
 }
 

@@ -1,4 +1,4 @@
-import { lamplit, paint } from '../../drawing/ink';
+import { atWindow, lamplit, paint } from '../../drawing/ink';
 import type { Site } from '../kit/site';
 import {
   P,
@@ -523,7 +523,7 @@ export function coffee(): Site {
       const v = GROUND + 5 + level * STOREY;
       sash(b, u, v, 6.4, 7, { frame: P.white, inside: 'both', sill: P.concrete });
       const arch = Array.from({ length: 9 }, (_, i): [number, number] => [u + 3.6 * Math.cos((i * Math.PI) / 8), v + 7.2 + 2.2 * Math.sin((i * Math.PI) / 8)]);
-      b.shape(P.white, arch, 0.15).shape(P.glass, arch.map(([x, y]) => [u + (x - u) * 0.86, v + 7.4 + (y - v - 7.2) * 0.78]), 0.3);
+      b.shape(P.white, arch, 0.15).shape(atWindow(P.glass, u, v), arch.map(([x, y]) => [u + (x - u) * 0.86, v + 7.4 + (y - v - 7.2) * 0.78]), 0.3);
     }
   }
   ivy(b, [[-21, 27, 3.2], [-20.8, 31.4, 2.9], [-21.2, 35.6, 2.7], [-20, 39.6, 2.6], [-21.4, 43, 2.2], [-17.6, 42, 2.2], [-20.6, 46.6, 1.7], [-14.6, 39.6, 1.6]].map(([u, v, r]) => [u, v, r] as const));

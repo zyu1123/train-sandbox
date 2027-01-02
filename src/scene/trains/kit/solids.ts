@@ -150,13 +150,27 @@ export function cutBy(solid: THREE.BufferGeometry, triangles: readonly THREE.Vec
     });
     return [out, within];
   };
-  const kept: Corner[] = [];
+  const arrays = names.map((name) => g.attributes[name].array);
+  const starts = sizes.map((_, n) => sizes.slice(0, n).reduce((sum, size) => sum + size, 0));
+  const kept: number[][] = names.map(() => []);
   const keep = (piece: Corner[]): void => {
-    for (let i = 2; i < piece.length; i++) kept.push(piece[0], piece[i - 1], piece[i]);
+    for (let i = 2; i < piece.length; i++) for (const c of [piece[0], piece[i - 1], piece[i]]) {
+      for (let n = 0; n < kept.length; n++) for (let j = 0; j < sizes[n]; j++) kept[n].push(c[starts[n] + j]);
+    }
   };
+  /** Most faces are nowhere near the hole, and stay as they are. */
+  const keepWhole = (i: number): void => {
+    for (let n = 0; n < kept.length; n++) for (let j = i * sizes[n]; j < (i + 3) * sizes[n]; j++) kept[n].push(arrays[n][j]);
+  };
+  const at = arrays[names.indexOf('position')];
   const [left, right] = [Math.min(...points.map(({ x }) => x)), Math.max(...points.map(({ x }) => x))];
   for (let i = 0; i < g.attributes.position.count; i += 3) {
-    const face = [0, 1, 2].map((k): Corner => names.flatMap((name, n) => Array.from({ length: sizes[n] }, (_, j) => g.attributes[name].array[(i + k) * sizes[n] + j])));
+    const [ax, bx, cx] = [0, 3, 6].map((k) => seen(at[3 * i + k], at[3 * i + k + 1], at[3 * i + k + 2])[0]);
+    if (Math.max(ax, bx, cx) <= left || Math.min(ax, bx, cx) >= right) {
+      keepWhole(i);
+      continue;
+    }
+    const face = [0, 1, 2].map((k): Corner => names.flatMap((_, n) => Array.from({ length: sizes[n] }, (__, j) => arrays[n][(i + k) * sizes[n] + j])));
     const middle = [0, 1, 2].map((k) => (face[0][first + k] + face[1][first + k] + face[2][first + k]) / 3);
     const across = face.map((c) => place(c)[0]);
     let rest = [face];
@@ -185,12 +199,7 @@ export function cutBy(solid: THREE.BufferGeometry, triangles: readonly THREE.Vec
     rest.forEach(keep);
   }
   const cut = new THREE.BufferGeometry();
-  let from = 0;
-  names.forEach((name, n) => {
-    const start = from;
-    cut.setAttribute(name, new THREE.Float32BufferAttribute(kept.flatMap((c) => c.slice(start, start + sizes[n])), sizes[n]));
-    from += sizes[n];
-  });
+  names.forEach((name, n) => cut.setAttribute(name, new THREE.Float32BufferAttribute(kept[n], sizes[n])));
   return cut;
 }
 

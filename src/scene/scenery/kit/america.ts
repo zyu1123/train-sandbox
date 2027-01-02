@@ -1,4 +1,4 @@
-import { type Paint, lamplit, paint } from '../../drawing/ink';
+import { type Paint, atWindow, lamplit, paint } from '../../drawing/ink';
 import { P, type RoofPlan, bars } from './parts';
 import type { SignPen } from './pen';
 import { type Drawing, drawing } from './sheet';
@@ -38,9 +38,11 @@ interface Hung {
 /** A window of two sashes that slide up and down, in a casing of boards, its lower edge in the middle at (u, v). */
 export function hung(b: Site, u: number, v: number, width: number, height: number, { frame = WHITE, glass = P.glass, inside, bars: upright = 0, plain }: Hung = {}): void {
   const h = width / 2;
-  b.rect(frame, u - h - 0.7, u + h + 0.7, v - 0.2, v + height + 0.8, 0.15).rect(glass, u - h, u + h, v, v + height, 0.3);
-  if (inside === 'blind') b.rect(P.curtain, u - h, u + h, v + height * 0.62, v + height, 0.42);
-  if (inside === 'lace') for (const s of [-1, 1]) b.shape(P.curtain, s < 0 ? [[u - h, v], [u - h * 0.7, v], [u - h * 0.25, v + height], [u - h, v + height]] : [[u + h * 0.7, v], [u + h, v], [u + h, v + height], [u + h * 0.25, v + height]], 0.42);
+  // one lamp behind all of it
+  const [pane, curtain] = [atWindow(glass, u, v), atWindow(P.curtain, u, v)];
+  b.rect(frame, u - h - 0.7, u + h + 0.7, v - 0.2, v + height + 0.8, 0.15).rect(pane, u - h, u + h, v, v + height, 0.3);
+  if (inside === 'blind') b.rect(curtain, u - h, u + h, v + height * 0.62, v + height, 0.42);
+  if (inside === 'lace') for (const s of [-1, 1]) b.shape(curtain, s < 0 ? [[u - h, v], [u - h * 0.7, v], [u - h * 0.25, v + height], [u - h, v + height]] : [[u + h * 0.7, v], [u + h, v], [u + h, v + height], [u + h * 0.25, v + height]], 0.42);
   b.rect(frame, u - h, u + h, v + height / 2 - 0.22, v + height / 2 + 0.22, 0.54);
   for (let i = 1; i <= upright; i++) b.rect(frame, u - h + (width * i) / (upright + 1) - 0.13, u - h + (width * i) / (upright + 1) + 0.13, v, v + height, 0.54);
   b.block(frame, u - h - 1, u + h + 1, v - 0.9, v - 0.2, 0, 1, false);

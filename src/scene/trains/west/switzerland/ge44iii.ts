@@ -163,11 +163,25 @@ function named(pen: SidePen, X: (d: number) => number): void {
   pen.text('Grüsch', X(10.7), 10.8, 0.95, white, 3, 'latin');
 }
 
-/** The arms of the canton on a front: the ibex below, and over it the signs of the two other leagues. */
+/**
+ * The arms of Graubünden on a front, which are those of its three leagues: black
+ * beside white, a cross on four fields of blue and gold in which the colours are
+ * changed over, and under both the ibex.
+ */
 function arms(pen: FacePen): void {
-  shield(pen, 0.5, 11.35, 0.95, '#f1efe8', [
-    ['#22262a', block(-1, -0.5, 0.05, 1)], ['#3565a8', block(0, 0.5, 0.52, 1)], ['#3565a8', block(0.5, 1, 0.05, 0.52)], ['#e0b43c', block(0.5, 1, 0.52, 1)], ['#e0b43c', block(0, 0.5, 0.05, 0.52)],
-    ['#22262a', [[-0.5, -0.5], [-0.35, -0.2], [0.1, -0.15], [0.35, -0.02], [0.5, -0.2], [0.3, -0.35], [0.4, -0.65], [0.22, -0.65], [0.1, -0.4], [-0.2, -0.42], [-0.3, -0.7], [-0.45, -0.7]]],
+  const [black, blue, gold, white] = ['#22262a', '#2f62a8', '#e3b93a', '#f1efe8'];
+  // the four fields, and the arms of the cross in each in the colour of the next
+  const fields = ([[0, 1, blue, gold], [1, 1, gold, blue], [0, 0, gold, blue], [1, 0, blue, gold]] as const).flatMap(([u, v, own, other]) => {
+    const [x, y] = [u * 0.5, v * 0.5];
+    const [inner, low] = [u ? x : x + 0.36, v ? y : y + 0.36];
+    return [[own, block(x, x + 0.5, y, y + 0.5)], [other, block(inner, inner + 0.14, y + (v ? 0 : 0.14), y + (v ? 0.36 : 0.5))], [other, block(x + (u ? 0 : 0.14), x + (u ? 0.36 : 0.5), low, low + 0.14)]] as const;
+  });
+  shield(pen, 0.35, 11.4, 0.78, white, [
+    [black, block(-1, -0.5, 0, 1)], ...fields,
+    [black, block(-1, 1, -0.02, 0.02)], [black, block(-0.02, 0.02, 0, 1)],
+    // it climbs, and its horns reach over its back
+    [black, [[-0.55, -0.2], [-0.38, -0.1], [-0.25, -0.18], [-0.2, -0.3], [0.1, -0.36], [0.34, -0.46], [0.44, -0.4], [0.42, -0.54], [0.36, -0.7], [0.32, -0.84], [0.2, -0.84], [0.22, -0.7], [0.12, -0.6], [0.02, -0.7], [0.04, -0.88], [-0.08, -0.88], [-0.09, -0.66], [0, -0.55], [-0.2, -0.5], [-0.42, -0.62], [-0.58, -0.56], [-0.56, -0.49], [-0.4, -0.52], [-0.3, -0.43], [-0.55, -0.44], [-0.68, -0.36], [-0.62, -0.3], [-0.5, -0.36], [-0.34, -0.33], [-0.4, -0.24]]],
+    [black, [[-0.38, -0.12], [-0.25, -0.05], [0, -0.06], [0.22, -0.16], [0.3, -0.3], [0.17, -0.21], [0, -0.14], [-0.24, -0.15]]],
   ]);
 }
 

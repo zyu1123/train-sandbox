@@ -119,7 +119,7 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
   if (cab) {
     pen.glazed(CAB_WINDOW.map(([d, y]) => [at(d), y] as const), FRAME, 0.16);
     pen.seam(at(52), at(48.2), 8, 18.2, '#4a4f53', 0.14);
-    pen.pane(at(51.25), at(49.5), 14.35, 16.25, 0.85, '#171b1f', 0.16);
+    pen.dark(at(51.25), at(49.5), 14.35, 16.25, 0.85, '#171b1f', 0.16);
     pen.fill(at(50.9), at(49.8), 12.6, 13.8, '#b9bdba');
     pen.fill(at(52.7), at(48.5), 18.36, 18.5, SEAM);
     pen.seam(at(21.6), at(20), 4.95, 6.85, SEAM, 0.12);
@@ -134,7 +134,7 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
     pen.disc(mid - out * 2.3, 14.5, 0.26, '#c9cbc8');
     pen.fill(from - 0.5, to + 1, 21.05, 21.2, SEAM);
   }
-  for (const d of plan.displays) pen.fill(at(d + 4.6), at(d), 18.42, 19.8, '#2c3238');
+  for (const d of plan.displays) pen.board(at(d + 4.6), at(d), 18.42, 19.8, 'G25 北京南→上海虹桥');
   pen.fill(at(plan.outlet + 6.4), at(plan.outlet), 21.35, 22.9, '#dedcd5');
   pen.louvre(at(plan.outlet + 6.1), at(plan.outlet + 0.3), 21.7, 22.65, 4, '#77766f', '#b3afa2');
   for (const d of cab ? [146.4] : [22.1, L - 24.2]) pen.fill(at(d + 1.8), at(d), 5.5, 5.8, '#2f3337');
@@ -182,7 +182,7 @@ const LAMP_HOLE = finer(LAMP);
 const SUNK = 1.5;
 /** The two headlights, before and behind the lowest bar, which stand in there and look ahead: where the middle of each is, and how wide and how high it is. */
 const HEADLIGHTS = [
-  { d: 13.9, a: 3.86, wide: 1.1, high: 0.95 },
+  { d: 12.7, a: 3.66, wide: 1.06, high: 0.92 },
   { d: 17.5, a: 4.5, wide: 1.45, high: 1.12 },
 ] as const;
 /** The red light behind a train is made of thin tubes: two side by side from the front along the inner edge and on to the rear corner, four across below them, each longer than the last, and one between the headlights. Each with its width. */

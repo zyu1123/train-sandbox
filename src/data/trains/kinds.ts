@@ -74,7 +74,7 @@ export interface Unit {
 }
 
 /** The countries whose trains there are, in the order that the train shed has them in. */
-export const COUNTRIES = ['日本', '中国', '法国', '德国', '英国', '瑞士', '美国'] as const;
+export const COUNTRIES = ['中国', '日本', '法国', '德国', '英国', '瑞士', '美国'] as const;
 export type Country = (typeof COUNTRIES)[number];
 
 /** What a train is, by what it is there for or by what pulls it. */

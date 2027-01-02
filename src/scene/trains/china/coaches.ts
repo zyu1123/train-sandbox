@@ -536,6 +536,11 @@ function side(pen: SidePen, look: Look, kind: Kind, { from = '', to = '', servic
   // where the train goes, on a board in the middle
   const board = at(look === OLD ? 98 : kind.length ? 61 : 83.3);
   const y = look === OLD ? 11.4 : 11.55;
+  // the newer ones have one made of small lights, and the old ones a plate that is hung on
+  if (look !== OLD) {
+    pen.fill(board - 3.2, board + 3.2, y - 0.7, y + 0.7, '#5c605d');
+    return pen.board(board - 3.08, board + 3.08, y - 0.58, y + 0.58, [service, from && to && `${from}→${to}`].filter(Boolean).join(' '));
+  }
   pen.fill(board - 3.2, board + 3.2, y - 0.7, y + 0.7, '#5c605d');
   pen.fill(board - 3.08, board + 3.08, y - 0.58, y + 0.58, '#eeece2');
   if (service) pen.text(service, board, y, 0.72, '#c0453a', 1.7, 'hei');
@@ -709,9 +714,10 @@ export function seatsBehind(model: string): (typeof ROOMS)[number]['places'] | n
 }
 
 /**
- * The side lamps, at two corners of a coach that lie across from each other:
- * white towards the front of the train, and red towards its rear. Every coach
- * has the boxes for them, and only in the last one of a train are they on.
+ * The side lamps, at two corners of a coach that lie across from each other,
+ * red towards the rear of the train. Real ones are white towards its front as
+ * well, but that was too much. Every coach has the boxes for them, and only in
+ * the last one of a train are they on.
  */
 function sideLamps(kit: Car, { shape: { half } }: Look, L: number, lit: 1 | -1 | 0 | null): void {
   for (const s of [-1, 1] as const) {
@@ -722,10 +728,8 @@ function sideLamps(kit: Car, { shape: { half } }: Look, L: number, lit: 1 | -1 |
       continue;
     }
     // behind is where nothing is coupled to it
-    kit.lens(lit > 0 ? 'guide' : 'rear-guide', rod(0.36, 0.14, 'x', x - lit * 0.61, y, z, 16));
-    // and only the one at that end is red: the other would be a red light in the middle of the train
-    if (s === lit) kit.lamp(lit > 0 ? 'tail' : 'rear-tail', 0.36, x + lit * 0.61, y, z);
-    else kit.add(M.grille, rod(0.34, 0.12, 'x', x + lit * 0.6, y, z, 14));
+    kit.add(M.grille, rod(0.34, 0.12, 'x', x - lit * 0.6, y, z, 14));
+    kit.lamp(lit > 0 ? 'tail' : 'rear-tail', 0.36, x + lit * 0.61, y, z);
   }
 }
 

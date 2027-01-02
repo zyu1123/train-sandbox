@@ -384,7 +384,7 @@ function asleep(kit: Assembly, x: number, y: number, n: number): void {
 /** What they have put up on a rack. */
 function luggage(kit: Assembly, x: number, s: number, i: number): void {
   for (let k = 0; k < 2; k++) {
-    const n = (i * 5 + k * 3 + (s > 0 ? 2 : 0)) % 7;
+    const n = (i * 5 + k * 3 + (s > 0 ? 2 : 0)) % 17;
     if (n >= BAGS.length) continue;
     const high = 1.3 + (n % 2) * 0.5;
     put(kit, BAGS[n], [about(x + (k - 0.5) * 4.6, 1.3 + (n % 3) * 0.25), [H.rack + 0.08, H.rack + 0.08 + high], inwards(s, 0.4, 2.6)]);

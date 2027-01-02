@@ -72,6 +72,7 @@ function pane(pen: SidePen, a: number, b: number, y0 = 12.65, y1 = 17.6): void {
   pen.round(x0, x1, y0, y1, 0.75, '#5a656b');
   pen.round(x0 + 0.12, x1 - 0.12, y0 + 0.12, y1 - 0.12, 0.65, '#37434a');
   pen.lit();
+  pen.pierce(x0 + 0.12, x1 - 0.12, y0 + 0.12, y1 - 0.12, 0.65);
 }
 
 /** A door that slides along the outside, with its long window, and a gutter over it. */
@@ -138,6 +139,7 @@ function sideCab(pen: SidePen, livery: Livery, long: boolean): void {
   glass([[18.9, 11.7], [17.3, 14.75], [15.2, 13.95], [13.4, 13.1], [14.6, 11.15]]);
 
   door(pen, at(62), 3.55);
+  pen.board(at(71.4), at(66.8), 18.5, 19.8, 'G4 上海虹桥→北京南');
   pen.fill(at(132.4), at(70.85), 12.4, 17.95, BAND);
   for (const [d0, d1] of [[71.4, 74.1], [76.1, 85.5], [88.8, 98], [101.6, 110.8], [114.3, 123.6], [126.8, 130.7]]) pane(pen, at(d1), at(d0));
   emblem(pen, [at(152.4), at(142.4), at(141.2), at(135.3)], 13.35, 3.3, 0.9, ['#2d3033', '#34508f']);
@@ -223,6 +225,7 @@ function sideMiddle(pen: SidePen, livery: Livery, kind: string, long: boolean): 
   pen.fill(0, L, 11.25, 11.9, livery.body);
   lower(pen, at, 0, [38.5, 48.5, 58.5, 68.5, 78, 88.4, 98, 108, 117], [88.4]);
   for (const d of doors) door(pen, at(d), 3.45);
+  for (const d of doors.length ? doors.map((d) => d + (d < L / 2 ? 7 : -7)) : [band[0] + 5]) pen.board(at(d) - 2.3, at(d) + 2.3, 18.5, 19.8, 'G4 上海虹桥→北京南');
   pen.fill(at(band[1]), at(band[0]), 12.4, 17.95, BAND);
   for (let i = 0; i < panes.count; i++) pane(pen, at(panes.from + i * PITCH), at(panes.from + i * PITCH + WIDE));
   for (const [a, b] of panes.narrow) pane(pen, at(a), at(b));

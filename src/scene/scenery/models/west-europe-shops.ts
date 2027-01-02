@@ -1,4 +1,4 @@
-import { paint } from '../../drawing/ink';
+import { atWindow, paint } from '../../drawing/ink';
 import type { Drawing } from '../kit/sheet';
 import {
   CAST_IRON, CLAY, CLAY_EDGE, COPING, GERANIUMS, GILT, LEAD, OAK, PAINTED, type Point, SETTS, SLATE, SLATE_EDGE, TRIM,
@@ -74,7 +74,7 @@ export function bakery(): Site {
     loaves(b, u - 5.2, u + 5.2, 10.4, 0.42, 7, 1.5);
     b.rect(OAK, u - 0.16, u + 0.16, 5.4, 15, 0.55).block(TRIM, u - 7.6, u + 7.6, 3.6, 4.4, 0, 1.4, false);
   }
-  b.shape(TRIM, arched(0, 4, 0.5, 11.4, 3.6), 0.1).shape(OAK, arched(0, 3, 0.5, 11.4, 2.8), 0.22).rect(P.glass, -2, 2, 6, 11, 0.34).shape(P.glass, arched(0, 2.4, 12, 12, 1.8), 0.34).rect(OAK, -0.14, 0.14, 6, 11, 0.46).block(COPING, -4, 4, 0.5, 1.2, 0, 2, false);
+  b.shape(TRIM, arched(0, 4, 0.5, 11.4, 3.6), 0.1).shape(OAK, arched(0, 3, 0.5, 11.4, 2.8), 0.22).rect(atWindow(P.glass, 0, 6), -2, 2, 6, 11, 0.34).shape(atWindow(P.glass, 0, 6), arched(0, 2.4, 12, 12, 1.8), 0.34).rect(OAK, -0.14, 0.14, 6, 11, 0.46).block(COPING, -4, 4, 0.5, 1.2, 0, 2, false);
   b.board(sign('bakery', 32, 3, (pen) => {
     pen.ground('#2f4a3c').frame(0.2, 31.8, 0.2, 2.8, 0.14, '#d6a63e').text('BÄCKEREI KRÜMEL', 16, 1.5, 1.95, '#e8c368', { type: 'roman', apart: 0.2, max: 22.4 });
     for (const s of [-1, 1]) for (let i = 0; i < 5; i++) pen.line([[16 + s * (12.4 + i * 0.5), 1.5], [16 + s * (13.1 + i * 0.5), 2.1]], 0.16, '#d6a63e').line([[16 + s * (12.4 + i * 0.5), 1.5], [16 + s * (13.1 + i * 0.5), 0.9]], 0.16, '#d6a63e');

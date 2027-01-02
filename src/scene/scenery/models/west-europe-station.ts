@@ -1,4 +1,4 @@
-import { paint } from '../../drawing/ink';
+import { atWindow, paint } from '../../drawing/ink';
 import {
   BRICK, CAST_IRON, COPING, GERANIUMS, GILT, GREEN, LEAD, OAK, SETTS, SLATE, SLATE_EDGE, TRIM, type Casement,
   arc, arched, beam, casement, chimney, dormer, quoins, roundDormer, sign, slopes,
@@ -37,10 +37,11 @@ function portal(b: Site, u: number, half: number, foot: number, v = 1.9): void {
 }
 
 function leaves(b: Site, u: number, half: number, foot: number, v: number): void {
+  const glass = atWindow(P.glass, u, v);
   b.shape(TRIM, arched(u, half + 1.3, 0.6, foot), 0.12).shape(DOOR, arched(u, half, v, foot), 0.22);
-  b.shape(P.glass, [[u - half + 0.6, foot + 0.4], [u + half - 0.6, foot + 0.4], ...arc(u, half - 0.6, foot + 0.4).slice(1, -1)], 0.32);
+  b.shape(glass, [[u - half + 0.6, foot + 0.4], [u + half - 0.6, foot + 0.4], ...arc(u, half - 0.6, foot + 0.4).slice(1, -1)], 0.32);
   for (const a of [0.27, 0.5, 0.73]) beam(b, DOOR, [u, foot + 0.2], [u + (half - 0.4) * Math.cos(a * Math.PI), foot + (half - 0.4) * Math.sin(a * Math.PI)], 0.32, 0.45);
-  for (const s of [-1, 1]) b.rect(P.glass, u + s * (half / 2) - half * 0.36, u + s * (half / 2) + half * 0.36, v + 4, foot - 0.7, 0.32).rect(GILT, u + s * 0.7 - 0.14, u + s * 0.7 + 0.14, v + 3.6, v + 6, 0.45);
+  for (const s of [-1, 1]) b.rect(glass, u + s * (half / 2) - half * 0.36, u + s * (half / 2) + half * 0.36, v + 4, foot - 0.7, 0.32).rect(GILT, u + s * 0.7 - 0.14, u + s * 0.7 + 0.14, v + 3.6, v + 6, 0.45);
   b.rect(OAK, u - 0.12, u + 0.12, v, foot - 0.2, 0.4);
 }
 

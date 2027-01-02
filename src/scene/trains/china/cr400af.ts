@@ -100,7 +100,7 @@ const doorPane = ([d0, d1]: readonly [number, number]): Outline => rounded((d0 +
 const MID_ROOM: Express = {
   long: FUXING_MIDDLE,
   windows: [...panes(PANES), doorPane(DOOR), doorPane([FUXING_MIDDLE - DOOR[1], FUXING_MIDDLE - DOOR[0]])],
-  rows: { from: 34.1, count: 18, pitch: PANES[2] / 2 },
+  rows: [{ from: 34.1, count: 18, pitch: PANES[2] / 2 }],
   inside: [0.6, FUXING_MIDDLE - 0.6],
   walls: [9.3, 30.2, 143, FUXING_MIDDLE - 9.3],
 };
@@ -112,11 +112,10 @@ const cabRoom = ({ rising, blind, row: [from, count, wide, pitch], half }: Look)
     ...(half ? panes([half, 1, 0], pitch / 2 - 0.4) : []),
     doorPane(CAB_DOOR),
   ],
-  rows: { from: 99, count: 8, pitch: 6.425 },
+  rows: [{ from: 99, count: 8, pitch: 6.425 }],
   inside: [45.2, CAB - 0.6],
   walls: [76.6, 85.3, 95, 149.6],
   lounge: [53.5, 67],
-  nose: { from: 15.6, to: 45, screen: GLASS, beside: BESIDE, seat: 37 },
 });
 /** The same behind the windows of every livery. */
 const CAB_ROOMS: Record<string, Express> = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, cabRoom(look)]));
@@ -138,7 +137,7 @@ function side(pen: SidePen, look: Look, car: Painted): void {
     pen.pane(mid - 1.55, mid + 1.55, 13.5, 18.4, 1.55, FRAME, 0.16);
     pen.fill(at(d1 + 0.5), at(d0 - 0.4), 21.05, 21.2, look.seam);
   };
-  const display = (d: number): void => pen.fill(at(d + 4.2), at(d), 18.3, 19.35, '#2c2f31');
+  const display = (d: number): void => pen.board(at(d + 4.2), at(d), 18.3, 19.35, 'G7 北京南→上海虹桥');
   const outlet = (d0: number): void => {
     pen.fill(at(d0 + 6.4), at(d0), 21.4, 22.9, '#dedcd4');
     pen.louvre(at(d0 + 6.1), at(d0 + 0.3), 21.75, 22.6, 3, '#4b4a45', '#8a8578');
@@ -294,7 +293,6 @@ const ROOM = { mid: 'china-cr400af-mid', cab: 'china-cr400af-cab' } as const;
 export const ROOMS_AF: readonly { name: string; lamps: [x: number, y: number, z: number][] }[] = [
   { name: ROOM.mid, lamps: lampsAlong(MID_ROOM) },
   { name: ROOM.cab, lamps: lampsAlong(CAB_ROOM) },
-  { name: `${ROOM.cab}-nose`, lamps: [[CAB / 2 - 31, 15, 0]] },
 ];
 const SEATS: Record<keyof typeof ROOM, Room> = { mid: seatsAlong(MID_ROOM), cab: seatsAlong(CAB_ROOM) };
 export const seatsOfAF = (model: string): Room => SEATS[plainModel(model) === 'cab' ? 'cab' : 'mid'];

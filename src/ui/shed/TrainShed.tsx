@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { isLoose, nameOfType } from '../../app/fleet';
 import { specAtHand, useStore } from '../../app/store';
+import { Flag } from './Flag';
 import { COUNTRIES, type Country, GROUPS, TRAINS, type TrainType, countryOf, liveryOf, trainType } from '../../data/trains';
 import { t, together } from '../../lang';
 import { CarsStepper } from '../CarsStepper';
@@ -89,6 +90,7 @@ export function TrainShed() {
                 if (first) setFamily(first);
               }}
             >
+              <Flag of={c} />
               {t(c)}
             </button>
           ))}

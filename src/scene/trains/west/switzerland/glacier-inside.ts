@@ -141,6 +141,13 @@ function lining(kit: Assembly, kind: string, [d0, d1]: Span, top: number, board 
   put(kit, ROOF, [[d0, d1], [top, top + 0.15], [-over, over]]);
 }
 
+/** A wall from one side of the coach inwards as far as `to`, in the shape of the coach, which is narrower at the top. */
+function partition(kit: Assembly, d: number, colour: Paint, s: 1 | -1, to: number, top: number): void {
+  const edge = [FLOOR, ...SECTION.map(([, y]) => y).filter((y) => y > FLOOR && y < top), top].map((y): Flat => [Math.max(out(y) - DEEP, to * s), y]);
+  const shape = new THREE.Shape([...edge, [to * s, top] as const, [to * s, FLOOR] as const].map(([z, y]) => new THREE.Vector2(-s * z, y)));
+  kit.add(colour, new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false }).rotateY(Math.PI / 2).translate(d - 0.15 - L / 2, 0, 0));
+}
+
 /** The strip of light along the middle of the ceiling, in a shallow board of its own. */
 function strip(kit: Assembly, [d0, d1]: Span, top: number, z = 0, half = 1.7): void {
   put(kit, ROOF, [[d0, d1], [top - 0.18, top], about(z, half)]);
@@ -247,9 +254,9 @@ function saloon(kit: Assembly, kind: Class): void {
   for (const s of [1, -1]) for (const d of [110.6, 116.6]) kit.add(STEEL, rod(0.13, 6.5, 'y', d - L / 2, 13.5, s * (out(13) - DEEP - 0.4), 7));
   lavatory(kit);
   const shelf: Span = [SALOON[1] + 0.3, SALOON[1] + 5];
-  for (const s of [1, -1]) {
+  for (const s of [1, -1] as const) {
     const deep = Math.abs(s * (out(TABLE) - DEEP) - way) - 2.1;
-    put(kit, OAK, [about(shelf[1], 0.15), [FLOOR, LOW], inwards(s, 0, deep)]);
+    partition(kit, shelf[1], OAK, s, s * (out(TABLE) - DEEP - deep), LOW);
     for (const y of [9.6, 13.3, 17]) {
       put(kit, STEEL, ...[0.2, 0.4, 0.6, 0.8].map((k): Solid => [shelf, [y, y + 0.12], about(s * (out(y) - DEEP - deep * k), 0.14)]));
       const n = Math.round(y) + (s > 0 ? 1 : 0);
@@ -261,7 +268,8 @@ function saloon(kit: Assembly, kind: Class): void {
 /** A cell on the right at the rear end, with a basin under a mirror. */
 function lavatory(kit: Assembly): void {
   const [d0, d1] = [1, 11.4];
-  put(kit, WHITE, [[d0, d1], [FLOOR, LOW], about(2.3, 0.1)], ...[d0, d1].map((d): Solid => [about(d, 0.1), [FLOOR, 20], [2.3, 8]]));
+  put(kit, WHITE, [[d0, d1], [FLOOR, LOW], about(2.3, 0.1)]);
+  for (const d of [d0, d1]) partition(kit, d, WHITE, 1, 2.3, LOW);
   put(kit, STEEL, [about(5.4, 1.9), [FLOOR, 19.4], about(2.18, 0.06)], [[9.6, 11.3], [11.2, 11.7], [3.6, 7.4]]);
   put(kit, SCREENS, [[11.2, 11.3], [13.2, 18], [4, 7]]);
   put(kit, LINEN, [[1.2, 4.2], [FLOOR, 9.2], [4.2, 7]], [[1.2, 1.8], [9.2, 12], [4, 7.2]]);
@@ -325,7 +333,7 @@ function galley(kit: Assembly): void {
   for (let k = 0; k < 9; k++) kit.add(k % 3 ? WHITE : STEEL, rod(0.75, 0.5 + (k % 3) * 0.35, 'y', 56 + k * 4.4 - L / 2, 18.45, SCREEN - 1.1, 10));
   for (let k = 0; k < 6; k++) kit.add(WHITE, rod(0.8, 0.1, 'y', 79 + k * 1.8 - L / 2, 12.3, -6.5, 12)).add(BAGS[k % 2 ? 5 : 3], rod(0.4, 0.2, 'y', 79 + k * 1.8 - L / 2, 12.4, -6.5, 7));
   // where the staff sits down for a moment
-  put(kit, WHITE, [about(101, 0.12), [FLOOR, LOW], [-7.9, SCREEN]]);
+  partition(kit, 101, WHITE, -1, SCREEN - 0.2, LOW);
   put(kit, OAK, [[105, 108], [TABLE - 0.25, TABLE], inwards(-1, 0, 3.4)]);
   put(kit, LEATHER.class2, [[108.6, 110.4], [CUSHION - 0.6, CUSHION], inwards(-1, 0.3, 3.4)], [[110.2, 110.7], [CUSHION - 0.6, BACK], inwards(-1, 0.3, 3.4)]);
 }

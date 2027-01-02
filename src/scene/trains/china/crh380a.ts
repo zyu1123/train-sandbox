@@ -67,7 +67,7 @@ function side(pen: SidePen, look: Look, number: number, kind: string, long: bool
   };
   /** Where the train is going, and beside it the number of the car. */
   const display = ([d0, d1, d2]: readonly [number, number, number]): void => {
-    pen.fill(at(d1), at(d0), 17.9, 18.75, '#41474b');
+    pen.board(at(d1), at(d0), 17.9, 18.75, '上海虹桥→杭州东');
     pen.fill(at(d2 + 0.6), at(d2), 17.9, 18.75, '#41474b');
   };
   const socket = (d: number, slot: number): void => {

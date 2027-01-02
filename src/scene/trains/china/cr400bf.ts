@@ -109,7 +109,7 @@ function side(pen: SidePen, livery: Livery, kind: string, long: boolean): void {
     pen.pane(mid - 1.35, mid + 1.35, 13.7, 18.5, 1.35, '#5b6268', 0.16);
     pen.fill(at(d1 + 1), at(d0 - 0.4), 20.85, 21.05, SEAM);
   };
-  const display = (d: number): void => pen.fill(at(d + 4.6), at(d), 18.6, 19.9, '#2c2f31');
+  const display = (d: number): void => pen.board(at(d + 4.6), at(d), 18.6, 19.9, 'G1 北京南→上海虹桥');
   /** An outlet high on the shoulder of the roof. */
   const outlet = (d0: number): void => {
     pen.fill(at(d0 + 6.8), at(d0), 21.4, 23.5, '#e2ded2');
