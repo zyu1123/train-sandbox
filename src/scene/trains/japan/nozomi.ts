@@ -64,6 +64,7 @@ function side(pen: SidePen, livery: Livery, kind: string): void {
   const blind = (x: number): void => {
     pen.round(x - 1.5, x + 1.5, 17.8, 19.1, 0.25, DARK);
     pen.text('のぞみ', x, 18.45, 0.75, '#e9d9a8', 2.6);
+    pen.backlit(x - 1.4, x + 1.4, 17.9, 19);
   };
   const plaque = (x: number, n: number): void => {
     pen.round(x - 0.5, x + 0.5, 17.95, 19.05, 0.12, '#2f4688');

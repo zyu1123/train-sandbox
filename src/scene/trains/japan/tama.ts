@@ -274,6 +274,8 @@ function sideTama(pen: SidePen, livery: Livery, label: string): void {
   pen.text('TAMA DENSHI', L - 6.5, 21.22, 0.72, '#f0eee4', 7.4);
   pen.round(L - 10, L - 3, 19.35, 20.45, 0.2, '#151819');
   pen.text('ワンマン', L - 6.5, 19.82, 0.66, '#67dd86', 6.6);
+  pen.backlit(L - 10.2, L - 2.8, 20.7, 21.9);
+  pen.backlit(L - 9.9, L - 3.1, 19.4, 20.4);
 
   // TAMA DENSHI, written down the pillar beside the door
   const letters = 'TAMA DENSHI';
@@ -343,6 +345,8 @@ function faceTama(pen: FacePen, livery: Livery): void {
   pen.text(livery.blind ?? '', -0.75, 21.36, 1.12, '#f1f2ea', 6.8);
   pen.round(3.6, 8.6, 20.65, 21.95, 0.25, '#16191a');
   pen.text('ワンマン', 6.1, 21.3, 0.85, '#6be08a', 4.5);
+  pen.backlit(-4.4, 2.9, 20.7, 22.05);
+  pen.backlit(3.7, 8.5, 20.75, 21.85);
 
   // surrounds of the lamps, which stand out a little from the face
   for (const s of [-1, 1] as const) {

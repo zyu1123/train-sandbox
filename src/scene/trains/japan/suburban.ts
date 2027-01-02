@@ -146,11 +146,13 @@ function face233(pen: FacePen, livery: Livery): void {
     pen.text(livery.run ?? '', -3.1, 22.15, 1.25, '#c9d6cf', 2.5);
     pen.fill(-1.65, 3.6, 21.45, 22.9, tint);
     pen.text(livery.blind ?? '', 0.98, 22.15, 1.3, '#f2f4ee', 4.9);
+    pen.backlit(-4.6, 3.6, 21.45, 22.9);
   } else {
     pen.fill(-3.2, -0.6, 21.45, 22.9, tint);
     const lines = service.split(' ');
     lines.forEach((text, i) => pen.text(text, -1.9, lines.length > 1 ? 22.53 - i * 0.7 : 22.15, lines.length > 1 ? 0.68 : 1.2, '#f2f4ee', 2.4));
     pen.text(livery.blind ?? '', 1.45, 22.15, 1.3, '#f2f4ee', 3.5);
+    pen.backlit(-3.2, 3.6, 21.45, 22.9);
     pen.text(livery.run ?? '', -5.95, 14.85, 0.95, '#b9b6d6', 2.8);
   }
   pen.text(set, -6.95, 16.5, 0.72, '#f2f4ee');
@@ -383,6 +385,7 @@ export function jnr115(kind: string, livery: Livery): Car {
         pen.round(-2.3, 2.3, 0, 1.75, 0.35, GASKET);
         pen.round(-2.1, 2.1, 0.2, 1.55, 0.2, '#f3efe2');
         pen.text(livery.blind ?? '', 0, 0.88, 1.15, '#22262a', 3.8);
+        pen.backlit(-2.1, 2.1, 0.2, 1.55);
       };
       kit.sign(4.6, 1.75, blind, (board) => board.translate(x + 0.16, 22.75, 0));
       // lamps in deep rings

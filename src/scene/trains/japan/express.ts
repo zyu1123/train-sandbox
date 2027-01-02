@@ -90,6 +90,7 @@ function side583(pen: SidePen, livery: Livery, kind: string): void {
     pen.pane(at(d + 2.1), at(d), 17.8, 20.6, 0.3, '#3f474b', 0.14);
     pen.fill(at(d + 1.95), at(d + 0.15), 17.95, 20.45, '#eceade');
     pen.text(livery.blind ?? '', at(d + 1.05), 19.2, 0.85, '#2d3a4a', 1.7);
+    pen.backlit(at(d + 1.95), at(d + 0.15), 17.95, 20.45);
   };
   if (cab) {
     pen.poly([[at(14.7), y1], [at(9.9), y0], [0, y0], [0, y1]], blue);
@@ -221,6 +222,7 @@ export function jnr583(kind: string, livery: Livery): Car {
         pen.round(-2.25, 2.25, 0.25, 2.95, 0.45, '#f4f1e6');
         pen.text(livery.blind ?? '', 0, 1.75, 1.5, '#24407c', 4);
         pen.text(livery.id.toUpperCase(), 0, 0.62, 0.42, '#24407c');
+        pen.backlit(-2.25, 2.25, 0.25, 2.95);
       };
       kit.sign(5, 3.2, mark, (board) => board.translate(x + 0.1, 14.3, 0));
       for (const side of [-1, 1] as const) {
@@ -306,6 +308,7 @@ function side285(pen: SidePen, livery: Livery, kind: string): void {
     pen.fill(at(d + 3.8), at(d + 0.2), 17.8, 21, '#2a2624');
     pen.text(livery.blind ?? '', at(d + 2), 18.7, 1.1, '#e9e6da', 3.2);
     pen.text('サンライズ', at(d + 2), 20.2, 0.7, '#e0803a', 3.2);
+    pen.backlit(at(d + 3.8), at(d + 0.2), 17.8, 21);
   };
   if (cab) {
     pen.fill(at(35.7), L, pen.low, 6.6, red);
@@ -525,6 +528,7 @@ function paint353(pen: SidePen, livery: Livery, kind: string): void {
   const board = (d: number): void => {
     pen.round(at(d + 3.7), at(d), 19.4, 20.4, 0.15, '#30343a');
     pen.text(livery.blind ?? '', at(d + 1.85), 19.9, 0.75, '#f0a04a', 3.3);
+    pen.backlit(at(d + 3.6), at(d + 0.1), 19.45, 20.35);
   };
   if (cab) {
     pen.fill(at(15.5), at(15.38), pen.low, 21.55, seam); // where the front is joined on
@@ -754,6 +758,7 @@ function paint885(pen: SidePen, livery: Livery, kind: string): void {
   const display = (d: number): void => {
     pen.round(at(d + 2.7), at(d), 16.75, 19.4, 0.15, LINE_BLACK);
     pen.text(livery.blind ?? '', at(d + 1.35), 18.1, 0.8, '#f0a04a', 2.3);
+    pen.backlit(at(d + 2.6), at(d + 0.1), 16.85, 19.3);
   };
   const mark = (d: number, y: number, size: number): void => {
     gull(pen, at(d), y, size, grey);

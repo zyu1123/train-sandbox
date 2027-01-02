@@ -35,15 +35,19 @@ export interface Light {
   unseen?: boolean;
   /** Like those of the windows, it gets only what the others leave of the lights there may be. */
   spare?: boolean;
+  /** It is behind something on a road: a few of those are always among them. */
+  road?: boolean;
   /** How large the shine round it is, if it is not one by the track. */
   size?: number;
 }
 
 /** So many of them can throw light in one picture, and so many can shine at the camera. If there are more, the nearest have it. */
-const BEAMS = 32;
+const BEAMS = 64;
 const GLOWS = 64;
 /** And so many of those may be on the roads, which are seen from afar, while the bulbs in the coaches are mostly hidden. */
 const ROADS = 24;
+/** So many of the red lights that are thrown on the roads come before those in the coaches, of which a long train has enough for all there may be. */
+const REDS = 16;
 /** Lamps at one end of a vehicle are no further behind one another than this, in millimetres. */
 const TOGETHER = 20;
 /** Corners that are no further apart than this, in millimetres, belong to the same lamp. */
@@ -114,6 +118,7 @@ interface Thrown {
   sunk?: boolean;
   mute?: boolean;
   spare?: boolean;
+  road?: boolean;
   along?: THREE.Vector3;
 }
 
@@ -188,9 +193,9 @@ export class Beams {
       const dim = (hue: THREE.Vector3): THREE.Vector3 => (part ? hue.clone().multiply(part) : hue);
       const seen = (at: THREE.Vector3): THREE.Vector3 => at.applyMatrix4(thing.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
       const turned = (way: THREE.Vector3): THREE.Vector3 => way.transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse);
-      for (const { at, way, hue, strength = 1, reach, floor, hangs, bare, sunk, mute, unseen, spare, long, size = WIDE } of (thing.userData.lights ?? []) as Light[]) {
+      for (const { at, way, hue, strength = 1, reach, floor, hangs, bare, sunk, mute, unseen, spare, road, long, size = WIDE } of (thing.userData.lights ?? []) as Light[]) {
         if (strength <= 0) continue;
-        const one = { at: seen(at.clone()), way: turned(way.clone()), hue: dim(hueOf(hue)), head: false, size, reach, floor, hangs, bare, sunk, mute, spare, along: long ? new THREE.Vector3(long, 0, 0).transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse).multiplyScalar(long) : undefined };
+        const one = { at: seen(at.clone()), way: turned(way.clone()), hue: dim(hueOf(hue)), head: false, size, reach, floor, hangs, bare, sunk, mute, spare, road, along: long ? new THREE.Vector3(long, 0, 0).transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse).multiplyScalar(long) : undefined };
         if (!long && !unseen) shine({ ...one, hue: one.hue.clone().multiplyScalar(mute ? strength : Math.min(strength, 1)) });
         if (bare || mute) continue;
         one.hue = one.hue.clone().multiplyScalar(strength);
@@ -234,10 +239,16 @@ export class Beams {
       }
       beams.push({ at: middle.divideScalar(many).addScaledVector(way, flush ? NOSE : 1.5), way, hue: head ? thrown : thrown.clone().multiplyScalar(REDDENS), head, tail: !head, size });
     }
+    const { tiles, span } = this;
+    const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
+    span.set(half * camera.aspect, half);
     // what is behind the camera for as far as its light goes is not to be seen
     const seen = beams.filter(({ at, head, along }) => at.z < (head ? FAR : NEAR + (along?.length() ?? 0)));
     const thrown = nearest(seen.filter(({ along, spare }) => !along && !spare), BEAMS);
-    thrown.push(...nearest(seen.filter(({ along, spare }) => along || spare), BEAMS - thrown.length));
+    const inPicture = ({ at, reach, along }: Thrown): boolean => !!patchOf(at, (reach ?? NEAR) + (along?.length() ?? 0), span);
+    const others = seen.filter((one) => (one.along || one.spare) && inPicture(one));
+    const reds = nearest(others.filter(({ road }) => road), Math.min(REDS, BEAMS - thrown.length));
+    thrown.push(...reds, ...nearest(others.filter((one) => !reds.includes(one)), BEAMS - thrown.length - reds.length));
     const first = (a: Pick<Thrown, 'at'>, b: Pick<Thrown, 'at'>): number => a.at.lengthSq() - b.at.lengthSq();
     this.heads = seen.filter(({ head }) => head).sort(first);
     // the lamp at the other end of the last coach lights only what falls past it
@@ -260,13 +271,10 @@ export class Beams {
       uGlowHue.value[i].set(hue.x, hue.y, hue.z, hangs ? -facing : facing);
     });
 
-    const { tiles, span } = this;
-    const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
-    span.set(half * camera.aspect, half);
     tiles.clear();
     thrown.forEach(({ at, head, reach, along }, i) => {
       const patch = patchOf(at, (head ? FAR : (reach ?? NEAR)) + (along?.length() ?? 0), span);
-      if (patch) tiles.mark(patch, i, 0);
+      if (patch) tiles.mark(patch, i, i < 32 ? 0 : 2);
     });
     shining.forEach(({ at, size }, i) => {
       const [off, r] = [-at.z, 9 * Math.max(size, (1.3 * -at.z) / lens)];
@@ -307,8 +315,9 @@ int lowest(uint bits) {
 /** The light that falls from all of them on a place that faces this way. */
 vec3 lamplight(vec2 uv, vec3 at, vec3 facing) {
   vec3 sum = vec3(0.0);
-  for (uint left = asked(uv).r; left != 0u; left &= left - 1u) {
-    int i = lowest(left);
+  uvec2 lefts = asked(uv).ra;
+  for (int word = 0; word < 2; word++) for (uint left = lefts[word]; left != 0u; left &= left - 1u) {
+    int i = word * 32 + lowest(left);
     bool head = uBeamAt[i].w > 0.5;
     float range = head ? ${FAR}.0 : uBeamAt[i].w < 0.0 ? -uBeamAt[i].w : ${NEAR}.0;
     vec3 to = at - uBeamAt[i].xyz;

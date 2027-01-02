@@ -106,9 +106,9 @@ vec2 marks(vec2 uv) {
   return textureLod(tChanges, uv, 0.0).rg;
 }
 
-/** One over the distance. Unlike the distance itself, it changes evenly across a flat surface. */
+/** One over the distance. Unlike the distance itself, it changes evenly across a flat surface. Worked out from the far end, or where there is nothing it would not come out exactly for an eye as close to things as in a cab, and the sky be taken for one of them. */
 float nearness(vec2 uv) {
-  return (uClip.y - textureLod(tDepth, uv, 0.0).x * (uClip.y - uClip.x)) / (uClip.x * uClip.y);
+  return (uClip.x + (1.0 - textureLod(tDepth, uv, 0.0).x) * (uClip.y - uClip.x)) / (uClip.x * uClip.y);
 }
 
 ${LAMPLIGHT}

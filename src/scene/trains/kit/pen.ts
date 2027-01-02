@@ -1,4 +1,4 @@
-import { type Assembly, type Face, type Figures, letter, sheet } from '../../drawing/build';
+import { type Assembly, type Face, type Figures, letter, lay, lightUp, sheet } from '../../drawing/build';
 
 type Fill = string | CanvasGradient;
 
@@ -118,6 +118,22 @@ class Pen {
     this.ctx.globalCompositeOperation = 'destination-out';
     this.fill(x0, x1, y0, y1, 'rgba(0, 0, 0, 0.2)');
     this.ctx.restore();
+  }
+
+  /** There is a lamp behind this, and at night it shines in its own colours: a blind or a board that says where the train goes. */
+  backlit(x0: number, x1: number, y0: number, y1: number): void {
+    this.backlitPart([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+  }
+  /** The same for one of another shape, without any dents. */
+  backlitPart(points: ReadonlyArray<readonly [number, number]>): void {
+    lightUp(this.canvas, this.onSheet(points));
+  }
+  /** This is on a board that stands out by so much: whoever draws it has to put the board there. */
+  raised(x0: number, x1: number, y0: number, y1: number, out: number): void {
+    lay(this.canvas, this.onSheet([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), out);
+  }
+  private onSheet(points: ReadonlyArray<readonly [number, number]>): (readonly [number, number])[] {
+    return points.map(([x, y]) => [this.at(x) / this.width, (y - this.low) / (this.high - this.low)] as const);
   }
 
   /** A thin line of paint, without a line of ink along its edges. */

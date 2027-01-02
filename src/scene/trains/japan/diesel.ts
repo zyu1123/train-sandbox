@@ -181,6 +181,7 @@ export function kiha58(kind: string, livery: Livery): Car {
         pen.round(-2.35, 2.35, 0, 1.65, 0.4, '#8f989b');
         pen.round(-2.15, 2.15, 0.2, 1.45, 0.25, '#e9efe4');
         pen.text(livery.blind ?? '', 0, 0.82, 1.15, '#a5322b');
+        pen.backlit(-2.15, 2.15, 0.2, 1.45);
       };
       kit.sign(4.7, 1.65, blind, (board) => board.translate(nose(22.4) + 0.42, 22.5, 0));
       for (const s of [-1, 1]) {
@@ -293,6 +294,7 @@ function side85(pen: SidePen, livery: Livery, kind: string): void {
     pen.fill(...span(12.85, 16.2), 15.95, 17.35, '#23282a');
     pen.fill(...span(13.05, 16), 17.75, 19.05, '#dfe3d2');
     pen.text(livery.blind ?? '', at(14.5), 18.4, 0.85, '#3a4642');
+    pen.backlit(...span(13.05, 16), 17.75, 19.05);
   }
   pen.seam(...span(door, door + 5.07), 7.47, 19.75, seam, 0.18);
   pen.fill(...span(door + 0.1, door + 4.97), 7.47, 7.62, '#e9e6dd');
@@ -320,6 +322,7 @@ function sign85(pen: FacePen, livery: Livery, x0: number, x1: number, y0: number
   pen.round(x0, x1, y0, y1, 0.3, GASKET);
   pen.round(x0 + 0.14, x1 - 0.14, y0 + 0.14, y1 - 0.14, 0.2, '#b4d99c');
   pen.text(livery.blind ?? '', (x0 + x1) / 2, (y0 + y1) / 2, Math.min((y1 - y0) * 0.62, 0.8), '#3d5145', x1 - x0 - 0.5);
+  pen.backlit(x0 + 0.14, x1 - 0.14, y0 + 0.14, y1 - 0.14);
 }
 
 function faceWide85(pen: FacePen, livery: Livery): void {

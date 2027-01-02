@@ -88,6 +88,8 @@ function face1000(pen: FacePen, livery: Livery): void {
   pen.fill(1.55, 5.65, 18.55, 20.05, '#0d1316');
   pen.text(livery.blind ?? '', 3.6, 19.45, 0.95, '#eef3f0', 3.6);
   pen.fill(2.7, 4.5, 18.72, 18.84, '#eef3f0');
+  pen.backlit(-7.6, -5.75, 18.5, 20);
+  pen.backlit(1.55, 5.65, 18.55, 20.05);
   pen.fill(-8.6, 8.6, 10.52, 10.8, '#2b3f78');
   pen.fill(-8.6, 8.6, 10.28, 10.52, '#f5f3ec');
   pen.fill(-8.6, 8.6, 9.7, 10.28, '#e5742c');
@@ -323,6 +325,7 @@ function faceHankyu(pen: FacePen, livery: Livery): void {
     const left = Math.min(s * 3.75, s * 8.1);
     pen.fill(left + 0.15, left + 4.2, 20, 21.6, s < 0 ? '#565f60' : '#c23a34');
     pen.text((s < 0 ? livery.blind : livery.run) ?? '', left + 2.18, 20.8, 1.15, '#f4f4ee', 3.7);
+    pen.backlit(left + 0.15, left + 4.2, 20, 21.6);
     pen.fill(Math.min(s * 3.6, s * 8), Math.max(s * 3.6, s * 8), 12.28, 12.46, CHROME); // hand rail
     pen.fill(Math.min(s * 3.1, s * 8.3), Math.max(s * 3.1, s * 8.3), 6.85, 7.2, CHROME); // step
     pen.round(Math.min(s * 4, s * 7.85), Math.max(s * 4, s * 7.85), 8.85, 10.5, 0.45, shade(maroon, 0.5));
@@ -491,6 +494,7 @@ function faceKeikyu(pen: FacePen, livery: Livery): void {
   const sign = (a: number, b: number, color: string, text: string | undefined, ink: string): void => {
     pen.fill(a, b, 20.7, 22, color);
     pen.text(text ?? '', (a + b) / 2, 21.35, 1.12, ink, b - a - 0.2);
+    pen.backlit(a, b, 20.7, 22);
   };
   sign(-5.85, -3.6, '#7f93a0', livery.run, '#f0a05c');
   sign(-2.1, -0.2, '#2f8f63', '快特', '#f7f7ef');

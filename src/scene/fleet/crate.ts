@@ -25,6 +25,8 @@ interface Solid {
   /** Null if there is only one way to draw it. */
   levels: Omit<Arranged, 'faces'> | null;
   round: [x: number, y: number, z: number, r: number];
+  /** From where to where it goes, which nobody can find out once its numbers are on the graphics card. */
+  box: readonly [least: readonly number[], most: readonly number[]];
 }
 
 /** One of the things that a body consists of: a solid, which may be there more than once, and where that is. */
@@ -45,6 +47,8 @@ const stretchOf = ({ drawRange: { start, count } }: THREE.BufferGeometry): { sta
 function packedSolid(geometry: THREE.BufferGeometry): Solid {
   const { list, shade } = levelsOf(geometry);
   if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!;
   const { center: { x, y, z }, radius } = geometry.boundingSphere!;
   return {
     // whoever has made it may still need it for others
@@ -52,6 +56,7 @@ function packedSolid(geometry: THREE.BufferGeometry): Solid {
     order: geometry.index!.array.slice() as Numbers,
     levels: shade === list[0] ? null : { levels: list.map(({ speck, geometry: one }) => ({ speck, ...stretchOf(one) })), shade: stretchOf(shade.geometry) },
     round: [x, y, z, radius],
+    box: [min.toArray(), max.toArray()],
   };
 }
 
@@ -82,11 +87,12 @@ export const contentsOf = ({ solids, drawn }: Crate): ArrayBuffer[] => [
 /** Bytes that there are in it, which is what a body takes up on the graphics card. Here nothing stays of it. */
 export const bytesIn = (crate: Crate): number => contentsOf(crate).reduce((sum, { byteLength }) => sum + byteLength, 0);
 
-function solidOf({ corners, order, levels, round: [x, y, z, r] }: Solid): THREE.BufferGeometry {
+function solidOf({ corners, order, levels, round: [x, y, z, r], box: [least, most] }: Solid): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   for (const { name, numbers, each, normalized } of corners) geometry.setAttribute(name, attribute(numbers, each, normalized));
   geometry.setIndex(attribute(order, 1));
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r);
+  geometry.boundingBox = new THREE.Box3(new THREE.Vector3(...least), new THREE.Vector3(...most));
   return levels ? levelled(geometry, levels) : geometry;
 }
 

@@ -198,6 +198,44 @@ function coat(solid: THREE.BufferGeometry, paint: Paint, uv?: THREE.BufferAttrib
   return g;
 }
 
+/** An outline without any dents on a drawing, the whole of which is 1 wide and 1 high. */
+type Outlined = ReadonlyArray<readonly [u: number, v: number]>;
+/** The parts of a drawing that are laid on it once more, so far in front of it. */
+const LAID = new WeakMap<HTMLCanvasElement, { part: Outlined; out: number; lit: boolean }[]>();
+/** There is a lamp behind this part. */
+export const lightUp = (drawing: HTMLCanvasElement, part: Outlined): void => lay(drawing, part, 0.03, true);
+/** This part is on a board that stands out by so much. */
+export const lay = (drawing: HTMLCanvasElement, part: Outlined, out: number, lit = false): void => void LAID.set(drawing, [...(LAID.get(drawing) ?? []), { part, out, lit }]);
+/** What of a solid has such parts of its drawing on it. */
+function laidParts(solid: THREE.BufferGeometry, parts: readonly { part: Outlined; out: number }[]): THREE.BufferGeometry | null {
+  const { position, normal, uv } = (solid.index ? solid.toNonIndexed() : solid).attributes;
+  const [spots, ways, seen]: [number[], number[], number[]] = [[], [], []];
+  for (const { part, out } of parts) for (let i = 0; i < position.count; i += 3) {
+    const s = THREE.ShapeUtils.area(part.map(([u, v]) => new THREE.Vector2(u, v))) < 0 ? -1 : 1;
+    let piece = [i, i + 1, i + 2].map((k) => [uv.getX(k), uv.getY(k), position.getX(k), position.getY(k), position.getZ(k), normal.getX(k), normal.getY(k), normal.getZ(k)]);
+    for (const [j, [u0, v0]] of part.entries()) {
+      const [u1, v1] = part[(j + 1) % part.length];
+      /** How far inside of this edge it is. */
+      const inside = ([u, v]: number[]): number => s * ((u1 - u0) * (v - v0) - (v1 - v0) * (u - u0));
+      piece = piece.flatMap((a, n) => {
+        const b = piece[(n + 1) % piece.length];
+        const [p, q] = [inside(a), inside(b)];
+        const kept = p >= 0 ? [a] : [];
+        return p * q < 0 ? [...kept, a.map((one, m) => one + ((b[m] - one) * p) / (p - q))] : kept;
+      });
+    }
+    for (let n = 2; n < piece.length; n++) for (const [u, v, x, y, z, nx, ny, nz] of [piece[0], piece[n - 1], piece[n]]) {
+      spots.push(x + out * nx, y + out * ny, z + out * nz);
+      ways.push(nx, ny, nz);
+      seen.push(u, v);
+    }
+  }
+  if (!spots.length) return null;
+  const made = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', spots, 3], ['normal', ways, 3], ['uv', seen, 2]] as const) made.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  return made;
+}
+
 /** A solid with its paint on it, and what helps to draw it with fewer faces from further off. */
 interface Coated {
   solid: THREE.BufferGeometry;
@@ -278,6 +316,8 @@ export function keep(drawing: HTMLCanvasElement): HTMLCanvasElement {
 }
 
 const WHITE = paint('#ffffff');
+/** The same with a lamp behind it. */
+const SHINING = paint('#ffffff', 'lamp');
 
 /** The drawings that somebody wants to have again of a model that there is already, while nothing else of it is made. */
 let again: { canvas?: HTMLCanvasElement } | null = null;
@@ -356,6 +396,10 @@ export class Assembly {
     const list = this.drawings.get(drawing);
     if (list) list.push(coated);
     else this.drawings.set(drawing, [coated]);
+    for (const lit of [true, false]) {
+      const laid = laidParts(solid, (LAID.get(drawing) ?? []).filter((one) => one.lit === lit));
+      if (laid) this.drawings.get(drawing)!.push({ solid: coat(laid, lit ? SHINING : coating, laid.attributes.uv as THREE.BufferAttribute), makeup: null, others: [], shown: this.shown });
+    }
     return this;
   }
 

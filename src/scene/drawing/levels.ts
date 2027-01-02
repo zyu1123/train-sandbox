@@ -80,6 +80,7 @@ function stretchOf(geometry: THREE.BufferGeometry, { start, count }: Stretch): T
   g.setIndex(geometry.index);
   g.setDrawRange(start, count);
   g.boundingSphere = geometry.boundingSphere;
+  g.boundingBox = geometry.boundingBox;
   geometry.addEventListener('dispose', () => g.dispose());
   return g;
 }

@@ -7,6 +7,7 @@ import { type CabinLight, type Paint, frosted, glazing, roomInk, unlit, wash } f
 import { Sheet } from '../../drawing/sheets';
 import { between, turnTo } from './bulbs';
 import { RAISED } from './gear';
+import { M } from './materials';
 import type { Joints, Way } from './moving';
 import { FacePen } from './pen';
 import { cutBy } from './solids';
@@ -275,8 +276,11 @@ function rounded(pane: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** A vehicle in the making: an assembly that can carry lamps and signs as well. */
+const SIDES = [1, -1] as const;
 /** So far behind its glass the wall of a cab may be. */
 const THICK = 1.3;
+/** And so far before and behind a wall everything belongs to it. */
+const DEEP = 0.9;
 /** The colours of the panes behind which the cab of what is being made is open, and how far along it they begin. */
 let cutting: Openings | null = null;
 /** What of a vehicle is open: the panes on it by their colours, as far from the front as `reach`, and how much there is behind them. Or windows that have been drawn on a wall with something solid behind it: from where to where along it, from which height to which, and how far out it is inside. */
@@ -287,6 +291,8 @@ export interface Openings {
   reach: number;
   thick?: number;
   wall?: readonly [x0: number, x1: number, y0: number, y1: number, out: number];
+  /** The same for the windows on either side of a boiler: where the wall is that they are in, and from where to where outwards and upwards they go. */
+  front?: readonly [x: number, z0: number, z1: number, y0: number, y1: number];
 }
 /** Make a vehicle with its cab open behind panes of these colours. */
 export function opened<T>(cut: Openings, make: () => T): T {
@@ -356,8 +362,9 @@ export class Car extends Assembly {
   }
 
   /** Openings away what lies behind panes of glass in these colours, and the panes themselves, as far from the front as `reach`. Returns where the glass has been: the corners of its faces, three to each. */
-  private openUp({ glass: colours = [], reach, thick = THICK, wall }: Openings): number[] {
+  private openUp({ glass: colours = [], reach, thick = THICK, wall, front }: Openings): number[] {
     if (wall) this.openWall(wall);
+    if (front) this.openFront(front);
     const panes: THREE.BufferGeometry[] = [];
     const corner = [0, 1, 2].map(() => new THREE.Vector3());
     const facing = (out: THREE.Vector3): THREE.Vector3 => out.copy(corner[1]).sub(corner[0]).cross(new THREE.Vector3().copy(corner[2]).sub(corner[0]));
@@ -370,7 +377,11 @@ export class Car extends Assembly {
       panes.push(g);
       return null;
     });
-    const glass: number[] = [];
+    const glass: number[] = front ? SIDES.flatMap((s) => {
+      const [x, z0, z1, y0, y1] = front;
+      const [near, far] = s > 0 ? [z1, z0] : [-z0, -z1];
+      return [[y0, near], [y0, far], [y1, far], [y0, near], [y1, far], [y1, near]].flatMap(([y, z]) => [x, y, z]);
+    }) : [];
     for (const { attributes: { position } } of panes) {
       const [whole, one] = [new THREE.Vector3(), new THREE.Vector3()];
       const faces: { n: THREE.Vector3; p: THREE.Vector3; corners: THREE.Vector3[] }[] = [];
@@ -425,6 +436,29 @@ export class Car extends Assembly {
       });
       return !isCut ? solid : cut.attributes.position.count ? recoated(cut, solid) : null;
     }, false);
+  }
+
+  /** And all there is of the wall in front where its windows are. Each gets a frame. */
+  private openFront([x, z0, z1, y0, y1]: NonNullable<Openings['front']>): void {
+    const spot = (z: number, y: number): THREE.Vector2 => new THREE.Vector2(z, y);
+    const triangles = SIDES.flatMap((s) => [[spot(s * z0, y0), spot(s * z1, y0), spot(s * z1, y1)], [spot(s * z0, y0), spot(s * z1, y1), spot(s * z0, y1)]]);
+    this.rework((solid) => {
+      solid.computeBoundingBox();
+      const { min, max } = solid.boundingBox!;
+      if (min.x > x + DEEP || max.x < x - DEEP || min.y > y1 || max.y < y0 || Math.max(max.z, -min.z) < z0) return solid;
+      let isCut = false;
+      const cut = cutBy(solid, triangles, (_x, y, z) => [z, y], () => true, (at) => {
+        const gone = Math.abs(at - x) < DEEP;
+        isCut ||= gone;
+        return gone;
+      });
+      return !isCut ? solid : cut.attributes.position.count ? recoated(cut, solid) : null;
+    });
+    const t = 0.2;
+    for (const s of SIDES) {
+      for (const y of [y0, y1]) this.add(M.dark, box(0.3, t, z1 - z0 + t, x + 0.12, y, (s * (z0 + z1)) / 2));
+      for (const z of [z0, z1]) this.add(M.dark, box(0.3, y1 - y0, t, x + 0.12, (y0 + y1) / 2, s * z));
+    }
   }
 
   /** What is hung on the rear of the last one in a train. */

@@ -379,7 +379,7 @@ export function cabReach(id: string, long: number): readonly [from: number, to: 
 export function cutOf(id: string, long: number): Openings {
   const [cabin, plate] = [CABINS[id as OpenCab], FOOTPLATES[id]];
   const reach = cabReach(id, long)[0] - 1;
-  return cabin ? { glass: cabin.glass, tinted: streamlined(trainType(id)), thick: cabin.thick, reach } : { reach, wall: [...plate.beside, plate.half] };
+  return cabin ? { glass: cabin.glass, tinted: streamlined(trainType(id)), thick: cabin.thick, reach } : { reach, wall: [...plate.beside, plate.half], ...(!plate.skewed && { front: [plate.front + 0.1, ...plate.ahead] as const }) };
 }
 
 /** What is in the cabs of a vehicle that is so long, each by itself, and somebody to drive in each of them, or nothing if one cannot look in. Only whoever is in the cab that leads is ever to be seen. */

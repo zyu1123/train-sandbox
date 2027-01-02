@@ -28,7 +28,7 @@ export function patchOf({ x, y, z }: THREE.Vector3, r: number, span: THREE.Vecto
   return right < 0 || left > 1 || high < 0 || low > 1 ? null : { left, right, low, high };
 }
 
-/** The bits of all tiles: those of the lamps that throw light in the first of four numbers, and those that shine at the camera in the next two. */
+/** The bits of all tiles: those of the lamps that throw light in the first of four numbers and in the last, and those that shine at the camera in the two between. */
 export class Tiles {
   private readonly bits = new Uint32Array(ACROSS * UP * 4);
   readonly texture = Object.assign(new THREE.DataTexture(this.bits, ACROSS, UP, THREE.RGBAIntegerFormat, THREE.UnsignedIntType), { internalFormat: 'RGBA32UI' });
@@ -38,7 +38,7 @@ export class Tiles {
   }
 
   /** Have the tiles in a patch ask lamp number `n`, whose bits begin at the number `from` of the four. */
-  mark({ left, right, low, high }: Patch, n: number, from: 0 | 1): void {
+  mark({ left, right, low, high }: Patch, n: number, from: 0 | 1 | 2): void {
     const clip = (at: number, most: number): number => Math.min(Math.max(Math.floor(at * most), 0), most - 1);
     const [x0, x1, y0, y1] = [clip(left, ACROSS), clip(right, ACROSS), clip(low, UP), clip(high, UP)];
     const [word, bit] = [from + (n >> 5), 1 << (n & 31)];
@@ -53,7 +53,7 @@ export class Tiles {
   asked(x: number, y: number): [thrown: number, shining: number] {
     const at = (Math.floor(y * UP) * ACROSS + Math.floor(x * ACROSS)) * 4;
     const count = (bits: number): number => bits.toString(2).replaceAll('0', '').length;
-    return [count(this.bits[at]), count(this.bits[at + 1]) + count(this.bits[at + 2])];
+    return [count(this.bits[at]) + count(this.bits[at + 3]), count(this.bits[at + 1]) + count(this.bits[at + 2])];
   }
 
   dispose(): void {

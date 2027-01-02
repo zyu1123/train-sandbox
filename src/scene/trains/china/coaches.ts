@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { bar, box, facePolygon, rod, shade, skin } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
-import { type Livery, litEnd, plainModel } from '../../../data/trains';
+import { type Livery, latin, litEnd, plainModel } from '../../../data/trains';
 import { type Layout, board, furnish, lampsIn, placesIn } from './insides';
 import { type BogieStyle, type Car, type FacePen, GASKET, M, type Shape, type SidePen, buildCar, crown, hung, prism, roofAt, slabUp, tank } from '../kit';
 
@@ -533,20 +533,49 @@ function side(pen: SidePen, look: Look, kind: Kind, { from = '', to = '', servic
   write(L - (rear > 40 ? 7.5 : rear) - look.clear - 10.4, look.line, false);
   const slow = across(L - (kind.length ? 20.5 : 24.5));
   pen.text(look.speed, slow, look === OLD ? 8.75 : 6.95, 0.72, look.sole === look.letters ? WHITE : look === BLUE25 || look === RED25 ? '#eceade' : look.letters, 3, 'hei');
-  // where the train goes, on a board in the middle
-  const board = at(look === OLD ? 98 : kind.length ? 61 : 83.3);
-  const y = look === OLD ? 11.4 : 11.55;
-  // the newer ones have one made of small lights, and the old ones a plate that is hung on
-  if (look !== OLD) {
-    pen.fill(board - 3.2, board + 3.2, y - 0.7, y + 0.7, '#5c605d');
-    return pen.board(board - 3.08, board + 3.08, y - 0.58, y + 0.58, [service, from && to && `${from}→${to}`].filter(Boolean).join(' '));
+  // where the train goes, on a plate in the middle
+  const [d, y1] = plateAt(look, kind);
+  plate(pen, at(d), y1, { from, to, service });
+}
+
+/** Where the middle of the plate is, from the end of the coach and above the rails; half of how long and of how high it is; and how far it stands out. */
+const plateAt = (look: Look, kind: Kind): readonly [d: number, y: number] => (look === OLD ? [98, 11.4] : [kind.length ? 61 : 83.3, 11.55]);
+const PLATE = [3.1, 0.78] as const;
+const STANDS = 0.24;
+const ENAMEL = paint('#a3a6a2');
+
+/** The trains that have a word of their own on the plate, one half of it to either side of the sign. */
+const SORTS: Readonly<Record<string, string>> = { Z: '直特', T: '特快', K: '快速' };
+
+/**
+ * The plate that says where a train goes: both of its ends, with their names
+ * in Latin letters on a band below, and between them the sign of the railways
+ * in a wreath, over the number of the train. Measured on photographs of those
+ * of K192 and K8351, and of trains from Beijing to Ürümqi and to Nantong. It is
+ * a board of enamelled iron that hangs on the wall, like that of K192.
+ */
+function plate(pen: SidePen, x: number, y: number, { from = '', to = '', service = '' }: Route): void {
+  const [half, high] = PLATE;
+  const INK = '#26282a';
+  // white enamel, with a rim of bare metal round it that can be seen on a pale coach too
+  pen.fill(x - half, x + half, y - high, y + high, '#8f938f');
+  pen.fill(x - half + 0.06, x + half - 0.06, y - high + 0.06, y + high - 0.06, '#fbfaf5');
+  const band = service.startsWith('Z') ? '#1f6fae' : '#c0332c';
+  const across = pen.far ? -1 : 1;
+  for (const [s, name] of [[-across, from], [across, to]] as const) {
+    pen.text(name, x + s * 1.95, y + 0.28, 0.8, INK, 1.95, 'song');
+    pen.fill(x + s * 0.72, x + s * (half - 0.06), y - 0.56, y - 0.12, band);
+    pen.text(latin(name), x + s * 1.91, y - 0.34, 0.36, WHITE, 2.1, 'song');
   }
-  pen.fill(board - 3.2, board + 3.2, y - 0.7, y + 0.7, '#5c605d');
-  pen.fill(board - 3.08, board + 3.08, y - 0.58, y + 0.58, '#eeece2');
-  if (service) pen.text(service, board, y, 0.72, '#c0453a', 1.7, 'hei');
-  else pen.disc(board, y, 0.36, '#c0453a');
-  pen.text(from, board + (pen.far ? 1.8 : -1.8), y, 0.85, '#33383a', 1.9, 'hei');
-  pen.text(to, board + (pen.far ? -1.8 : 1.8), y, 0.85, '#33383a', 1.9, 'hei');
+  const word = SORTS[service[0]];
+  if (word) for (const [i, s] of [-across, across].entries()) pen.text(word[i], x + s * 0.76, y + 0.58, 0.28, INK, undefined, 'hei');
+  const middle = y + (service ? 0.16 : 0);
+  for (const [r, colour] of [[0.58, '#25282f'], [0.53, '#c9a04a'], [0.44, '#25282f'], [0.41, '#c8322b']] as const) pen.disc(x, middle, r, colour);
+  emblem(pen, x, middle + 0.01, 0.23, WHITE);
+  if (service) pen.text(service, x, y - 0.6, 0.3, INK, 1.3, 'hei');
+  pen.raised(x - half, x + half, y - high, y + high, STANDS);
+  // it is printed, and has no edges for the pen to follow
+  pen.quiet(x - half, x + half, y - high, y + high);
 }
 
 /** The sign of the railways: a ring that is open below, and in it a rail in section, whose foot lies underneath. */
@@ -758,6 +787,8 @@ export function coach(model: string, drawn = false, route: Route = { from: '北�
       if (look === OLD) roof22(kit, L);
       else roof25(kit, look, plan, L);
       plan.roof?.(kit, x);
+      const [d, y] = plateAt(look, plan);
+      for (const s of [-1, 1]) kit.add(ENAMEL, box(2 * PLATE[0], 2 * PLATE[1], 0.5, x(d), y, s * (look.shape.half + STANDS - 0.27)));
       const reach = look === OLD ? 2.9 : 3.3;
       const solids: THREE.BufferGeometry[] = [];
       for (const s of [-1, 1] as const) {

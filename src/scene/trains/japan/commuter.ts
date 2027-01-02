@@ -96,6 +96,8 @@ function face103(pen: FacePen, livery: Livery): void {
   pen.round(2.7, 7.7, 19.75, 22.4, 0.5, SASH);
   pen.round(2.9, 7.5, 19.95, 22.2, 0.35, '#f5f2e7');
   pen.text(livery.blind ?? '', 5.2, 21.05, 1.55, '#1d1f22', 4.2);
+  pen.backlit(-7.1, -3.2, 20, 21.65);
+  pen.backlit(2.9, 7.5, 19.95, 22.2);
   for (const a of [-6.95, 6.95]) pen.disc(a, 8.5, 0.78, '#33373a');
   for (const a of [-6.15, 3.75]) pen.fill(a, a + 2.4, 13.1, 13.26, SASH); // hand rails
 }
@@ -217,6 +219,8 @@ function face235(pen: FacePen, livery: Livery): void {
   pen.text(livery.blind ?? '', -2.5, 22.52, 1.25, '#dff5e6');
   pen.text('Yamanote Line', 2, 22.45, 0.68, '#dff5e6');
   pen.fill(-4.7, 4.5, 21.72, 21.86, green);
+  pen.backlit(-4.8, 4.6, 21.7, 23.35);
+  pen.backlit(-8.4, -4.8, 19.5, 20.7);
   pen.line([[-8.6, 8.9], [-7.4, 8.1], [7.4, 8.1], [8.6, 8.9]], 0.16, shade(green, 0.72));
 }
 

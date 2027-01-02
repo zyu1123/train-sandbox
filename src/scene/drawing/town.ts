@@ -26,7 +26,7 @@ const [HEAD_SHINE, TAIL_SHINE] = [1, 0.9];
 /** A red one is as much brighter as those of the trains are. */
 const [HEAD_BRIGHT, TAIL_BRIGHT] = [1.2, 2.2];
 /** What both tail lamps together throw on the road, and how far. The map knows one colour only, so this is a light like those of the trains. */
-const [TAIL_THROWS, TAIL_REACH] = [1, 24];
+const [TAIL_THROWS, TAIL_REACH] = [2.4, 30];
 const RED = '#ff2a18';
 /** Millimetres to each pixel of the map, and the most pixels along a side. */
 const [FINE, MOST] = [2.5, 2048];
@@ -182,7 +182,7 @@ export function shineOn(lit: readonly Lit[]): Light[] {
       if (!red.length) continue;
       const middle = red.reduce((sum, { at }) => sum.add(new THREE.Vector3(...at)), new THREE.Vector3()).divideScalar(red.length);
       const [x, z] = red[0].way;
-      all.push({ at: middle.applyMatrix4(matrix), way: new THREE.Vector3(x, -0.3, z).transformDirection(matrix), hue: RED, strength: TAIL_THROWS, reach: TAIL_REACH, unseen: true, spare: true });
+      all.push({ at: middle.applyMatrix4(matrix), way: new THREE.Vector3(x, -0.3, z).transformDirection(matrix), hue: RED, strength: TAIL_THROWS, reach: TAIL_REACH, unseen: true, spare: true, road: true });
     }
   }
   return all;

@@ -170,6 +170,7 @@ export function jnr485(model: string, livery: Livery): Car {
         pen.poly([[-4, 1.3], [-3.65, 3.68], [3.65, 3.68], [4, 1.3], [1.9, 0.35], [-1.9, 0.35]], '#fbfaf4');
         pen.text(livery.blind ?? '', 0, 2.5, 1.7, '#24407c', 6.6);
         pen.text(livery.id.toUpperCase(), 0, 1.05, 0.75, '#b03a2e');
+        pen.backlitPart([[-4, 1.3], [-3.65, 3.68], [3.65, 3.68], [4, 1.3], [1.9, 0.35], [-1.9, 0.35]]);
       };
       kit.sign(8.6, 4, mark, (board) => board.translate(x + 0.2, 12.9, 0));
     },
@@ -283,6 +284,7 @@ export function kiha40(livery: Livery): Car {
           pen.round(-2.45, 2.45, 0, 1.8, 0.3, SASH);
           pen.round(-2.25, 2.25, 0.18, 1.62, 0.2, '#1d2124');
           pen.text(livery.blind ?? '', 0, 0.9, 1.2, '#e8efe6');
+          pen.backlit(-2.25, 2.25, 0.18, 1.62);
         };
         kit.sign(4.9, 1.8, blind, (board) => board.rotateY(s < 0 ? Math.PI : 0).translate(s * (nose(22.8) + 0.55), 23, 0));
         for (const z of [-8.4, 8.4]) kit.add(paint(base), box(1.4, 3.8, 1.6, x - s * 0.9, 4.6, z)); // steps at the corners

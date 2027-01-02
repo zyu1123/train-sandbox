@@ -256,6 +256,7 @@ function face(pen: FacePen, livery: Livery): void {
   // where the train is going
   pen.fill(-3.42, -0.27, 17.44, 18.38, '#3d4a4c');
   pen.text(livery.blind ?? '', -1.85, 17.91, 0.62, '#ff6a5a', 2.9, 'hei');
+  pen.backlit(-3.42, -0.27, 17.44, 18.38);
   // the leaf on the train's left folds down as a ladder when passengers have to leave through the front
   pen.line([[4.62, 6.5], [0.73, 6.5], [0.73, 18.66], [6.72, 18.66]], 0.13, '#141617');
   pen.line([[1.02, 10.5], [1.02, 18.42], [6.42, 18.42]], 0.07, '#5d6263');

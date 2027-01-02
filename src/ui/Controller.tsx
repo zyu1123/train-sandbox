@@ -273,7 +273,7 @@ function Aboard({ spec }: { spec: TrainSpec }) {
 }
 
 const WORD: Record<Word, { name: string; about: string }> = {
-  service: { name: t('车次'), about: t('写在车厢的水牌中间，也显示在列车的名字旁边，比如 Z1、T109') },
+  service: { name: t('车次'), about: t('写在车厢水牌的路徽下面，也显示在列车的名字旁边，比如 Z1、T109') },
   from: { name: t('始发站'), about: t('写在车厢的水牌上') },
   to: { name: t('终到站'), about: t('写在车厢的水牌上') },
   number: { name: t('机车号'), about: t('四位数字，写在机车的正面和侧面') },

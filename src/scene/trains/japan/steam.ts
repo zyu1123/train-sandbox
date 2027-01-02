@@ -399,7 +399,6 @@ export function c62(livery: Livery): THREE.Group {
     kit.paste(drawing, wall);
   });
   kit.add(IRON, box(13.3, 10.6, 18.6, (front + back) / 2, 17.5, 0), box(5, 2, 18.6, -43.4, 11.9, 0));
-  for (const z of [-7.9, 7.9]) kit.add(M.grille, new THREE.PlaneGeometry(1.7, 3.2).rotateY(Math.PI / 2).translate(front + 0.15, 19.8, z)); // whoever is inside looks through it
   const roof = Array.from({ length: 17 }, (_, i): [number, number] => {
     const z = 9.75 * Math.cos((Math.PI * i) / 16);
     return [z, 22.75 + 2.8 * Math.sqrt(Math.max(1 - (z / 9.8) ** 2, 0))];
@@ -449,6 +448,10 @@ export function tenderC62(): Car {
   heap(kit, -11, 18, 6, 19.6);
   kit.add(IRON, rod(1.4, 0.8, 'y', -18, 19.2, 0, 20), box(47, 1.4, 14, 0.6, 8.2, 0), box(1.2, 2.6, 17, -21.6, 7.2, 0));
   coupler(kit, -23, -1);
+  // the frame under the tank: a beam along the middle and one on either side, and over each bogie one across that it turns under
+  kit.add(IRON, box(44, 1.8, 4.4, 0.6, 6.7, 0));
+  for (const z of [-6.3, 6.3]) kit.add(IRON, box(44.6, 1.3, 0.8, 0.6, 6.9, z));
+  for (const x of [18.2, -12.4]) kit.add(M.dark, box(3, 2.8, 13, x, 6.2, 0));
   for (const z of [-9, 9]) kit.add(M.steel, bar([23.6, 7.6, z], [-14, 7.9, z], 0.3), ...[22, 10, -2, -13].map((x) => box(0.3, 1.5, 0.3, x, 8.4, z)));
   for (const z of [-5.6, -3.6]) kit.add(M.bright, bar([-22, 8, z], [-22, 19.6, z], 0.22));
   for (const y of [10, 12, 14, 16, 18]) kit.add(M.bright, bar([-22, y, -5.6], [-22, y, -3.6], 0.2));

@@ -113,6 +113,7 @@ function plate(blind: string): HTMLCanvasElement {
   pen.poly([[-2.95, 9.3], [2.95, 9.3], [1.25, 7.6], [-1.25, 7.6]], '#c4303a');
   pen.text(blind, 0, 10.02, 1.35, '#22262a', 6);
   pen.text('特急', 0, 8.55, 1.15, '#f6f4ee', 3);
+  pen.backlitPart([[-4.5, 10.8], [4.5, 10.8], [1.25, 7.6], [-1.25, 7.6]]);
   return pen.canvas;
 }
 

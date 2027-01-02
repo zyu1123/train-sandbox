@@ -15,6 +15,7 @@ export * from './coupled';
 export type * from './drives';
 export * from './goods';
 export * from './kinds';
+export * from './latin';
 export { ownModel, roleOf } from './own';
 export * from './light';
 export * from './worded';
