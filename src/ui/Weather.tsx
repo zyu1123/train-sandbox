@@ -101,7 +101,13 @@ export function Time() {
       name={t('时刻')}
       title={t('时刻和季节：{season}天，{hour}（N 换白天黑夜）|例如：春天，白天', { season: SEASON[season], hour: HOUR[hour] })}
       bare
-      mark={<Sign>{HOURS[hour]}</Sign>}
+      // a clock, and not the sun or the moon: the weather next to it may have a sun of its own
+      mark={
+        <Sign>
+          <circle className="filled" cx="10" cy="8" r="6.6" />
+          <path d="M10 4.2V8l2.7 1.7" />
+        </Sign>
+      }
     >
       <Row title={t('时刻')} all={HOUR} signs={HOURS} chosen={hour} onChoose={(hour) => set({ hour, flows: false })}>
         <button aria-pressed={flows} title={t('清晨、白天、黄昏、夜晚自己轮流来')} onClick={() => set({ flows: !flows })}>

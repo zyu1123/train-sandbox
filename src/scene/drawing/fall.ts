@@ -33,7 +33,7 @@ const LAMPS = HEADS + TAILS;
 /** Seconds until nothing falls in front of a train that has gone into a tunnel. */
 const CLEARS = 0.25;
 /** Half as wide as the largest flake there is, in pixels of the page. */
-const LARGEST = 2.2;
+const LARGEST = 3.5;
 const USUAL = Math.tan(THREE.MathUtils.degToRad(9)) ** 2;
 /** How far they come in a second, as parts of their box. */
 const SPEED = { snow: new THREE.Vector3(0.05, -0.13, 0.025), rain: new THREE.Vector3(0.12, -1.7, 0.06) };

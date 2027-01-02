@@ -538,14 +538,16 @@ void main() {
   colour *= pow(sheet.rgb, vec3(1.0 / 2.2));
   if (isChanged && vPen.x == CROP) colour = inkCrop(colour);
   #ifndef ROOM
-  // on glass, water, rails and the gear of the trains it does not stay
-  bool isBare = vPen.x == BARE || vPen.x == WINDOW || vPen.x == BLIND || vPen.x == LAMP || vPen.x == INNER || vPen.x == HEAD || vPen.x == TAIL || vPen.x == PAPER || vPen.x == WATER || (vPen.x == TURF && inkDeep > -0.5 && vAt.y < -1.0);
+  // on glass, water, rails and the gear of the trains it does not stay, but a field under water, which is a drawing, freezes over
+  bool isBare = vPen.x == BARE || vPen.x == WINDOW || vPen.x == BLIND || vPen.x == LAMP || vPen.x == INNER || vPen.x == HEAD || vPen.x == TAIL || vPen.x == PAPER || (vPen.x == WATER && vSheet.x < -0.5) || (vPen.x == TURF && inkDeep > -0.5 && vAt.y < -1.0);
   if (uSnow > 0.0 && vAt.y > uRoof && (!isBare || uRoof > 0.0)) {
     bool isGreen = vPen.x == LEAVES || vPen.x == NEEDLES;
     float uneven = inkField(vAt.xz / 17.0);
     // tiles, thatch and sheets of iron hold it on a roof so steep that it would slide off anything smooth
     bool isRough = vPen.x == TILES || vPen.x == PANTILES || vPen.x == RIBS || vPen.x == BOARDS;
-    float lies = (isGreen ? smoothstep(0.05, 0.75, inkLevel) : isRough ? smoothstep(0.2, 0.55, inkLevel) : smoothstep(0.5, 0.85, inkLevel)) * (0.84 + 0.16 * smoothstep(0.25, 0.6, uneven));
+    // and it covers the slopes of hills: bare earth between patches of snow only looks dirty
+    bool isGround = vPen.x == TURF || vPen.x == CROP;
+    float lies = (isGreen ? smoothstep(0.05, 0.75, inkLevel) : isRough ? smoothstep(0.2, 0.55, inkLevel) : isGround ? smoothstep(0.3, 0.55, inkLevel) : smoothstep(0.5, 0.85, inkLevel)) * (0.93 + 0.07 * smoothstep(0.25, 0.6, uneven));
     lies *= smoothstep(0.0, 0.5, uSnow * 1.5 - uneven);
     // none of it has come into a tunnel
     if (lies > 0.01 && roofed(vPlace, ${UNDER}.0)) lies = 0.0;

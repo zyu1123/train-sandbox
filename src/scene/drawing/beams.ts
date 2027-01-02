@@ -167,6 +167,8 @@ export class Beams {
       const facing = one.bare ? 1 : one.hangs ? HIDDEN + up.dot(one.at) / one.at.length() : -one.way.dot(one.at) / one.at.length();
       if (one.at.z < 0 && facing > 0) glows.push({ ...one, facing: Math.min(facing, 1) });
     };
+    // the headlights at one end of a train may be made of several parts, such as bulbs and rows of small lights, but they throw one light
+    const ends: { of: THREE.Object3D; name: string }[] = [];
     for (const thing of this.lit) {
       const seen = (at: THREE.Vector3): THREE.Vector3 => at.applyMatrix4(thing.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
       const turned = (way: THREE.Vector3): THREE.Vector3 => way.transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse);
@@ -182,6 +184,10 @@ export class Beams {
       const lamps = thing.userData.beam ? ((thing.userData.lamps ?? []) as [number, number, number][]) : [];
       if (!lamps.length) continue;
       const head = thing.userData.beam === 'head';
+      if (head && thing.parent) {
+        if (ends.some(({ of, name }) => of === thing.parent && name === thing.name)) continue;
+        ends.push({ of: thing.parent, name: thing.name });
+      }
       const way = turned(new THREE.Vector3(thing.name.startsWith('rear-') ? -1 : 1, head ? -DIP : -RED_DIP, 0));
       const hue = head ? HEADLIGHT : TAILLIGHT;
       // a lantern with a flame in it is there to be seen, and not to see by

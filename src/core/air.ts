@@ -89,7 +89,7 @@ const DURING: Readonly<Record<Season, Partial<Look>>> = {
   summer: {},
   spring: { spring: 1 },
   autumn: { autumn: 1, dim: [1, 0.985, 0.95] },
-  winter: { winter: 1, dim: [0.965, 0.985, 1], snow: 0.8 },
+  winter: { winter: 1, dim: [0.965, 0.985, 1], snow: 1 },
 };
 
 const times = (a: Rgb, b: Rgb = [1, 1, 1], strong = 1): Rgb => [0, 1, 2].map((i) => a[i] * (1 + (b[i] - 1) * strong)) as unknown as Rgb;

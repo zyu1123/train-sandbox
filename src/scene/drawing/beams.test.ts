@@ -36,6 +36,20 @@ describe('the lamps of a train', () => {
     expect(seen(false, 1)).toEqual({ beams: 1, kind: 0, glows: 2 });
   });
 
+  it('throw no more light in front if they are made of bulbs and of rows of small lights', () => {
+    const body = new THREE.Group().add(lens('head', pair(20), false), lens('head', pair(21), true));
+    setLamps(body, true);
+    body.updateMatrixWorld(true);
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(400, 40, 0);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const beams = new Beams();
+    for (const mesh of body.children) beams.note(mesh);
+    beams.through(camera);
+    expect([beams.uniforms.uBeams.value, beams.heads.length]).toEqual([1, 1]);
+  });
+
   it('do not shine where nobody has lit them, nor through the train', () => {
     expect(seen(null, 1).beams).toBe(0);
     expect(seen(true, -1)).toEqual({ beams: 1, kind: 1, glows: 0 });
