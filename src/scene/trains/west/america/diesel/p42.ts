@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Livery } from '../../../../../data/trains';
-import { bar, box, pipe, rod } from '../../../../drawing/build';
+import { box, pipe, rod } from '../../../../drawing/build';
 import { paint } from '../../../../drawing/ink';
 import { GLASS, over } from '../../../bullet';
 import { type Car, FacePen, M, type Outline, laidOn, oval, rounded, slabUp, tapered } from '../../../kit';
@@ -104,7 +104,6 @@ function front(kit: Car, shell: Shell, livery: Livery): void {
     kit.add(paint('#4078a8'), over(shell.onFront(oval(s * 5.8, 10.3, 0.46, 0.5, 16))));
     kit.add(paint('#6d7374'), over(shell.onFront(oval(s * 4.72, 10.3, 0.46, 0.5, 16))));
     kit.add(seam, shell.seam('front', turned([[5.43, 17.5], [7.02, 17.5], [6.95, 19.3], [5.43, 19.3], [5.43, 17.5]]), 1, 0.09));
-    wiper(kit, shell, s);
     mirror(kit, s);
   }
   // the two big lamps behind one glass
@@ -136,14 +135,6 @@ function board(kit: Car, shell: Shell, { number }: Livery): void {
   }
   plane.computeVertexNormals();
   kit.paste(pen.canvas, plane);
-}
-
-function wiper(kit: Car, shell: Shell, s: 1 | -1): void {
-  const at = (a: number, h: number, out: number): [number, number, number] => {
-    const p = shell.spot('front', a, h, 1, out);
-    return [p.x, p.y, s * -p.z];
-  };
-  kit.add(M.steel, bar(at(5.22, 20.6, 0.05), at(6.3, 21.9, 0.3), 0.13), bar(at(6.3, 21.9, 0.3), at(6.75, 23.6, 0.2), 0.1), box(0.45, 0.4, 0.45, ...at(5.22, 20.6, 0.05)));
 }
 
 /** A mirror beside the front window of the cab. */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reddened } from '../trains/kit/bulbs';
 import { ACROSS, Tiles, UP, patchOf } from './tiles';
 
 /**
@@ -175,11 +176,15 @@ export class Beams {
     // the headlights at one end of a train may be made of several parts, such as bulbs and rows of small lights, but they throw one light
     const ends: { of: THREE.Object3D; name: string }[] = [];
     for (const thing of this.lit) {
+      const { power = 1 } = thing.userData as { power?: number };
+      const part = power < 1 ? new THREE.Vector3(...reddened(power)) : null;
+      // one that is not quite on yet gives less light, and that is redder
+      const dim = (hue: THREE.Vector3): THREE.Vector3 => (part ? hue.clone().multiply(part) : hue);
       const seen = (at: THREE.Vector3): THREE.Vector3 => at.applyMatrix4(thing.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
       const turned = (way: THREE.Vector3): THREE.Vector3 => way.transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse);
       for (const { at, way, hue, strength = 1, reach, floor, hangs, bare, sunk, mute, unseen, spare, long, size = WIDE } of (thing.userData.lights ?? []) as Light[]) {
         if (strength <= 0) continue;
-        const one = { at: seen(at.clone()), way: turned(way.clone()), hue: hueOf(hue), head: false, size, reach, floor, hangs, bare, sunk, mute, spare, along: long ? new THREE.Vector3(long, 0, 0).transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse).multiplyScalar(long) : undefined };
+        const one = { at: seen(at.clone()), way: turned(way.clone()), hue: dim(hueOf(hue)), head: false, size, reach, floor, hangs, bare, sunk, mute, spare, along: long ? new THREE.Vector3(long, 0, 0).transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse).multiplyScalar(long) : undefined };
         if (!long && !unseen) shine({ ...one, hue: one.hue.clone().multiplyScalar(mute ? strength : Math.min(strength, 1)) });
         if (bare || mute) continue;
         one.hue = one.hue.clone().multiplyScalar(strength);
@@ -194,9 +199,9 @@ export class Beams {
         ends.push({ of: thing.parent, name: thing.name });
       }
       const way = turned(new THREE.Vector3(thing.name.startsWith('rear-') ? -1 : 1, head ? -DIP : -RED_DIP, 0));
-      const hue = head ? (thing.userData.cold ? COLD : HEADLIGHT) : TAILLIGHT;
+      const hue = dim(head ? (thing.userData.cold ? COLD : HEADLIGHT) : TAILLIGHT);
       // a lantern with a flame in it is there to be seen, and not to see by
-      const thrown = thing.userData.lantern && head ? LANTERN : hue;
+      const thrown = thing.userData.lantern && head ? dim(LANTERN) : hue;
       const flush = !head && thing.userData.dots;
       if (head && thing.userData.dots)
         for (const [x, y, z] of lamps) {
@@ -301,7 +306,9 @@ vec3 lamplight(vec2 uv, vec3 at, vec3 facing) {
     float ahead = dot(to, uBeamWay[i].xyz);
     float cone = head ? smoothstep(0.93, 0.99, ahead) + 0.1 * smoothstep(0.45, 0.95, ahead) : smoothstep(0.0, 0.8, ahead);
     // out of the windows of a coach it falls beside that, and not under it
-    if (length2 > 0.0) cone = smoothstep(9.5, 13.0, length(to * off - uUp * dot(to * off, uUp))) * smoothstep(-0.1, 0.25, -dot(to, uUp));
+    if (length2 > 0.0) cone = smoothstep(9.5, 13.0, length(to * off - uUp * dot(to * off, uUp))) * smoothstep(-0.1, 0.25, -dot(to, uUp))
+      // nor on what stands across its ends, such as the next coach
+      * (1.0 - smoothstep(0.4, 0.8, abs(dot(facing, uBeamLong[i])) / sqrt(length2)));
     // what stands higher than the lamp gets only what strays from it: the light is for the track, and not for the trees
     if (head) cone *= 1.0 - 0.9 * smoothstep(-0.02, 0.09, dot(to, uUp));
     if (cone <= 0.0) continue;

@@ -107,9 +107,6 @@ function half(body: string, number: string): Car {
     kit.add(RAIL, ...rail(0.22, [55.95, s * 9.7, 8.4], [55.95, s * 9.7, 3.25], [58.85, s * 9.7, 3.25], [58.85, s * 9.7, 8.4]));
     for (const h of [3.35, 5.1, 6.9]) kit.add(RAIL, box(2.7, 0.18, 0.7, X(57.4), h, s * 9.5));
     for (const d of [55.65, 59.05]) kit.add(RAIL, ...rail(0.15, [d, s * 9.7, 14.6], [d, s * 10.15, 14.6], [d, s * 10.15, 20.2], [d, s * 9.7, 20.2]));
-    // the wiper of the windscreen
-    const [foot, tip] = [[43.75, 9.2, 23.05], [42.45, 7.2, 21.95]] as Spot[];
-    kit.add(DARK, ...rail(0.12, [foot[0] - 0.25, s * foot[1], foot[2]], [tip[0] - 0.2, s * tip[1], tip[2]]));
   }
   return kit;
 }
@@ -120,7 +117,7 @@ export function gg1({ body, number }: Livery): Car {
   for (const end of [1, -1] as const) {
     kit.include(one, end > 0 ? new THREE.Matrix4() : new THREE.Matrix4().makeRotationY(Math.PI));
     // the one behind is up, as was usual
-    pantograph(kit, end * X(24.35), end < 0);
+    pantograph(kit, end * X(24.35), end < 0 ? 'ahead' : 'back');
     const [lamp, red] = end > 0 ? (['head', 'tail'] as const) : (['rear-head', 'rear-tail'] as const);
     kit.lens(lamp, atEnd(end, rod(1.06, 0.06, 'x', X(ahead(0, 20.29)[0] - 0.4), 20.29, 0, 24)));
     kit.lens(red, atEnd(end, rod(0.3, 0.06, 'x', X(BOARD.first - 0.13), 21.57, -5.6, 14)));

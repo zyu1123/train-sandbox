@@ -329,7 +329,6 @@ function faceTama(pen: FacePen, livery: Livery): void {
     const [a, b] = s < 0 ? [-8.2, -2.6] : [2.6, 8.2];
     pen.round(a - 0.3, b + 0.3, 13.15, 19.9, 0.8, '#c2c4be');
     pen.pane(a, b, 13.45, 19.6, 0.55, GASKET, 0);
-    pen.line([[a + 1.1, 13.55], [a + 3, 16.8]], 0.13, '#1f2325');
     // whiskers in the corners
     for (let i = 0; i < 3; i++) pen.line([[s * 7.1, 11.6 + i * 0.55], [s * 8.95, 11.95 + i * 0.55]], 0.13, INK);
   }

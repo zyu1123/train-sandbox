@@ -48,6 +48,12 @@ class Pen {
     this.lit(bright);
   }
 
+  /** Glass with a dark rim, which has been painted already: all but the rim is seen through. */
+  seenThrough(points: ReadonlyArray<readonly [number, number]>, rim = 0.93): void {
+    const [cx, cy] = [0, 1].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length);
+    this.shineThrough(points.map(([x, y]) => [cx + (x - cx) * rim, cy + (y - cy) * rim] as const));
+  }
+
   /** Where a distance along the sheet falls on the canvas. */
   protected at(x: number): number {
     return x;
@@ -219,11 +225,25 @@ export class SidePen extends Pen {
   }
 }
 
+/** Whether one looks into the cab of what is being made just now. */
+let isOpen = false;
+/** Make something whose cab can be looked into, if it `is` so: the windows that are drawn on its ends are glass then, like those on its sides. */
+export function withCab<T>(is: boolean, make: () => T): T {
+  const before = isOpen;
+  isOpen = is;
+  try {
+    return make();
+  } finally {
+    isOpen = before;
+  }
+}
+
 /** An end of a vehicle as seen from in front. Distances are from the middle, positive to the viewer's right. */
 export class FacePen extends Pen {
   /** With a cab behind it there may be light behind its windows. */
-  constructor(half: number, low: number, high: number, pxPerMm: number, protected override readonly hasRooms = false) {
+  constructor(half: number, low: number, high: number, pxPerMm: number, protected override readonly hasRooms = isOpen) {
     super(half * 2, low, high, pxPerMm);
+    this.hasRooms ||= isOpen;
   }
 
   protected override at(x: number): number {

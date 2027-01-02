@@ -23,6 +23,8 @@ export interface Livery {
   run?: string;
   /** Car number painted on the sides, shared by the whole set. */
   number?: number;
+  /** Its headlights have been changed for ones with light-emitting diodes, whatever its year. */
+  diodes?: true;
   /** The depot that its engine belongs to, as it is written on that. */
   depot?: string;
   /** The depot that its coaches belong to, which is not that of the engine. */

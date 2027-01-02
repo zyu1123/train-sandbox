@@ -271,25 +271,18 @@ function lampHouse(kit: Car, hull: Hull, s: 1 | -1): void {
 function face(kit: Car, hull: Hull, look: Look, open: boolean, fine: boolean): void {
   const rise = look.rise ?? 0;
   look.nose(kit, hull, fine ? twin(GLASS) : undefined);
-  if (fine) kit.lens('glass', over(hull.onTop(twin(GLASS)), 0.02));
+  if (fine) kit.lens('tint', over(hull.onTop(twin(GLASS)), 0.02));
   else kit.add(paint('#53666f'), over(hull.onTop(twin(GLASS)), 0.1 + rise));
-  const [black, rubber] = [paint('#171b1f'), paint('#2a2d30', 'bare')];
+  const rubber = paint('#2a2d30', 'bare');
   const out = (points: Outline, s: 1 | -1, by: number) => hull.onSide(points, s).translate(0, 0.5 * by, s * by);
   for (const s of [1, -1] as const) {
-    if (fine) kit.lens('glass', out(BESIDE, s, 0.02));
+    if (fine) kit.lens('tint', out(BESIDE, s, 0.02));
     else kit.add(paint(look.pane), out(CAB_WINDOW, s, 0.14));
     lampHouse(kit, hull, s);
     if (!open) kit.add(rubber, hull.seam(COVER.map(([a, y]) => [s * a, y] as const), 0.13));
   }
   // the cover over the coupler opens down the middle
   if (!open) kit.add(paint('#6b6a64', 'bare'), hull.seam([[0, 8.95], [0, 8], [0, 7], [0, 6.8], [0, 5.2], [0, 4.4], [0, 3.65]], 0.1));
-  // there is one large wiper: an arm whose foot is in the middle, and a long blade up one side of the glass
-  const above = (d: number, a: number, by: number): [number, number, number] => hull.crown(d, a, by).toArray();
-  const thin = (points: ReadonlyArray<readonly [number, number, number]>, wide: number): void => {
-    points.slice(1).forEach((q, i) => kit.add(black, bar(above(...points[i]), above(...q), wide)));
-  };
-  thin([[16.2, -0.1, 0.15], [18.4, -1.2, 0.5], [20.4, -2.3, 0.55], [23.4, -2.85, 0.45]], 0.24);
-  thin([[18.3, -3.15, 0.15], [20.8, -3.1, 0.25], [23.4, -2.95, 0.3], [26.4, -2.65, 0.25], [29.2, -2.25, 0.15]], 0.2);
   // the plough under the nose
   const x = (d: number): number => CAB / 2 - d;
   const plough = [[20, 8.3], [14, 7.4], [9.5, 5.6], [6.4, 3.3], [6.2, 0]] as const;
@@ -327,7 +320,7 @@ export function cr400af(model: string, livery: Livery): Car {
     side: (pen) => side(pen, look, { cab, long, pan: kind === 'pan', number: long ? LONG : livery.number! }),
     fit: (kit, hull) => {
       if (fine) {
-        for (const line of inside.windows) for (const s of [1, -1] as const) kit.lens('glass', hull.onSide(line, s).translate(0, 0, -0.2 * s));
+        for (const line of inside.windows) for (const s of [1, -1] as const) kit.lens('tint', hull.onSide(line, s).translate(0, 0, -0.2 * s));
         fitOut(kit, hull, inside, cab ? ROOM.cab : ROOM.mid);
       }
       const [plate, dark, middle, tan] = look.roof.map((colour) => paint(colour));

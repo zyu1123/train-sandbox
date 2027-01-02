@@ -4,14 +4,9 @@
  * another one, and a column is as wide as the longest word in it.
  */
 :root:not(:lang(zh), :lang(ko)) {
-  /* the bar along the top may take two rows, and what hangs below begins where it ends */
+  /* what hangs below the bar along the top begins where that ends */
   .topbar {
     anchor-name: --bar;
-  }
-
-  .actions {
-    flex-wrap: wrap;
-    column-gap: 1px;
   }
 
   .actions .btn {
@@ -40,7 +35,7 @@
     top: calc(anchor(--bar bottom) + 9px);
   }
 
-  .slip {
+  .slip:not(:has(.rest)) {
     width: 316px;
   }
 
@@ -79,7 +74,7 @@
   }
 
   /* dials below each other, and figures to be written, have their names in one column */
-  :is(.slip, .size-slip, .own-track, .slope, .follows) {
+  :is(.slip:not(:has(.rest)), .size-slip, .own-track, .slope, .follows) {
     display: grid;
     grid-template-columns: fit-content(50%) 1fr auto;
   }
@@ -88,11 +83,11 @@
     grid-template-columns: auto 26px 1fr 26px auto;
   }
 
-  :is(.slip, .size-slip, .own-track, .slope, .follows) > * {
+  :is(.slip:not(:has(.rest)), .size-slip, .own-track, .slope, .follows) > * {
     grid-column: 1 / -1;
   }
 
-  :is(.slip, .size-slip, .own-track, .slope, .follows) > :is(.volume, .volume.length, .figure) {
+  :is(.slip:not(:has(.rest)), .size-slip, .own-track, .slope, .follows) > :is(.volume, .volume.length, .figure) {
     grid-template-columns: subgrid;
   }
 

@@ -108,13 +108,11 @@ export function e8(kind: string, livery: Livery): Car {
         for (const x of [-50, -8]) kit.add(paint('#55585e'), slabUp([[x - 3.6, 22.4], [x - 0.8, 25.4], [x + 1.4, 25.4], [x + 3.6, 22.4]], 0.9));
       }
       if (!cab) return;
-      const black = paint('#1f2326');
       kit.add(paint('#2c3137'), hull.onTop(twin(E8_GLASS)));
       kit.add(paint('#4e6a74'), over(hull.onTop(twin(E8_SCREEN))));
       kit.add(paint('#3d4d56'), over(hull.onTop(twin(E8_BROW))));
       for (const s of [-1, 1] as const) {
         kit.add(paint('#3a464c'), over(hull.onTop(E8_PANE.map(([d, a]) => [d, s * a] as const))));
-        kit.add(black, over(hull.onTop([[15.6, s * 2.3], [15.6, s * 2.55], [20.9, s * 2.55], [20.9, s * 2.35]]), 0.1)); // wiper
         kit.lens('tail', over(hull.onTop([[23.9, s * 0.4], [23.9, s * 1.8], [24.5, s * 1.8], [24.5, s * 0.4]]), 0.1), true);
         kit.add(paint('#c9d2d2'), hull.onSide(E8_LAMP, s));
         kit.lens('head', over(hull.onSide([[26.4, 12.65], [28.1, 12.95], [30.2, 13.85], [28.9, 14], [27.8, 13.5]], s), 0.06));
@@ -367,8 +365,7 @@ export function e2(kind: string, livery: Livery): Car {
         // two lamps to a side behind the pane over the windscreen, and the red ones between them
         for (const a of [0.75, 2.2]) kit.lens('head', over(hull.onTop(oval(24.1 + (a > 1 ? 0.45 : 0), s * a, 0.55, 0.55, 16)), 0.1));
         kit.lens('tail', over(hull.onTop([[23.9, s * 1.2], [24, s * 1.75], [24.7, s * 1.75], [24.6, s * 1.2]]), 0.11), true);
-        // wiper and hose
-        kit.add(black, over(hull.onTop([[18, s * 3.85], [18, s * 4.2], [20.4, s * 3.95], [22.9, s * 3.4], [22.9, s * 3.2], [20.3, s * 3.65]]), 0.12));
+        // a hose
         kit.add(black, over(hull.onTop([[17.3, s * 3], [17.3, s * 3.2], [17.9, s * 4.5], [18.2, s * 4.5], [17.7, s * 3.05]]), 0.1));
         kit.add(paint('#1d2234', 'bare'), hull.seam(E2_COVER.map(([a, y]) => [s * a, y] as const), 0.22));
       }

@@ -43,16 +43,16 @@ const LOOK = 50;
 const LONGEST = 0.25;
 /** Seconds in which a train dies away that is still there, but is not one of those that are heard any more. */
 const FADES = 0.4;
-/** So many wheels can be told apart that knock within one step, and those that are this much softer than the loudest are lost in it. */
-const MOST_KNOCKS = 7;
-const LOST = 0.16;
+/** So many wheels can be told apart that knock within one step, and those that are this much softer than the loudest are lost in it. With more of them it would crackle. */
+const MOST_KNOCKS = 3;
+const LOST = 0.35;
 /** Milliseconds after the start that the sound comes on: until then there is enough to do. And how long it may be silent before all sounds are thrown away. */
 const SOON = 1200;
 const AWAY = 180_000;
-/** How loud a wheel is that knocks at full speed beside the listener: well above the noise of the rolling, as it is beside a real train. */
-const KNOCK = 2.1;
+/** How loud a wheel is that knocks at full speed beside the listener: a little above the noise of the rolling. */
+const KNOCK = 0.75;
 /** What it strikes: the heavier that is, the lower it sounds. */
-const PITCH: Partial<Record<Strike['name'], number>> = { joint: 1, below: 0.94, frog: 0.86, girder: 0.74 };
+const PITCH: Partial<Record<Strike['name'], number>> = { joint: 1, below: 0.8, frog: 0.9, girder: 0.78 };
 
 /** Is any of this to be heard, or of anything? */
 const isLoud = (which: Volume = 'all'): boolean => {
@@ -133,7 +133,7 @@ class Sounding {
     const joints = jointsFor(this.ctx);
     for (const strike of strikes.slice(0, MOST_KNOCKS)) {
       if (loud(strike) < LOST * loud(strikes[0])) break;
-      const how = { ...strike, gain: KNOCK * strike.gain * (0.8 + 0.4 * Math.random()), rate: 0.95 + 0.1 * Math.random() };
+      const how = { ...strike, gain: KNOCK * strike.gain * (0.8 + 0.4 * Math.random()), rate: 0.97 + 0.06 * Math.random() };
       const pitch = PITCH[strike.name];
       if (!joints.length || !pitch) {
         mixer.play(strike.name, 'trains', how);

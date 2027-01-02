@@ -290,9 +290,7 @@ const NAME = [
   [[2.89, 11.91], [2.95, 11.79], [3.12, 11.83], [3.38, 11.82], [3.47, 11.75], [3.44, 11.65], [3.3, 11.58], [3.02, 11.6], [2.8, 11.66]],
 ] as const;
 
-/** The arm of the wiper and its blade, seen the same way, and the notch in the cowl from which it comes. */
-const ARM = [[0.1, 14.1], [0.6, 14.5], [1.05, 14.62], [1.65, 14.8], [2.2, 15.02], [2.6, 15.28], [2.82, 15.63], [2.95, 16.1]] as const;
-const BLADE = [[2.25, 14.5], [2.65, 15.1], [3.05, 15.87], [3.35, 16.6], [3.5, 17.1]] as const;
+/** The notch in the cowl from which the wiper comes, seen the same way. */
 const NOTCH = [[-0.42, 13.98], [0.42, 13.98], [0.86, 14.35], [-0.86, 14.35]] as const;
 
 /** Half the plough from above: its lower edge, the waist of its hollow front and its upper edge, all from the middle out. */
@@ -322,7 +320,7 @@ function face(kit: Car, hull: Hull, open: boolean): void {
   const joint = (y0: number, y1: number): THREE.BufferGeometry => hull.onFront([[-0.05, y0], [0.05, y0], [0.05, y1], [-0.05, y1]]);
   if (!open) kit.add(ink, hull.seam([[-2.4, 3.85], [2.4, 3.85]], 0.14), over(joint(5.5, 8.72), 0.04), joint(3.85, 5.75).translate(0.05, -0.05, 0));
   kit.add(ink, ...NAME.map((line) => settled(hull.seam(line, 0.1))));
-  kit.add(black, over(hull.onFront(NOTCH), 0.12), over(hull.seam(ARM, 0.24), 0.16), over(hull.seam(BLADE, 0.14), 0.12), over(hull.seam([[2.35, 16.02], [2.95, 15.85]], 0.16), 0.14));
+  kit.add(black, over(hull.onFront(NOTCH), 0.12));
   // the plough, and the dampers beside the first bogie
   const at = (d: number): number => CAB / 2 - d;
   const levels = PLOUGH.map(({ y, edge }) => ({ y, line: twin([...edge, [15.6, edge[6][1]]]).map(([d, a]) => [at(d), a] as const) }));

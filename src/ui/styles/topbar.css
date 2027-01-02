@@ -71,10 +71,34 @@
   fill: #c9c0b6;
 }
 
+.brand {
+  flex: none;
+}
+
+/* always one row: what has no room in it is behind the last of the buttons */
 .actions {
   display: flex;
   align-items: center;
   gap: 2px;
+  min-width: 0;
+}
+
+.actions > * {
+  flex: none;
+}
+
+.actions .rest {
+  display: grid;
+  justify-items: stretch;
+}
+
+.actions .slip:has(.rest) {
+  width: max-content;
+}
+
+.actions .rest .btn {
+  padding: 0 12px;
+  text-align: left;
 }
 
 .divider {

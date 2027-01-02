@@ -264,18 +264,68 @@ function cylinders(kit: Car, livery: Livery): void {
   }
 }
 
+/** How far out the frame is, and what is hung beside it, which is close behind the wheels. */
+const [FRAME, BESIDE] = [3.3, 3.95];
+/** The upper and the lower edge of the frame, how high the openings for the axle boxes go, and the feet on either side of those. */
+const [TOP, LOW, NOTCH, FOOT] = [7.7, 3.08, 6.6, 2.76];
+
+/** All as it is in a drawing of the left-hand side: a heavy bar that is open below at every axle, with springs above it that are linked to each other. */
 function frame(kit: Car): void {
-  for (const side of SIDES) kit.add(M.dark, box(74, 2.7, 0.9, at(38), 6.8, side * 3.3));
-  kit.add(M.dark, box(74, 0.6, 6.2, at(38), 7.6, 0), box(9, 9, 11, at(7.9), 8.6, 0), box(12.4, 1.3, 7, at(1.7), 6.55, 0), box(12.4, 1.8, 3, at(1.7), 5.1, 0), box(12, 4, 8, at(88), 10.5, 0));
-  for (const x of WORKS.axles) {
+  const [first, , , , last] = WORKS.axles;
+  const notches = WORKS.axles.flatMap((x): Point[] => [
+    [x + 3.5, LOW], [x + 2.9, FOOT], [x + 1.65, FOOT], [x + 1.4, NOTCH - 0.25], [x + 1.15, NOTCH], [x - 1.15, NOTCH], [x - 1.4, NOTCH - 0.25], [x - 1.65, FOOT], [x - 2.9, FOOT], [x - 3.5, LOW],
+  ]);
+  const outline: Point[] = [[at(1), 8.1], [at(1), 5.45], [at(11), 5.45], [first + 4.4, 4.5], [first + 4, LOW + 0.1], ...notches, [last - 5, LOW], [last - 11.7, 4.5], [last - 13.2, 5.8], [at(75), 5.8], [at(75), TOP], [at(12), TOP], [at(11), 8.1]];
+  for (const side of SIDES) kit.add(M.dark, pierced(outline, [], 0.45, side * FRAME));
+  kit.add(M.dark, box(74, 0.5, 6.2, at(38), TOP - 0.3, 0), box(9, 9, 11, at(7.9), 8.6, 0), box(12.4, 1.3, 7, at(1.7), 6.55, 0), box(12.4, 1.8, 3, at(1.7), 5.1, 0), box(12, 4, 8, at(88), 10.5, 0));
+  // thin plates on which the boiler stands
+  for (const i of [0, 1, 2]) kit.add(M.dark, box(0.25, AXIS - BARREL - TOP + 0.6, 6, (WORKS.axles[i] + WORKS.axles[i + 1]) / 2, (AXIS - BARREL + TOP) / 2 + 0.2, 0));
+  /** A spring of five leaves with a buckle round it, lying on the back of its longest, which is the upper one. */
+  const spring = (x: number, y: number, half: number, z: number): void => {
+    for (let k = 0; k < 5; k++) kit.add(M.dark, box(2 * half * (1 - k * 0.17), 0.2, 0.8, x, y - k * 0.21, z));
+    kit.add(M.dark, box(0.75, 1.3, 1, x, y - 0.42, z));
+  };
+  const hanger = (x: number, low: number, high: number, side: number): void => {
+    kit.add(M.dark, box(0.24, high - low, 0.24, x, (high + low) / 2, side * BESIDE), rod(0.3, 0.34, 'z', x, low, side * BESIDE, 10), rod(0.3, 0.34, 'z', x, high, side * BESIDE, 10));
+  };
+  const beam = (x0: number, x1: number, y: number, side: number): void => void kit.add(M.dark, box(Math.abs(x1 - x0), 0.34, 0.3, (x0 + x1) / 2, y, side * BESIDE));
+  WORKS.axles.forEach((x, i) => {
     kit.add(M.dark, rod(0.8, 9.4, 'z', x, WORKS.wheel, 0, 12));
     for (const side of SIDES) {
-      // leaf springs over the axles
-      kit.add(M.dark, box(6, 0.32, 0.9, x, 9.75, side * 3.9), box(4.4, 0.32, 0.9, x, 9.43, side * 3.9), box(2.8, 0.32, 0.9, x, 9.11, side * 3.9));
-      for (const dx of [-2.85, 2.85]) kit.add(M.dark, rod(0.2, 2, 'y', x + dx, 9.2, side * 3.9, 6), rod(0.38, 0.35, 'y', x + dx, 10.1, side * 3.9, 8));
+      // the axle box, which goes up and down in its opening
+      kit.add(M.bogie, box(2.5, 2.7, 1.3, x, WORKS.wheel, side * FRAME));
       // brake blocks on their hangers
-      kit.add(M.dark, slabUp([[x - 5.15, 9.6], [x - 5.6, 9.6], [x - 5.3, 1.4], [x - 4.7, 1.4]], 0.3, side * 5.3), rod(0.42, 1.2, 'z', x - 5, 1.7, side * 5.4, 10));
+      kit.add(M.dark, slabUp([[x - 5.15, 7.2], [x - 5.55, 7.2], [x - 5.3, 1.4], [x - 4.7, 1.4]], 0.3, side * 5.3), rod(0.3, 2.3, 'z', x - 5.35, 7, side * 4.3, 10), rod(0.42, 1.2, 'z', x - 5, 1.7, side * 5.4, 10));
+      if (i > 3) continue;
+      spring(x, 9.9, 3.65, side * FRAME);
+      kit.add(M.dark, box(0.6, 1, 0.8, x, 8.2, side * FRAME));
+      for (const e of [1, -1]) kit.add(M.dark, rod(0.2, 1.1, 'z', x + e * 3.4, 10.1, side * (FRAME + 0.35), 8));
+      // every second one of its ends is held by the frame, and the others share their load with the next spring
+      const isLinked = (e: number): boolean => (i % 2 ? e > 0 : e < 0) && i < 4;
+      for (const e of [1, -1]) hanger(x + e * 3.4, isLinked(e) ? 5.6 : 6.3, 10.4, side);
     }
+  });
+  for (const side of SIDES) {
+    for (const i of [0, 2]) beam(WORKS.axles[i] - 3.4, WORKS.axles[i + 1] + 3.4, 5.6, side);
+    // the last axle is under the firebox, which leaves no room for a spring over it: it has one on either side, and a lever between them
+    const [front, rear] = [last + 5.1, last - 5.7];
+    spring(front, 6.5, 2.3, side * BESIDE);
+    spring(rear, 6.6, 2.5, side * BESIDE);
+    beam(last + 3.5, last - 3.3, 7.3, side);
+    hanger(last + 3.5, 6.3, 7.4, side);
+    hanger(last - 3.3, 6.3, 7.4, side);
+    hanger(rear - 2.3, 6.4, 7.7, side);
+  }
+}
+
+/** The lamps over its gear. They hang from the running boards, on the clamps of the pipes under their edges, outside of the tanks: three on either side. */
+function gearLamps(kit: Car): void {
+  const [thick, long, y, z] = [0.3, 0.62, 14.95, 9.95];
+  for (const side of SIDES) for (const d of [25.1, 41.9, 57.8]) {
+    const x = at(d + (side > 0 ? 0 : 1.2));
+    kit.add(IRON, box(0.34, 0.2, 0.75, x, y + 0.05, side * 9.8));
+    const end = Array.from({ length: 6 }, (_, i): [number, number] => [thick * Math.sin((i * Math.PI) / 10), y - long + thick * (1 - Math.cos((i * Math.PI) / 10))]);
+    kit.lens('gear', lathed([...end, [thick, y]], x, side * z, 14));
   }
 }
 
@@ -493,7 +543,7 @@ function cab(kit: Car, livery: Livery): void {
     for (const y of [11.9, 11.2]) kit.add(IRON, ...pipe(0.34, [at(85.6), y - 0.6, side * 9.4], [at(84.8), y, side * 9.4], [at(75.6), y, side * 9.4], [at(74.2), y + 1.4, side * 9]));
   }
   lookouts(kit, front + 0.05, [7.35, 9.55], [17.9, 22.9]);
-  kit.add(M.dark, box(2, 13, 14, at(95.1), 19, 0), box(1.6, 0.4, 12, at(95.2), 12.6, 0));
+  kit.add(M.dark, box(2, 13, 14, at(95.3), 19, 0), box(1.6, 0.4, 12, at(95.2), 12.6, 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -508,6 +558,7 @@ export function qj(livery: Livery): THREE.Group {
   boards(kit);
   cylinders(kit, livery);
   frame(kit);
+  gearLamps(kit);
   deflectors(kit, livery);
   face(kit, livery);
   deck(kit, livery);

@@ -294,15 +294,6 @@ function face(kit: Car, hull: Hull, look: Look, open: boolean): void {
   }
   // the cover opens down the middle
   if (!open) kit.add(fine, hull.seam([[0, 9.35], [0, 8.8], [0, 8.2], [0, 7.5], [0, 6.8], [0, 6.2], [0, 5.6], [0, 5], [0, 4.3], [0, 3.7], [0, 3.2]], 0.09));
-  // two arms side by side hold the wiper's blade along the glass
-  const black = paint('#171b1f');
-  const above = (d: number, a: number, by: number): [number, number, number] => hull.crown(d, a, by).toArray();
-  const thin = (points: ReadonlyArray<readonly [number, number, number]>, wide: number): void => {
-    points.slice(1).forEach((q, i) => kit.add(black, bar(above(...points[i]), above(...q), wide)));
-  };
-  thin([[24.3, 0.25, 0.1], [25.4, 0.3, 0.3], [29.3, -1.25, 0.28], [31.9, -1.95, 0.22]], 0.11);
-  thin([[24.5, -0.2, 0.1], [25.6, -0.15, 0.3], [29.3, -1.65, 0.28], [31.7, -2.35, 0.22]], 0.11);
-  thin([[27.4, -2.5, 0.12], [30.4, -2.4, 0.22], [33.8, -2.1, 0.12]], 0.14);
   // the plough, drawn in under the nose and out again at its foot, runs on into the skirts
   const x = (d: number): number => CAB / 2 - d;
   const slice = (y: number): [number, number, number][] => {

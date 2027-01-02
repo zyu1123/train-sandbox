@@ -140,9 +140,6 @@ export function n700s(kind: string, livery: Livery): Car {
         kit.lens('head', over(hull.onSide([[5.7, 9.35], [6.6, 9.95], [8.4, 10.2], [9.9, 10.05], [8.8, 9.7], [7.2, 9.45]], s), 0.06));
         kit.lens('tail', over(hull.onSide([[4.6, 9], [5.3, 9.5], [5.9, 9.65], [6.2, 9.45], [5.5, 9.15]], s), 0.06), true);
       }
-      // the wiper, parked upright in the middle
-      kit.add(paint('#1c2023', 'bare'), over(hull.onTop([[24.8, -0.2], [24.8, 0.25], [29, 2.35], [29.2, 2.1]]), 0.1));
-      kit.add(paint('#1c2023', 'bare'), over(hull.onTop([[27.4, 2.3], [27.4, 2.6], [30.5, 2.45], [30.5, 2.15]]), 0.1));
       // the cover over the coupler
       for (const s of [-1, 1]) kit.add(paint(SEAM, 'bare'), hull.seam(curve(COVER, 3).map(([a, y]) => [s * a, y] as const)));
     },

@@ -201,9 +201,12 @@ export function plate(kit: Car, side: Side, [x0, x1, y0, y1]: Area, out: number,
   kit.paste(pen.canvas, board.translate((x0 + x1) / 2, (y0 + y1) / 2, side * out));
 }
 
-/** Paste a drawing of a side on a flat outline of (x, y) points standing at z. The drawing covers x0 to x1 and y0 to y1. */
-export function papered(kit: Car, drawing: HTMLCanvasElement, outline: Point[], [x0, x1, y0, y1]: Area, z: number): void {
-  const g = new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(z > 0 ? x : -x, y))));
+/** Paste a drawing of a side on a flat outline of (x, y) points standing at z. The drawing covers x0 to x1 and y0 to y1. There may be openings in it. */
+export function papered(kit: Car, drawing: HTMLCanvasElement, outline: Point[], [x0, x1, y0, y1]: Area, z: number, holes: Point[][] = []): void {
+  const seen = (points: Point[]): THREE.Vector2[] => points.map(([x, y]) => new THREE.Vector2(z > 0 ? x : -x, y));
+  const shape = new THREE.Shape(seen(outline));
+  shape.holes.push(...holes.map((hole) => new THREE.Path(seen(hole))));
+  const g = new THREE.ShapeGeometry(shape);
   const { position, uv } = g.attributes;
   for (let i = 0; i < position.count; i++) {
     const x = z > 0 ? position.getX(i) : -position.getX(i);

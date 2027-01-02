@@ -1,6 +1,6 @@
 import { type Assembly, type Point, bar, box, pipe, rod } from '../../../../drawing/build';
 import { paint } from '../../../../drawing/ink';
-import { M, RAISED } from '../../../kit';
+import { type Car, M, RAISED, type Way } from '../../../kit';
 
 /**
  * What stands on the hoods of a GG1: a large pantograph on either of them, whose frame rests on four stacks of brown insulators, and a horn that sounds both
@@ -23,8 +23,8 @@ function bent(degrees: number): { knee: Point; head: Point } {
   return { knee, head: [0.75, knee[1] + Math.sqrt(Math.max(ARMS[1] ** 2 - out ** 2, 0)), 3.2] };
 }
 
-/** A pantograph whose middle is at `x`, up or down. */
-export function pantograph(kit: Assembly, x: number, up: boolean): void {
+/** A pantograph whose middle is at `x`. */
+export function pantograph(kit: Car, x: number, way: Way): void {
   const { long, wide, low, high } = FRAME;
   for (const e of [1, -1]) {
     for (const s of [1, -1]) {
@@ -41,22 +41,25 @@ export function pantograph(kit: Assembly, x: number, up: boolean): void {
       for (const s of [1, -1]) kit.add(IRON, rod(0.36, 4, 'x', x + e * 2.9, SHAFT.h + 0.15, s * 3.1, 8));
     }
     kit.add(IRON, rod(0.62, 3.6, 'x', x - 4.4, 27.35, 4.5, 12));
-    const { knee, head } = bent(up ? 23 : -2.5);
-    const foot: Point = [SHAFT.x, SHAFT.h, 4];
-    for (const e of [1, -1]) {
-      const spot = ([d, h, a]: Point, s: number): Point => [x + e * d, h, s * a];
-      for (const s of [1, -1]) {
-        kit.add(ARM, bar(spot(foot, s), spot(knee, s), 0.34), bar(spot(knee, s), spot(head, s), 0.26));
-        // no shaft joins the knees: from either of them a tube goes across to the other side, below and above
-        kit.add(ARM, bar(spot(foot, -s), spot(knee, s), 0.2), bar(spot(knee, s), spot(head, -s), 0.2), box(0.5, 0.5, 0.5, ...spot(knee, s)));
-      }
-      // the shoes, whose ends are bent down
-      const [d, h] = [e * 0.75, head[1] + 0.25];
-      kit.add(IRON, box(0.55, 0.3, 7.4, x + d, h, 0));
-      for (const s of [1, -1]) kit.add(IRON, ...pipe([[x + d, h, s * 3.6], [x + d, h - 0.25, s * 4.6], [x + d, h - 1.15, s * 5.9]], 0.24));
-    }
-    for (const s of [1, -1]) kit.add(IRON, box(1.9, 0.4, 0.3, x, head[1], s * 3.2));
   });
+  // either half of the diamond folds by itself
+  const [{ knee, head }, { head: down }] = [bent(23), bent(-2.5)];
+  const foot: Point = [SHAFT.x, SHAFT.h, 4];
+  for (const e of [1, -1]) {
+    const spot = ([d, h, a]: Point, s: number): Point => [x + e * d, h, s * a];
+    const on = ([d, h]: Point): [number, number] => [x + e * d, h];
+    kit.arm(way, { shaft: on(foot), knee: on(knee), tip: on(head), down: on(down) }, ARM, {
+      // no shaft joins the knees: from either of them a tube goes across to the other side, below and above
+      lower: (one) => { for (const s of [1, -1]) one.add(ARM, bar(spot(foot, s), spot(knee, s), 0.34), bar(spot(foot, -s), spot(knee, s), 0.2), box(0.5, 0.5, 0.5, ...spot(knee, s))); },
+      upper: (one) => { for (const s of [1, -1]) one.add(ARM, bar(spot(knee, s), spot(head, s), 0.26), bar(spot(knee, s), spot(head, -s), 0.2)); },
+      // the shoes, whose ends are bent down
+      head: (one) => {
+        const [d, h] = [e * 0.75, head[1] + 0.25];
+        one.add(IRON, box(0.55, 0.3, 7.4, x + d, h, 0));
+        for (const s of [1, -1]) one.add(IRON, ...pipe([[x + d, h, s * 3.6], [x + d, h - 0.25, s * 4.6], [x + d, h - 1.15, s * 5.9]], 0.24), box(0.95, 0.4, 0.3, x + e * 0.475, head[1], s * 3.2));
+      },
+    }, false, e < 0);
+  }
 }
 
 /** The horn, one bell of which looks forwards and the other backwards. */

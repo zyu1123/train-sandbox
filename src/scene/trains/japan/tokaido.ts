@@ -73,6 +73,7 @@ function sideN700(pen: SidePen, livery: Livery, kind: string): void {
     // the windscreen wraps over the top of the canopy, so it is drawn past the outline
     pen.poly([[at(26.3), 15.6], [at(26.3), 17], [at(33), 20.5], [at(37), 21], [at(38), 18.2], [at(37.4), 16.9], [at(35.4), 16.4], [at(32), 15.95], [at(28.5), 15.55]], '#262b30');
     pen.poly([[at(28.6), 16], [at(33.4), 18.1], [at(36.6), 18.3], [at(36.8), 17.4], [at(34.6), 16.9], [at(31.5), 16.4]], '#5c6a70');
+    pen.seenThrough([[at(26.3), 15.6], [at(26.3), 17], [at(33), 20.5], [at(37), 21], [at(38), 18.2], [at(37.4), 16.9], [at(35.4), 16.4], [at(32), 15.95], [at(28.5), 15.55]]);
     pen.poly([[at(4.7), 8.55], [at(5.4), 9.15], [at(10.1), 9.75], [at(10.2), 9.35], [at(8.4), 8.75], [at(5.6), 8.4]], '#3b4046');
     pen.line([[at(4.3), 6.2], [at(3.8), 8.6], [at(4.2), 11]], 0.14, seam); // the cover over the coupler
     pen.seam(at(53), at(49.8), 8.9, 19.2, seam, 0.16);
@@ -173,6 +174,7 @@ function side500(pen: SidePen, livery: Livery, kind: string): void {
     pen.poly([[at(0), 7], [at(6), 8.5], [at(14), 10.8], [at(24), 13.4], [at(40), 16.8], [at(56), 19.2], [at(62), 19.6], [at(62), 26], [at(0), 26]], lilac);
     pen.poly([[at(23), 13.8], [at(23), 17], [at(36), 21], [at(50), 24], [at(53), 21.4], [at(52), 19.8], [at(46), 17.6], [at(37), 15.5], [at(29), 13.9], [at(25), 13.3]], '#23282d');
     pen.poly([[at(31), 15.2], [at(40), 18], [at(49), 20.4], [at(50.4), 20], [at(46), 18.3], [at(37.6), 16.3], [at(32), 15]], '#55636a');
+    pen.seenThrough([[at(23), 13.8], [at(23), 17], [at(36), 21], [at(50), 24], [at(53), 21.4], [at(52), 19.8], [at(46), 17.6], [at(37), 15.5], [at(29), 13.9], [at(25), 13.3]]);
     pen.line([[at(12.4), 4], [at(11.2), 8], [at(12.6), 11.8]], 0.14, seam);
     pen.seam(at(71.4), at(68), 8, 19.4, seam, 0.16);
     pen.pane(at(70.6), at(68.9), 14, 17.6, 0.6);
@@ -266,6 +268,7 @@ function side100(pen: SidePen, livery: Livery, kind: string): void {
     // the slit of the lamps, the side window of the cab, and in front of it the windscreen
     pen.poly([[at(25.9), 20.75], [at(29.7), 24.1], [at(34.4), 24.2], [at(34.5), 21.3]], '#2d3338');
     pen.poly([[at(27.1), 21.3], [at(30), 23.6], [at(33.8), 23.7], [at(33.8), 21.8]], '#66757b');
+    pen.seenThrough([[at(25.9), 20.75], [at(29.7), 24.1], [at(34.4), 24.2], [at(34.5), 21.3]], 0.85);
     door(pen, at(40.6), at(37), 9.1, 20.2, [14.6, 18.6], seam, 2);
     door(pen, at(46.8), at(41.7), 8.6, 20.4, [15.6, 19]);
     pen.fill(at(49.4), at(48.4), 19.2, 20.2, '#3b4a5e');

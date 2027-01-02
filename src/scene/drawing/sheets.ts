@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { gauges } from '../../app/gauges';
-import { type CabinLight, inked, ownInked, withLight } from './ink';
+import { type CabinLight, inked, ownInked, withLight, panes } from './ink';
 import { Pass } from './pass';
 import { type Print, textureOf } from './print';
 
@@ -125,12 +125,20 @@ export class Sheet {
 
   /** What to wear with the light on. */
   withLight(light: CabinLight): THREE.ShaderMaterial {
-    const key = `${light.hue}:${light.strength}:${light.span?.join()}:${light.hall?.strength}:${light.seats}:${light.folk}:${light.open}:${light.ends}`;
+    const key = `${light.hue}:${light.strength}:${light.span?.join()}:${light.hall?.strength}:${light.seats}:${light.folk}:${light.tinted}:${light.open?.span.join()}:${light.open?.strength}:${light.ends}`;
     let material = this.lit.get(key);
     if (!material) {
       this.lit.set(key, (material = withLight(this.material, light)));
       known.set(material, this);
     }
+    return material;
+  }
+
+  /** The glass in the windows of a cab: see `panes` in ink.ts. */
+  glass(span: readonly [from: number, to: number], atBoth: boolean, isTinted: boolean): THREE.ShaderMaterial {
+    const key = `glass:${span.join()}:${atBoth}:${isTinted}`;
+    let material = this.lit.get(key);
+    if (!material) this.lit.set(key, (material = panes(this.material, span, atBoth, isTinted)));
     return material;
   }
 

@@ -244,11 +244,7 @@ function face(kit: Car, hull: Hull, open: boolean, eyes: boolean): void {
   kit.add(paint('#2a2f34'), over(hull.onTop(twin(GLAZING)), 0.05));
   kit.add(glass, over(hull.onTop(twin(SCREEN)), 0.11));
   kit.add(paint('#8d9a9c'), over(hull.onTop(twin(BROW)), 0.11));
-  const [rubber, fine, black] = [paint('#23272a', 'bare'), paint('#7d878c', 'bare'), paint('#171b1f')];
-  const above = (d: number, a: number, by: number): [number, number, number] => hull.crown(d, a, by).toArray();
-  const thin = (points: ReadonlyArray<readonly [number, number, number]>, wide: number): void => {
-    points.slice(1).forEach((q, i) => kit.add(black, bar(above(...points[i]), above(...q), wide)));
-  };
+  const [rubber, fine] = [paint('#23272a', 'bare'), paint('#7d878c', 'bare')];
   for (const s of [1, -1] as const) {
     const on = (half: ReadonlyArray<readonly [number, number]>) => half.map(([d, a]) => [d, s * a] as const);
     kit.add(glass, over(hull.onTop(on(PANE)), 0.11));
@@ -262,10 +258,6 @@ function face(kit: Car, hull: Hull, open: boolean, eyes: boolean): void {
       kit.add(paint('#c9d2d2'), over(hull.onTop(on(EYE.map(([d, a]) => [9.2 + (d - 9.2) * 0.88, 4.25 + (a - 4.25) * 0.74 + (d - 9.2) * 0.04] as const))), 0.06));
       kit.lens('head', over(hull.onTop(oval(8.7, s * 4.2, 0.62, 0.4, 16)), 0.12));
     }
-    // the wipers rest upright along the posts
-    thin([[18.35, s * 3.9, 0.1], [19.4, s * 3.75, 0.32], [21.3, s * 3.65, 0.3]], 0.13);
-    thin([[19.7, s * 3.9, 0.2], [21.4, s * 3.65, 0.22], [23, s * 3.4, 0.18]], 0.15);
-    thin([[18.35, s * 3.9, 0.12], [17.8, s * 3.75, 0.2], [17.75, s * 3.25, 0.1]], 0.08);
     onNose(kit, hull, { text: s > 0 ? '和' : '号', d: 12.85, a: s * 3.1, size: 1.9, wide: 1.45, turn: -s * 0.5 }, '#2b2e31', WHITE);
   }
   onNose(kit, hull, { text: '谐', d: 12.3, a: 0, size: 1.9, wide: 1.45 }, '#2b2e31', WHITE);

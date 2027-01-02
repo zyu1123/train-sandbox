@@ -2,7 +2,7 @@ import { type Livery, isOpen, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import { curve, over, st } from '../bullet';
-import { type Car, type Hull, M, RAISED, type SidePen, type Station, buildStreamliner, loft, oval, slabUp, stationAt, tapered, twin } from '../kit';
+import { type Car, type Hull, M, RAISED, type SidePen, type Station, type Way, buildStreamliner, downOf, loft, oval, slabUp, stationAt, tapered, twin } from '../kit';
 import { apron, joint, under } from './coach200';
 import { DARK, INK, SECTION, SKIRT, coach, door, gap, intake, lettering, lid, plate, reach, sign, skirts, slot, window } from './coach200c';
 import { LOOKS, type Look, SEAM, from } from './cr200jc-looks';
@@ -90,12 +90,6 @@ const COVER: Points = [[7.71, 5.4], [11.46, 6.45], [11.42, 7.34], [11.03, 7.42],
 const JOINT: Points = [[7.81, 11.58], [7.5, 12.01], [6.9, 12.41], [6.66, 12.5], [5.51, 12.8], [3.7, 13.16], [1.85, 13.38], [0, 13.44]];
 const HATCH: Points = [[5.47, 4.97], [5.53, 6.93], ...curve([[5.52, 8.11], [5.42, 8.82], [5.11, 9.23], [4.53, 9.59], [3.81, 9.82], [2.66, 9.92], [0, 9.95]], 3)];
 const LOWER: Points = curve([[5.47, 4.9], [5.27, 4.43], [4.89, 3.9], [4.39, 3.54], [3.65, 3.3], [2.67, 3.12], [0, 2.93]], 4);
-/** The wiper on the left and the two arms that hold it, as (d, a). */
-const WIPER: [Points, number][] = [
-  [[[11.25, 2.3], [13.17, 2.87], [14.6, 3.64], [15.75, 4.8], [16.9, 6]], 0.17],
-  [[[11.1, 0.9], [11.7, 1.62], [12.3, 2.4], [13, 3.14], [13.7, 3.8], [14.3, 3.97], [15.3, 3.15]], 0.2],
-];
-
 /** The skirt round the nose, from its middle to its rear end: where a line down it begins, and where it ends as (d, a). */
 const APRON = [[0.28, 2.85, 0], [0.45, 3, 0.85], [1.6, 3.65, 1.85], [3.4, 4.6, 2.9], [5.8, 6, 3.85], [9.37, 9.8, 4.8], [13, 12, 5.4], [17, 14.2, 5.9], [21, 16.2, 6.3], [24.4, 17.8, 6.55]] as const;
 /** Such a line bulges: how far it has gone inwards after so much of its height, at the front, and at the rear edge along the train and across it. */
@@ -193,9 +187,6 @@ function face(kit: Car, hull: Hull, stations: Station[], length: number, look: L
   visor(kit, stations, length, look.visor);
   kit.add(paint('#2e343b'), over(hull.onTop(twin(RUBBER)), 0.11));
   kit.add(paint('#6f838d'), over(hull.onTop(twin(GLASS)), 0.18));
-  for (const [line, thick] of WIPER) {
-    line.slice(1).forEach(([d, a], i) => kit.add(ink, bar(hull.crown(line[i][0], -line[i][1], 0.32).toArray(), hull.crown(d, -a, 0.32).toArray(), thick)));
-  }
   // the pair of lamps in the roof
   kit.add(paint('#3a4149'), over(hull.onTop([[20.34, -1.43], [20.34, 1.43], [22.85, 1.7], [22.85, -1.7]]), 0.11));
   kit.add(paint('#a9b7ba'), over(hull.onTop([[20.47, -1.29], [20.47, 1.29], [22.63, 1.48], [22.63, -1.48]]), 0.18));
@@ -331,7 +322,7 @@ function engineSide(pen: SidePen, look: Look, number: number): void {
 const [RED, RUST] = [paint('#b3353a'), paint('#7c3731')];
 
 /** One of the two pantographs over a pair of posts at `x`. The knee of either points to the rear end. */
-function pantograph(kit: Car, x: number, up: boolean): void {
+function pantograph(kit: Car, x: number, way: Way): void {
   kit.dear(RAISED, () => {
     const dark = paint('#3d3a37');
     for (const z of [-3.25, 3.25]) post(kit, x, DECK, z, 2.6, RUST);
@@ -339,19 +330,25 @@ function pantograph(kit: Car, x: number, up: boolean): void {
     post(kit, x - 7.3, DECK, -4.65, 2.6, RUST);
     kit.add(RED, box(0.7, 0.45, 7.4, x, 28.5, 0), box(5.6, 0.5, 3.4, x - 2.8, 28.48, 0), box(1.5, 0.35, 3.4, x - 6.6, 28.42, -2.9));
     kit.add(dark, rod(0.75, 1.6, 'x', x - 1.4, 28.9, 0.8, 14), box(1.7, 0.6, 1.2, x - 1.3, 28.95, -0.9));
-    const [knee, head] = [up ? [x - 11.8, 30.9] : [x - 12.1, 29.35], up ? [x - 0.1, 33.45] : [x, 29.35]];
-    kit.add(RED, bar([x - 2.9, 28.8, 0], [knee[0], knee[1], 0], 0.62), box(0.45, 0.42, 2.7, knee[0], knee[1], 0));
-    kit.add(dark, bar([x - 3.5, 28.6, 0.75], [knee[0] + 0.7, knee[1] - 0.3, 0.75], 0.2));
-    for (const s of [-1, 1]) kit.add(RED, bar([knee[0], knee[1], s * 1.15], [head[0], head[1], s * 2.8], 0.28));
-    kit.add(RED, box(0.26, 0.26, 5.9, head[0], head[1], 0));
-    const horn = [[3.7, 0], [4.8, -0.28], [5.5, -0.85], [5.95, -1.6], [6.1, -2.3]];
-    for (const dx of [-1.6, 1.6]) {
-      kit.add(dark, box(0.5, 0.24, 7.5, head[0] + dx, head[1] + 0.43, 0));
-      for (const s of [-1, 1]) {
-        horn.slice(1).forEach(([z, y], i) => kit.add(dark, bar([head[0] + dx, head[1] + 0.43 + horn[i][1], s * horn[i][0]], [head[0] + dx, head[1] + 0.43 + y, s * z], 0.22)));
+  });
+  const dark = paint('#3d3a37');
+  const own = { shaft: [x - 2.9, 28.8], knee: [x - 11.8, 30.9], tip: [x - 0.1, 33.45] } as const;
+  const [knee, head] = [own.knee, own.tip];
+  const holds = [knee[0] + 0.7, knee[1] - 0.3, 0.75] as const;
+  kit.arm(way, { ...own, down: downOf(own, 2, 29.35), rod: { foot: [x - 3.5, 28.6, 0.75], holds, thick: 0.2 } }, dark, {
+    lower: (one) => void one.add(RED, bar([x - 2.9, 28.8, 0], [knee[0], knee[1], 0], 0.62), box(0.45, 0.42, 2.7, knee[0], knee[1], 0)),
+    upper: (one) => void one.add(RED, ...[-1, 1].map((s) => bar([knee[0], knee[1], s * 1.15], [head[0], head[1], s * 2.8], 0.28))),
+    head: (one) => {
+      one.add(RED, box(0.26, 0.26, 5.9, head[0], head[1], 0));
+      const horn = [[3.7, 0], [4.8, -0.28], [5.5, -0.85], [5.95, -1.6], [6.1, -2.3]];
+      for (const dx of [-1.6, 1.6]) {
+        one.add(dark, box(0.5, 0.24, 7.5, head[0] + dx, head[1] + 0.43, 0));
+        for (const s of [-1, 1]) {
+          horn.slice(1).forEach(([z, y], i) => one.add(dark, bar([head[0] + dx, head[1] + 0.43 + horn[i][1], s * horn[i][0]], [head[0] + dx, head[1] + 0.43 + y, s * z], 0.22)));
+        }
       }
-    }
-    for (const s of [-1, 1]) kit.add(dark, box(3.2, 0.16, 0.2, head[0], head[1] + 0.2, s * 3));
+      for (const s of [-1, 1]) one.add(dark, box(3.2, 0.16, 0.2, head[0], head[1] + 0.2, s * 3));
+    },
   });
 }
 
@@ -393,8 +390,8 @@ function shoulders(kit: Car, look: Look): void {
 function deck(kit: Car, look: Look): void {
   const at = (d: number): number => ENGINE / 2 - d;
   shoulders(kit, look);
-  pantograph(kit, at(38.3), false);
-  pantograph(kit, at(100.4), true);
+  pantograph(kit, at(38.3), 'back');
+  pantograph(kit, at(100.4), 'ahead');
   // the current goes in by an insulator that slants back from a red foot, and at the rear by an upright one
   kit.add(RED, box(5, 0.35, 0.8, at(48.1), DECK + 0.14, 4.5), box(1.3, 1, 0.8, at(47.5), DECK + 0.6, 4.5), box(2.2, 0.3, 0.8, at(109.6), DECK + 0.12, 4.1));
   insulator(kit, [at(47.2), DECK + 1, 4.5], [at(45.3), 28.8, 4.5], 0.5, RUST);

@@ -87,8 +87,8 @@ export const HORNS: Record<HornName, Horn> = {
   a3: steam([[784, 1], [1046, 0.4]], { below: 0.08, warm: 0.35 }),
   /** Three chambers in one bell, which American riverboats had first. The lowest of its notes jumps up as soon as it gets all of the steam. */
   a4: steam([[490, 0.7], [630, 0.8], [765, 1], [1330, 0.45]], { below: 0.06, warm: 0.4 }),
-  /** Three deep notes that carry for miles. */
-  bigboy: steam([[272, 0.9], [317, 0.75], [408, 1]], { below: 0.07, warm: 0.6, fall: 0.2 }),
+  /** Three deep notes that carry for miles: measured on a recording of number 4014. */
+  bigboy: steam([[249, 0.9], [293, 0.7], [417, 1]], { below: 0.07, warm: 0.6, fall: 0.2 }),
   /** Six chambers, one of which is hardly heard: measured on number 4449 with the Freedom Train of 1976. */
   gs4: steam([[255, 1], [285, 0.35], [320, 0.85], [375, 0.4], [425, 0.5]], { below: 0.08, warm: 0.6, fall: 0.18 }),
   j3a: steam([[262, 0.7], [330, 0.9], [392, 1], [523, 0.8]], { below: 0.08, warm: 0.5, fall: 0.16 }),

@@ -131,7 +131,6 @@ function face58(pen: FacePen, livery: Livery, kind: string): void {
     pen.fill(...span(7.05, 7.95), 12.3, 12.6, shade(CREAM58, 0.8)); // where a tail disc hangs
     pen.fill(...span(7.36, 7.64), 12.6, 13.7, shade(CREAM58, 0.86));
   }
-  for (const [a, b] of [[-5.6, -4], [6.9, 5.2]]) pen.line([[a, 15.6], [b, 17.9]], 0.15, '#232628');
 }
 
 export function kiha58(kind: string, livery: Livery): Car {
@@ -331,9 +330,6 @@ function faceWide85(pen: FacePen, livery: Livery): void {
   pen.pane(-7.5, 7.5, 13.25, 19.65, 0.3, SCREEN85, 0);
   for (const s of [-1, 1]) {
     pen.pane(s > 0 ? 8.1 : -10.6, s > 0 ? 10.6 : -8.1, 13.25, 19.4, 0.3, SCREEN85, 0.25);
-    pen.line([[s * 3.65, 12.75], [s * 6.75, 15.4]], 0.2, '#1f2325');
-    pen.line([[s * 6.85, 16.9], [s * 6.6, 14]], 0.15, '#1f2325');
-    pen.disc(s * 3.65, 12.75, 0.28, '#1f2325');
     lamps85(pen, s, 3.4, 7.05, 7.97, 9.25);
   }
   // a window over the front seats, looking up through the slope of the roof
@@ -349,9 +345,6 @@ function faceDoor85(pen: FacePen, livery: Livery): void {
   pen.quiet(-9.7, 9.7, 10.9, 11.3);
   for (const s of [-1, 1]) {
     pen.pane(s > 0 ? 3.75 : -10.6, s > 0 ? 10.6 : -3.75, 13.35, 19.7, 0.35, SCREEN85, 0.42);
-    pen.line([[s * 5.9, 12.65], [s * 3.95, 16.1]], 0.2, '#1f2325');
-    pen.line([[s * 3.75, 17.6], [s * 3.8, 14.6]], 0.15, '#1f2325');
-    pen.disc(s * 5.9, 12.65, 0.28, '#1f2325');
     lamps85(pen, s, 3.9, 7.57, 10.04, 11.3);
     // the jamb of the door, deep in the shade of the bellows
     pen.fill(s > 0 ? 2.3 : -2.7, s > 0 ? 2.7 : -2.3, 7.8, 20.6, shade(BAND85, 0.72));

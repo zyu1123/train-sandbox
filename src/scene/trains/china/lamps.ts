@@ -78,19 +78,70 @@ export class Pit {
     kit.lens('glass', this.flat(line, 0.03));
   }
 
-  /** A reflector with straight edges: a bright tray whose sides slope down to its bottom, and in that one lamp beside the other. `corners` go round it. Returns the lamps. */
-  tray(corners: Line, [across, along]: readonly [number, number], floor: number): THREE.Vector3[][] {
+  /** A small round bulb in a housing with straight edges whose sides slope down to its bottom. `corners` go round that. Returns the glass. */
+  bulb(corners: Line, r: number, floor: number): THREE.BufferGeometry {
     const { kit } = this;
     const [d0, a0] = [0, 1].map((k) => corners.reduce((sum, p) => sum + p[k], 0) / 4);
-    const smaller = corners.map(([d, a]) => [d0 + (d - d0) * 0.84, a0 + (a - a0) * 0.8] as const);
-    const [rim, bottom] = [corners.map(([d, a]) => this.at(d, a, floor + 0.26)), smaller.map(([d, a]) => this.at(d, a, floor))];
+    const smaller = corners.map(([d, a]) => [d0 + (d - d0) * 0.88, a0 + (a - a0) * 0.86] as const);
+    const [rim, bottom] = [corners.map(([d, a]) => this.at(d, a, floor + 0.2)), smaller.map(([d, a]) => this.at(d, a, floor))];
     kit.add(paint('#eef1f0', 'bare'), this.faces([0, 1, 2, 3].map((i) => [rim[i], rim[(i + 1) % 4], bottom[(i + 1) % 4], bottom[i]])));
-    kit.add(paint('#8b9497', 'bare'), this.faces([bottom]));
-    const on = (u: number, v: number): readonly [number, number] => [0, 1].map((k) => (1 - v) * ((1 - u) * smaller[0][k] + u * smaller[1][k]) + v * ((1 - u) * smaller[3][k] + u * smaller[2][k])) as unknown as readonly [number, number];
-    return Array.from({ length: across * along }, (_, n) => {
-      const [i, j] = [n % across, Math.floor(n / across)];
-      return ([[0.06, 0.08], [0.94, 0.08], [0.94, 0.92], [0.06, 0.92]] as const).map(([u, v]) => this.at(...on((i + u) / across, (j + v) / along), floor + 0.05));
-    });
+    kit.add(paint('#6d777c', 'bare'), this.faces([bottom]));
+    // it looks half way between ahead and upwards, or nobody would see that it is round
+    const way = this.out.clone().normalize().add(new THREE.Vector3(1, 0, 0)).normalize();
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way);
+    const round = (radius: number, high: number, off: number): THREE.BufferGeometry => {
+      const { x, y, z } = this.at(d0, a0, floor + 0.12).addScaledVector(way, off);
+      return new THREE.CylinderGeometry(radius, radius, high, 20).applyQuaternion(turn).translate(x, y, z);
+    };
+    kit.add(paint('#dfe4e3', 'bare'), round(r * 1.25, 0.4, -0.12));
+    return round(r, 0.08, 0.12);
+  }
+
+  /** A headlight: a housing with straight edges, `tray`, and in it a glass that is straight in front and behind and round at its sides. The outlines go round from the front corner next to the middle. Returns the glass. */
+  panel(tray: Line, glass: Line, by: number): THREE.BufferGeometry {
+    const { kit } = this;
+    type Spot = readonly [number, number];
+    const on = (from: Spot, to: Spot, part: number): Spot => [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part];
+    const middle = on(on(tray[0], tray[2], 0.5), on(tray[1], tray[3], 0.5), 0.5);
+    const [rim, bottom] = [tray.map(([d, a]) => this.at(d, a, by + 0.25)), tray.map((p) => this.at(...on(middle, p, 0.93), by))];
+    kit.add(paint('#8d979b', 'bare'), this.faces([0, 1, 2, 3].map((i) => [rim[i], rim[(i + 1) % 4], bottom[(i + 1) % 4], bottom[i]])));
+    kit.add(paint('#4b545a', 'bare'), this.faces([bottom]));
+    const [p, q, r, t] = glass;
+    /** A side from one straight edge to the other, which swells out as far as the line that it is drawn from. */
+    const side = (from: Spot, to: Spot, most: Spot): Spot[] =>
+      Array.from({ length: 9 }, (_, i) => i / 8).map((u) => [0, 1].map((k) => (1 - u) ** 2 * from[k] + 2 * u * (1 - u) * (2 * most[k] - (from[k] + to[k]) / 2) + u * u * to[k]) as unknown as Spot);
+    const IN = 0.16;
+    return this.flat([...side(on(p, t, IN), on(q, r, IN), on(p, q, 0.5)), ...side(on(r, q, IN), on(t, p, IN), on(r, t, 0.5))], by + 0.05);
+  }
+
+  /**
+   * A headlight that stands on the floor of the hole and looks ahead: a box with
+   * a bright rim, and in it a glass that is straight above and below and round at
+   * its sides. Its middle is at (d, a), so far from the skin. Returns the glass.
+   */
+  projector(d: number, a: number, by: number, wide: number, high: number): THREE.BufferGeometry {
+    const { kit } = this;
+    // dead ahead, however much the cover over it leans back
+    const way = new THREE.Vector3(1, 0, 0);
+    // and upright, however much that leans to the side
+    const right = new THREE.Vector3(0, 0, 1);
+    const place = new THREE.Matrix4().makeBasis(right, new THREE.Vector3().crossVectors(way, right), way).setPosition(this.at(d, a, by));
+    /** An outline that swells out on either side, with another in it if it is hollow. */
+    const outline = (w: number, h: number): THREE.Vector2[] => {
+      const r = h * 0.24;
+      const end = (s: 1 | -1): THREE.Vector2[] => Array.from({ length: 9 }, (_, i) => ((i / 8) * 2 - 1) * s).map((t) => new THREE.Vector2(s * (w / 2 - r + r * Math.sqrt(1 - t * t)), (t * h) / 2));
+      return [...end(1), ...end(-1)];
+    };
+    const solid = (w: number, h: number, from: number, to: number, hole?: readonly [number, number]): THREE.BufferGeometry => {
+      const shape = new THREE.Shape(outline(w, h));
+      if (hole) shape.holes.push(new THREE.Path(outline(...hole).reverse()));
+      return new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false }).translate(0, 0, from).applyMatrix4(place);
+    };
+    const [dark, bright] = [paint('#262c30', 'bare'), paint('#aeb7ba', 'bare')];
+    // the box goes back into the nose, and its hood stands out over the glass
+    kit.add(dark, solid(wide, high, -1.1, -0.2), solid(wide, high, -0.2, 0.3, [wide * 0.86, high * 0.8]));
+    kit.add(bright, solid(wide * 0.86, high * 0.8, -0.2, 0.18, [wide * 0.74, high * 0.64]));
+    return solid(wide * 0.74, high * 0.64, -0.18, 0.02);
   }
 
   /** A narrow strip along a line, such as a tube. */

@@ -114,12 +114,9 @@ const SLITS = [[9.07, 8.81, 1.57, 2.06, 2.95], [8.68, 8.45, 1.48, 1.95, 2.85], [
 /** The windscreen, one half of the glass in it, and the third lamp below it. */
 const SCREEN = [[-6.4, 15.5], [0, 15.55], [6.4, 15.5], [6.55, 15.62], [6.92, 19.9], [6.75, 20.07], [0, 19.87], [-6.75, 20.07], [-6.92, 19.9], [-6.55, 15.62]] as const;
 const PANE = [[0.42, 15.78], [6.28, 15.78], [6.58, 19.68], [0.42, 19.58]] as const;
+const ICE_GLASS = '#5d7078';
 const SHEET = [7.1, 15.4, 20.2] as const;
 const TOP_LAMP = [[-0.5, 13.88], [0.5, 13.88], [0.83, 15.05], [-0.83, 15.05]] as const;
-
-/** An arm of the wipers, and the blade upright beside the bar in the middle of the screen. */
-const ARM: Line = [[4, 14.95], [2.6, 16.2], [1.05, 17.4]];
-const BLADE: Line = [[0.72, 15.95], [0.88, 17.2], [0.95, 18.6]];
 
 function screen(): HTMLCanvasElement {
   const pen = new FacePen(...SHEET, 16);
@@ -133,6 +130,7 @@ function face(kit: Car, hull: Hull): void {
   const fine = paint('#8d8f8c', 'bare');
   const black = paint('#2c3033', 'bare');
   kit.paste(screen(), papered(over(hull.onFront(SCREEN), 0.1), onFace(...SHEET, 1)));
+  for (const s of [-1, 1]) kit.add(paint(ICE_GLASS), over(hull.onFront(PANE.map(([a, y]) => [s * a, y] as const)), 0.12));
   kit.add(paint('#7f888b'), hull.onFront(TOP_LAMP)).lens('head', over(hull.onFront(TOP_LAMP.map(([a, y]) => [a * 0.72, 14.5 + (y - 14.5) * 0.72] as const)), 0.06));
   for (const s of [-1, 1] as const) {
     const flip = (points: Line) => points.map(([a, y]) => [s * a, y] as const);
@@ -142,7 +140,6 @@ function face(kit: Car, hull: Hull): void {
     kit.lens('head', lamp(OUTER, 0.47, 0.06)).lens('tail', lamp(OUTER, 0.47, 0.12), true);
     kit.add(paint('#d5d8d3'), lamp(INNER, 0.45, 0.05)).add(paint('#8f999b'), lamp(INNER, 0.27, 0.09));
     for (const [y1, y0, , a0, a1] of SLITS) kit.add(black, hull.onFront(flip([[a0, y0], [a1, y0], [a1, y1], [a0, y1]])));
-    kit.add(black, over(hull.seam(flip(ARM), 0.22), 0.22), over(hull.seam(flip(BLADE), 0.16), 0.16), over(hull.onFront(oval(s * 4, 14.95, 0.26, 0.26, 10)), 0.1));
   }
   for (const [y1, y0, half] of SLITS) kit.add(black, hull.onFront([[-half, y0], [half, y0], [half, y1], [-half, y1]]));
   // a dark lip under the nose, and what it hangs from

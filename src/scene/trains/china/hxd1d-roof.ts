@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { bar, box, rod, shade } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
-import { Car, FacePen, M, RAISED, loft, slabUp } from '../kit';
+import { Car, FacePen, M, type Way, downOf, loft, slabUp } from '../kit';
 import { BRASS, CAST, DECK, HOOD, HOSE, IRON, PALE, SLATES } from './hxd1d-paint';
 import { FLAT, L, SPAN, TOP, camber, facing, type Line } from './hxd1d-shape';
 import { type Place, papered, pipe, stretched } from './modern';
@@ -41,9 +41,9 @@ export function roof(kit: Car): void {
   kit.paste(pen.canvas, papered(loft([flat(-SPAN / 2), flat(SPAN / 2)]), (x, _y, z) => [0.5 + x / SPAN, (z + FLAT) / (2 * FLAT)]));
 }
 
-/** Where the pantographs are when they are up and when they are down: knee and shoe, as (d, y). They bend towards their own cab. */
+/** Where a pantograph is when it is up: knee and shoe, as (d, y), and how high the shoe is when it is down. They bend towards their own cab. */
 const UP = { knee: [18.3, 32.4], head: [28.5, 36.6] } as const;
-const DOWN = { knee: [16.5, 28.95], head: [26.6, 29.65] } as const;
+const FOLDED = 29.65;
 const HINGE = [29.3, 28.95] as const;
 
 /** An insulator with its sheds, standing up from y0 to y1. */
@@ -52,7 +52,8 @@ function sheds(kit: Car, glaze: Paint, [x, y0, z]: Spot, y1: number, r: number, 
   kit.add(glaze, rod(r * 0.5, y1 - y0, 'y', x, (y0 + y1) / 2, z, 6), ...Array.from({ length: count }, (_, i) => rod(r, step * 0.48, 'y', x, y0 + (i + 0.5) * step, z, 10, r * 0.7)));
 }
 
-function pantograph(kit: Car, at: Place, { knee, head }: typeof UP | typeof DOWN): void {
+function pantograph(kit: Car, at: Place, way: Way): void {
+  const { knee, head } = UP;
   for (const [d, a, r] of [[25.2, 0, 0.6], [30.15, 3.35, 0.76], [30.15, -3.35, 0.76]]) {
     const foot = at(d, 25.1, a);
     sheds(kit, GLAZE, foot, 27.2, r, 5);
@@ -67,19 +68,21 @@ function pantograph(kit: Car, at: Place, { knee, head }: typeof UP | typeof DOWN
   for (const s of [-1, 1]) {
     kit.add(PALE, ...pipe([at(29.2, 28.3, s * 3), at(28.1, 26.65, s * 3.6), at(25.6, 26.1, s * 4.9), at(23.4, 26, s * 5.3), at(22.5, 25.1, s * 5.4)], 0.2));
   }
-  kit.dear(RAISED, () => {
-    kit.add(RUST, rod(0.5, 3.2, 'z', ...spot(HINGE, 0), 12), bar(spot(HINGE, 0), spot(knee, 0), 0.6));
-    kit.add(IRON, rod(0.3, 2.6, 'z', ...spot(knee, 0), 10));
-    // the rod that guides the upper arm runs in front of the lower one
-    const crank: Spot = at(knee[0] - 0.6, knee[1] - 0.75, 0.45);
-    kit.add(IRON, bar(at(23.3, 28.3, 0.45), crank, 0.2), bar(crank, spot(knee, 0.45), 0.34));
-    for (const s of [-1, 1]) kit.add(IRON, bar(spot(knee, s * 1.1), spot(head, s * 2.2, -0.45), 0.36), box(3.2, 0.2, 0.2, ...spot(head, s * 2.6, -0.32)));
-    kit.add(IRON, rod(0.16, 5.4, 'z', ...spot(head, 0, -0.45), 8));
-    for (const d of [head[0] - 1.45, head[0] + 1.45]) {
-      const strip = (a: number, down: number): Spot => at(d, head[1] - down, a);
-      kit.add(IRON, box(0.38, 0.28, 7.8, ...strip(0, 0)));
-      for (const s of [-1, 1]) kit.add(IRON, ...pipe([strip(s * 3.9, 0), strip(s * 4.9, 0.3), strip(s * 5.7, 0.95), strip(s * 6.1, 1.8)], 0.22));
-    }
+  const on = ([d, y]: readonly [number, number], up = 0): [number, number] => [at(d, 0, 0)[0], y + up];
+  const own = { shaft: on(HINGE), knee: on(knee), tip: on(head, -0.45) };
+  // the rod that guides the upper arm runs in front of the lower one
+  const crank: Spot = at(knee[0] - 0.6, knee[1] - 0.75, 0.45);
+  kit.arm(way, { ...own, down: downOf(own, 1, FOLDED - 0.45), rod: { foot: at(23.3, 28.3, 0.45), holds: crank, thick: 0.2 } }, IRON, {
+    lower: (one) => void one.add(RUST, rod(0.5, 3.2, 'z', ...spot(HINGE, 0), 12), bar(spot(HINGE, 0), spot(knee, 0), 0.6)).add(IRON, rod(0.3, 2.6, 'z', ...spot(knee, 0), 10)),
+    upper: (one) => void one.add(IRON, bar(crank, spot(knee, 0.45), 0.34), ...[-1, 1].map((s) => bar(spot(knee, s * 1.1), spot(head, s * 2.2, -0.45), 0.36))),
+    head: (one) => {
+      one.add(IRON, rod(0.16, 5.4, 'z', ...spot(head, 0, -0.45), 8), ...[-1, 1].map((s) => box(3.2, 0.2, 0.2, ...spot(head, s * 2.6, -0.32))));
+      for (const d of [head[0] - 1.45, head[0] + 1.45]) {
+        const strip = (a: number, down: number): Spot => at(d, head[1] - down, a);
+        one.add(IRON, box(0.38, 0.28, 7.8, ...strip(0, 0)));
+        for (const s of [-1, 1]) one.add(IRON, ...pipe([strip(s * 3.9, 0), strip(s * 4.9, 0.3), strip(s * 5.7, 0.95), strip(s * 6.1, 1.8)], 0.22));
+      }
+    },
   });
 }
 
@@ -153,7 +156,7 @@ function current(kit: Car): void {
 export function roofGear(kit: Car): void {
   for (const end of [1, -1] as const) {
     const at = facing(end);
-    pantograph(kit, at, end > 0 ? DOWN : UP);
+    pantograph(kit, at, end > 0 ? 'back' : 'ahead');
     horns(kit, at);
     for (const s of [-1, 1]) fairing(kit, end, s);
     grid(kit, end > 0 ? 13.9 : -22.8, end * -4.2);

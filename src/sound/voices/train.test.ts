@@ -3,7 +3,7 @@ import { sim, unitsOf } from '../../app/fleet';
 import { stepSim } from '../../app/sim';
 import { chosenTrain, useStore } from '../../app/store';
 import { carPoses } from '../../core/train';
-import { TRAINS, driveOf, trainType } from '../../data/trains';
+import { TRAINS, driveOf, streamlined, trainType } from '../../data/trains';
 import { Clock } from '../clock';
 import type { Mixer } from '../mixer';
 import { HORNS } from './horns';
@@ -101,7 +101,8 @@ describe('every train', () => {
       const { run, voice } = drive(type.id);
       const { names, strikes } = run(1, 4);
       expect(count(names, 'release'), type.id).toBe(1);
-      expect(strikes.length, type.id).toBeGreaterThan(0);
+      // fast lines have no joints
+      expect(strikes.length > 0, type.id).toBe(!streamlined(type));
       for (const { gain, heard, at } of strikes) expect(gain > 0 && heard.gain > 0 && Number.isFinite(at), type.id).toBe(true);
 
       const { motors, steam } = driveOf(type);

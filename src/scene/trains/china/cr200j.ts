@@ -101,13 +101,6 @@ const HATCH: Points = [[5.51, 5.13], [5.53, 7.4], ...curve([[5.55, 8.5], [5.52, 
 /** The same outline further down on the skirt. */
 const LOWER: Points = curve([[5.5, 5.12], [5, 4.42], [4.7, 4.1], [4.2, 3.75], [3.1, 3.29], [1.6, 3.09], [0, 3.07]], 5);
 
-/** The wiper on the left, its arm, a second rod and the blade, as (d, a, height). */
-const WIPER: [ReadonlyArray<readonly [number, number, number]>, number][] = [
-  [[[9.3, 1.5, 16.95], [10.2, 2.7, 17.3], [11.4, 3.45, 17.65], [12.2, 4.1, 17.9], [12.8, 4.65, 18.2], [13.4, 4.85, 18.5], [14, 4.8, 18.8], [14.9, 4.45, 19.2]], 0.2],
-  [[[9.1, 0.9, 16.9], [10.4, 2.1, 17.25], [12.1, 3.1, 17.9]], 0.14],
-  [[[9.9, 2.1, 17.05], [11.8, 2.85, 17.5], [13.2, 3.45, 18.1], [14.7, 4.3, 19], [15.9, 5.1, 19.8], [17.3, 5.9, 20.55]], 0.16],
-];
-
 /** Half the skirt round the nose, from the middle to the rear: where a line down it begins as (d, a, height), and where it ends as (d, a). */
 const APRON = [
   [0.25, 0, 4.85, 4.1, 0], [0.6, 2.2, 4.85, 4.3, 0.9], [1.6, 3.8, 4.9, 4.9, 1.8], [3.4, 5.6, 5.15, 6, 2.8], [6, 6.95, 5.5, 7.6, 3.85],
@@ -185,7 +178,7 @@ const SHORT: Points = [[2.22, 0], [2.32, 1.4], [2.46, 2.2], [2.72, 3.2], [3, 3.6
 function face(kit: Car, hull: Hull, stations: Station[], length: number, reach: Points, open = false): void {
   const at = (d: number): number => length / 2 - d;
   const mask = paint(MASK);
-  const [ink, black] = [paint('#23282c', 'bare'), paint('#272c30', 'bare')];
+  const ink = paint('#23282c', 'bare');
   const both = (points: Points): Points[] => [-1, 1].map((s) => points.map(([p, q]) => [p, s * q] as const));
 
   kit.add(mask, hull.onTop(twin([...HOOD, ...reach])), hull.onTop(twin(open ? SHORT : BONNET)));
@@ -206,9 +199,6 @@ function face(kit: Car, hull: Hull, stations: Station[], length: number, reach: 
   kit.add(paint('#2b3036'), over(hull.onTop(twin(SURROUND)), 0.05));
   kit.add(paint(GLASS), over(hull.onTop(twin(SCREEN)), 0.09));
   kit.add(paint(SKY, 'plain', 0.4), over(hull.onTop(twin(BLIND)), 0.12));
-  for (const [line, thick] of WIPER) {
-    line.slice(1).forEach(([d, a, y], i) => kit.add(black, bar([at(line[i][0]), line[i][2] + 0.1, -line[i][1]], [at(d), y + 0.1, -a], thick)));
-  }
   // the lamp in the roof
   kit.add(paint('#a9b7ba'), over(hull.onTop([[22.02, -1.43], [22.02, 1.43], [25.48, 1.43], [25.48, -1.43]]), 0.05));
   for (const a of [-0.68, 0.68]) kit.lens('head', over(hull.onTop(oval(23.78, a, 1.2, 0.58, 20)), 0.1));

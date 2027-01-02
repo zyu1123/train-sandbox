@@ -98,6 +98,7 @@ function side(pen: SidePen, livery: Livery, kind: string, snow: boolean, fine: b
   if (cab) {
     pen.poly([[at(22.4), 19], [at(22.4), 21.6], [at(29), 24.4], [at(31.4), 25], [at(31.4), 20.2], [at(28), 19.2]], '#2d3338');
     pen.poly([[at(23.8), 19.5], [at(30.4), 22.8], [at(30.4), 20.6], [at(27.4), 19.6]], '#66757b');
+    pen.seenThrough([[at(22.4), 19], [at(22.4), 21.6], [at(29), 24.4], [at(31.4), 25], [at(31.4), 20.2], [at(28), 19.2]]);
     pen.poly([[at(31.9), 20.3], [at(31.9), 23.4], [at(34.4), 23.4], [at(34.8), 20.6]], '#3c4449');
     pen.poly([[at(35.3), 20.6], [at(35), 23.2], [at(36.8), 22.6], [at(37.8), 20.8]], '#3c4449');
     // the crew's door, between two rails

@@ -124,15 +124,6 @@ export function onNose(a: number, y: number, out = 0): Set {
   return { at: point(a, y).addScaledVector(facing, out), facing };
 }
 
-/** The same on the windscreen, which is flat. */
-export function onScreen(a: number, y: number, out = 0): [number, number, number] {
-  const [top, foot] = SCREEN;
-  const [above, below] = SCREEN.map((at) => bent(LEVELS.find((level) => level.y === at)!, BEND[EDGE])[0]);
-  const lean = Math.hypot(above - below, top - foot);
-  const d = below + ((above - below) * (y - foot)) / (top - foot);
-  return [LENGTH / 2 - d + (out * (top - foot)) / lean, y + (out * (above - below)) / lean, a];
-}
-
 /** The outline of the car's section: points (half width, height) from the foot up to the crown. */
 export const SECTION: [number, number][] = LEVELS.filter(({ y }) => y >= FOOT).reverse().map(({ half, y }) => [half, y]);
 

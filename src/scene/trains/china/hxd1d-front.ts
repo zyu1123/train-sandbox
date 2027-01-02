@@ -7,7 +7,7 @@ import { L, POCKET, backAt, facing, type Line, outAt, read, sided, skin } from '
 import { type Place, atEnd, papered, pipe } from './modern';
 import type { Spot } from './shaoshan';
 
-/** What the front of the HXD1D carries: lamps, wipers, sockets, hoses, and the plough. */
+/** What the front of the HXD1D carries: lamps, sockets, hoses, and the plough. */
 const CROWN = paint(RED);
 const LAMPS = { 1: ['head', 'tail'], '-1': ['rear-head', 'rear-tail'] } as const;
 
@@ -22,7 +22,6 @@ export function front(kit: Car, end: 1 | -1): void {
     lamp(head, s * 5.15, 12.03, 0.8);
     // two behind the window in the crown, which leans far back
     lamp(head, s * 0.66, 23.45, 0.5, 0.3);
-    wiper(kit, at, s);
     const rail = (points: Spot[], coat: Paint): void => { kit.add(coat, ...pipe(points, 0.24)); };
     rail([skin(at, s * 3.14, 10.29), skin(at, s * 3.2, 10.29, 0.35), skin(at, s * 6.18, 10.29, 0.35), skin(at, s * 6.24, 10.29)], PALE);
     rail([skin(at, s * 7.4, 11.9), at(0.4, 11.65, s * 7.5), at(0.36, 9.6, s * 7.55), at(0.95, 7.5, s * 7.6), at(1.4, 7.28, s * 7.4)], CROWN);
@@ -37,12 +36,6 @@ export function front(kit: Car, end: 1 | -1): void {
   pocket(kit, end, at);
   hoses(kit, at);
   plough(kit, end);
-}
-
-function wiper(kit: Car, at: Place, s: number): void {
-  const [foot, joint] = [skin(at, s * 3.5, 16.05, 0.3), skin(at, s * 0.82, 19.07, 0.3)];
-  kit.add(IRON, box(0.5, 0.4, 0.5, ...skin(at, s * 3.5, 16.05, 0.15)), bar(foot, joint, 0.18));
-  kit.add(IRON, bar(skin(at, s * 0.88, 20.45, 0.2), skin(at, s * 0.95, 17.13, 0.2), 0.2));
 }
 
 /** What is plugged in on either side of the coupler: the current for the coaches, the control lines, the brake. */

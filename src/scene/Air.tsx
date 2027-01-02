@@ -7,6 +7,7 @@ import { useDaylight } from './daylight';
 
 /** Seconds that it takes for one hour to turn into another, or for the weather to change. Where the day goes by by itself, so many go into it, and it lasts so long at each hour. */
 const [TURN, SLOWLY, LASTS] = [1.6, 14, 26];
+export const turnsIn = (): number => (useAir.getState().flows ? SLOWLY : TURN);
 
 /** Sees to it that everything looks as the season, the hour and the weather have it, and that one of them turns into the next little by little. */
 export function AirMover() {

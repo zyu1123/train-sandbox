@@ -377,7 +377,7 @@ function reverser(kit: Car, { fit, rail }: Look): void {
 }
 
 /** A wheel to be turned by hand, with four spokes, that looks this way: backwards or to the side. */
-function handwheel(kit: Assembly, color: Paint, [x, y, z]: Spot, [nx]: Spot, r: number, thick: number): void {
+export function handwheel(kit: Assembly, color: Paint, [x, y, z]: Spot, [nx]: Spot, r: number, thick: number): void {
   const spot = (a: number): Spot => (nx ? [x, y + r * Math.sin(a), z + r * Math.cos(a)] : [x + r * Math.cos(a), y + r * Math.sin(a), z]);
   kit.add(color, ...pipe(thick * 2, ...Array.from({ length: 19 }, (_, i) => spot((i * Math.PI) / 9))));
   for (let i = 0; i < 4; i++) kit.add(color, stick([x, y, z], spot((i * Math.PI) / 2 + 0.5), thick * 0.9, 6));

@@ -1,22 +1,26 @@
 import * as THREE from 'three';
-import { type TrainType, type Unit, coachIn, streamlined } from '../../data/trains';
+import { type OpenCab, type TrainType, type Unit, coachIn, isCabOpen, plainModel, streamlined } from '../../data/trains';
 import { Assembly, bar, box, rod } from '../drawing/build';
 import { DEAD_INK, INK, paint } from '../drawing/ink';
 import { type Point, SIDES, drawn, pierced } from './china/engines';
 import { backhead } from './europe/ivh';
+import { FOOTPLATES, type Footplate } from './footplates';
 import { seatsBehind } from './china/coaches';
 import { seatsOfAF } from './china/cr400af';
+import { seatsOfGlacier } from './west/switzerland/glacier-inside';
 import { SALOONS } from './europe/rheingold';
-import { Car, setCabLamp, setFire, slabUp } from './kit';
+import { CABINS, cabReach, isRound } from './driving';
+import { type Laid, laidInside } from './wipers';
+import { Car, setCabLamp, setFire, slab, slabUp } from './kit';
 
 /**
  * The places inside a train that one can look out from: the driver's cab, and
  * the saloon of a coach that has one. What is in a cab is only there while
- * somebody sits in it. The cab of the IV h is a real one. Other steam engines
- * get a back wall of the boiler, a floor and walls inside their closed cabs,
- * and look past their own boiler. All the rest get a desk with what belongs to
- * their time, and their own shell is left out meanwhile, as nobody could see
- * it from there. These desks are of no type in particular.
+ * somebody sits in it. The cabs of the IV h and the Big Boy are their own.
+ * Other steam engines get a back wall of the boiler, a floor and walls inside
+ * their closed cabs, and look past their own boiler. All the rest get a desk
+ * with what belongs to their time, and their own shell is left out meanwhile,
+ * as nobody could see it from there. These desks are of no type in particular.
  */
 
 type Spot = readonly [x: number, y: number, z: number];
@@ -85,12 +89,14 @@ interface Look {
   right?: boolean;
   /** The power is turned on with a large wheel, and not with a lever. */
   wheel?: boolean;
+  /** One seat in the middle, and a desk that goes round it: see `roundDesk`. */
+  round?: boolean;
 }
 
 const LOOKS: Record<'old' | 'new' | 'fast', Look> = {
   old: { wall: '#9fb39c', desk: '#6f8378', panel: '#55665e', rake: 0.08, back: 9.2, panes: 2, screens: false },
   new: { wall: '#c9c7bd', desk: '#5d6468', panel: '#34383b', rake: 0.22, back: 9.6, panes: 2, screens: true },
-  fast: { wall: '#cfccc2', desk: '#4b5157', panel: '#2b2f33', rake: 0.85, back: 12, panes: 1, screens: true },
+  fast: { wall: '#d6d7d3', desk: '#858a8f', panel: '#34383c', rake: 1.05, back: 12.6, panes: 1, screens: true, out: 0, round: true, glass: [0.35, 7.9, 21.3] },
 };
 
 /** Half the width inside, the floor, the lower and upper edge of the windows, and the ceiling. */
@@ -102,7 +108,7 @@ const [OUT, EYES] = [3.9, 17.7];
 function dial(kit: Assembly, x: number, y: number, r: number, points: number | null): void {
   kit.add(BLACK, rod(r * 1.14, 0.16, 'z', x, y, 0.06, 28));
   // it is lit from inside, or nobody could read it at night
-  kit.add(paint('#dcd6bd', 'lamp'), rod(r, 0.05, 'z', x, y, 0.15, 28));
+  kit.add(paint('#dcd6bd', 'dial'), rod(r, 0.05, 'z', x, y, 0.15, 28));
   for (let i = 0; i <= 10; i++) {
     const a = (225 - i * 27) * (Math.PI / 180);
     const at = (part: number): Spot => [x + r * part * Math.cos(a), y + r * part * Math.sin(a), 0.18];
@@ -116,12 +122,12 @@ function dial(kit: Assembly, x: number, y: number, r: number, points: number | n
 function screen(kit: Assembly, x: number, y: number, kind: 'speed' | 'list' | 'plan'): void {
   const [w, h] = [3.1, 2.15];
   kit.add(BLACK, box(w, h, 0.24, x, y, 0.08));
-  const lit = (color: string, u: number, v: number, wide: number, high: number, off = 0): void => void kit.add(paint(color, 'lamp'), box(wide, high, 0.04, x + u, y + v, 0.21 + off));
+  const lit = (color: string, u: number, v: number, wide: number, high: number, off = 0): void => void kit.add(paint(color, 'dial'), box(wide, high, 0.04, x + u, y + v, 0.21 + off));
   lit('#10243a', 0, 0, w - 0.3, h - 0.3);
   lit('#2f6ea8', 0, 0.78, w - 0.3, 0.2, 0.02);
   if (kind === 'speed') {
-    kit.add(paint('#9fd6ef', 'lamp'), rod(0.72, 0.04, 'z', x - 0.45, y - 0.12, 0.23, 32));
-    kit.add(paint('#10243a', 'lamp'), rod(0.64, 0.04, 'z', x - 0.45, y - 0.12, 0.245, 32));
+    kit.add(paint('#9fd6ef', 'dial'), rod(0.72, 0.04, 'z', x - 0.45, y - 0.12, 0.23, 32));
+    kit.add(paint('#10243a', 'dial'), rod(0.64, 0.04, 'z', x - 0.45, y - 0.12, 0.245, 32));
     for (const [i, color] of ['#7fe08a', '#f2d35a', '#9fd6ef'].entries()) lit(color, 0.95, 0.4 - i * 0.5, 0.5, 0.26, 0.02);
   } else if (kind === 'list') {
     for (let i = 0; i < 5; i++) {
@@ -143,11 +149,69 @@ function chair(kit: Assembly, x: number, z: number, up: number): void {
   for (const s of SIDES) kit.add(BLACK, box(2, 0.3, 0.4, x - 0.2, y + 5, z + s * 1.7));
 }
 
+/** A receiver that hangs upright on a board. */
+const telephone = (kit: Assembly, x: number): void => void kit.add(BLACK, box(0.42, 2.1, 0.3, x, 0.1, 0.2), box(0.55, 0.6, 0.5, x, 0.85, 0.22), box(0.55, 0.6, 0.5, x, -0.65, 0.22));
+
+/** How far the boards of a desk that goes round the seat are from whoever sits there, and how many degrees from one to the next. */
+const [REACH, TURN] = [6.3, 33];
+
+/**
+ * The desk of a modern fast train: five boards in an arc about the one seat in
+ * the middle, all turned towards it, with a top for the hands in front of them.
+ * Returns where the middle one is, which has the speedometer on it.
+ */
+function roundDesk(kit: Assembly, seat: number, top: ReturnType<typeof paint>, board: ReturnType<typeof paint>): THREE.Matrix4 {
+  const [high, low, lean] = [SILL + 0.25, SILL - 2.15, 0.62];
+  const edge = (r: number, deg: number): Point => {
+    const a = (deg * Math.PI) / 180;
+    return [seat + r * Math.cos(a), r * Math.sin(a)];
+  };
+  const half = TURN / 2;
+  const tall = (high - low) / Math.cos(lean);
+  const wide = 2 * REACH * Math.tan((half * Math.PI) / 180);
+  let middle = new THREE.Matrix4();
+  for (let i = -2; i <= 2; i++) {
+    const a = (i * TURN * Math.PI) / 180;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const right = new THREE.Vector3(-s, 0, c);
+    const up = new THREE.Vector3(c * Math.sin(lean), Math.cos(lean), s * Math.sin(lean));
+    const place = new THREE.Matrix4().makeBasis(right, up, right.clone().cross(up)).setPosition(seat + REACH * c, (high + low) / 2, REACH * s);
+    const on = new Assembly();
+    on.add(board, box(wide + 0.16, tall, 0.2, 0, 0, -0.12));
+    if (Math.abs(i) < 2) {
+      screen(on, 0, 0.22, i ? (i < 0 ? 'list' : 'plan') : 'speed');
+      for (let k = 0; k < 7; k++) on.add(paint(['#dfe3e0', '#dfe3e0', '#e8c24a', '#7fc98a'][(k + i + 4) % 4], k % 3 === 1 ? 'dial' : 'bare'), box(0.26, 0.17, 0.1, -1.2 + k * 0.4, -tall / 2 + 0.24, 0.02));
+    } else if (i < 0) {
+      // a telephone, switches in rows, and a gauge for the brakes, as in a CRH380A
+      telephone(on, -1.35);
+      for (let k = 0; k < 3; k++) on.add(BLACK, rod(0.24, 0.3, 'z', -0.5 + k * 0.62, 0.85, 0.12, 12)).add(STEEL, box(0.07, 0.34, 0.1, -0.5 + k * 0.62, 0.85, 0.3));
+      for (let k = 0; k < 2; k++) on.add(STEEL, box(0.3, 0.75, 0.16, -0.45 + k * 0.45, -0.45, 0.08));
+      dial(on, 1, -0.4, 0.55, 2.1);
+    } else {
+      telephone(on, -1.35);
+      screen(on, 0.55, 0.3, 'list');
+    }
+    kit.include(on, place);
+    if (!i) middle = place;
+    // the top for the hands, and the front of the desk under it, which leaves room for the knees in the middle
+    const [from, to] = [(i - 0.5) * TURN, (i + 0.5) * TURN];
+    const inner = i ? 3.7 : 4.5;
+    kit.add(top, slab([edge(inner, to), edge(REACH + 0.2, to), edge(REACH + 0.2, from), edge(inner, from)], low - 0.5, low - 0.12));
+    const front = i ? 4.2 : 6.2;
+    kit.add(top, slab([edge(front, to), edge(front + 0.5, to), edge(front + 0.5, from), edge(front, from)], FLOOR, low - 0.5));
+  }
+  return middle;
+}
+
+/** The wipers on a windscreen whose panes go from `within` to `wide`, and which is so tall. */
+type Wipe = (panes: Point, tall: number) => Omit<Laid, 'from'>[];
+
 /** The cab of anything without a boiler. Its windscreen stands at `front`, and all of it `up` higher than usual. */
-function desk(look: Look, front: number, up: number, bare: boolean, eyes?: number): Cab {
+function desk(look: Look, front: number, up: number, bare: boolean, wipers: Wipe = () => []): Cab {
   const { rake, back, panes, screens, half: HALF = USUAL, glass: [within, wide, HEAD] = [0.35, HALF - 0.9, BROW], out = OUT, right = false } = look;
+  const { round } = look;
   const TOP = HEAD + CEILING - BROW;
-  const level = eyes ?? (HEAD < BROW ? (SILL + HEAD) / 2 : EYES);
+  const level = HEAD < BROW ? (SILL + HEAD) / 2 : EYES;
   const kit = new Car();
   const [wall, top, board] = [paint(look.wall, 'bare'), paint(look.desk, 'bare'), paint(look.panel, 'bare')];
   const behind = -back - 5.5;
@@ -161,6 +225,12 @@ function desk(look: Look, front: number, up: number, bare: boolean, eyes?: numbe
     return g;
   };
   kit.add(wall, shear(drawn([[-HALF, FLOOR], [HALF, FLOOR], [HALF, TOP], [-HALF, TOP]], -0.2, 0.2, holes.map((hole) => [...hole].reverse()))));
+  if (round) {
+    // one large dark pane in a black frame
+    const edge = [...opening(-wide - 0.55, wide + 0.55, SILL - 0.5, HEAD + 0.6, 1.5)];
+    kit.add(BLACK, shear(drawn(edge, -0.34, -0.2, [[...holes[0]].reverse()])));
+    kit.lens('glass', shear(drawn([...holes[0]], 0.1, 0.14, [])));
+  }
   const ahead = glass(HEAD) - 3;
   for (const s of SIDES) {
     const outline: Point[] = [[behind, FLOOR], [glass(FLOOR), FLOOR], [glass(TOP), TOP], [behind, TOP]];
@@ -172,17 +242,26 @@ function desk(look: Look, front: number, up: number, bare: boolean, eyes?: numbe
   kit.add(board, box(0.2, 11, 4, behind + 0.2, FLOOR + 5.5, 0), box(1.2, 0.7, 2 * HALF - 1, glass(HEAD) - 0.9, HEAD + 0.5, 0)); // a door, and the blinds rolled up
   // The desk: a shelf under the windscreen, a board that leans towards the driver, and a top for the hands.
   const [far, high, near, low] = [-1.5, SILL + 0.1, -3.3, SILL - 1.9];
-  kit.add(top, slabUp([[near - 2, FLOOR], [3, FLOOR], [3, SILL - 0.35], [far, SILL - 0.35], [near, low], [near - 2.2, low - 0.25], [near - 2.2, low - 0.8], [near - 2, low - 0.9]], HALF - 0.2));
-  kit.add(board, slabUp([[far + 0.5, SILL - 0.4], [far, high], [near, low], [near + 0.5, low - 0.2]], HALF - 0.6));
+  if (!round) kit.add(top, slabUp([[near - 2, FLOOR], [3, FLOOR], [3, SILL - 0.35], [far, SILL - 0.35], [near, low], [near - 2.2, low - 0.25], [near - 2.2, low - 0.8], [near - 2, low - 0.9]], HALF - 0.2));
+  if (!round) kit.add(board, slabUp([[far + 0.5, SILL - 0.4], [far, high], [near, low], [near + 0.5, low - 0.2]], HALF - 0.6));
   // what is on the board, drawn upright and then leaned against it. Its x runs to the driver's right
   const on = new Assembly();
   const slope = new THREE.Vector3(far - near, high - low, 0);
   const tall = slope.length();
   slope.normalize();
   const middle = new THREE.Vector3((far + near) / 2, (high + low) / 2, -OUT);
-  const place = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), slope, new THREE.Vector3(-slope.y, slope.x, 0)).setPosition(middle);
-  const speedAt: Point = screens ? [-0.45, -0.12] : [-0.95, 0.05];
-  if (screens) {
+  let place = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), slope, new THREE.Vector3(-slope.y, slope.x, 0)).setPosition(middle);
+  const speedAt: Point = round ? [-0.45, 0.1] : screens ? [-0.45, -0.12] : [-0.95, 0.05];
+  if (round) {
+    place = roundDesk(kit, -back + 0.5, top, board);
+    // behind the boards it is flat and black up to the windscreen, or that would be full of it
+    const r = REACH + 1;
+    const behindBoards = Array.from({ length: 9 }, (_, i): Point => {
+      const a = ((80 - i * 20) * Math.PI) / 180;
+      return [-back + 0.5 + r * Math.cos(a), r * Math.sin(a)];
+    });
+    kit.add(board, slab([...behindBoards.reverse(), [-back + 1.6, HALF - 0.2], [0.3, HALF - 0.2], [0.3, -HALF + 0.2], [-back + 1.6, -HALF + 0.2]], SILL - 0.7, SILL - 0.5));
+  } else if (screens) {
     screen(on, 0, 0, 'speed');
     screen(on, -3.25, 0, 'list');
     screen(on, 3.3, 0, 'plan');
@@ -193,8 +272,8 @@ function desk(look: Look, front: number, up: number, bare: boolean, eyes?: numbe
     for (const [i, x] of [-3.1, 1.1, 2.75].entries()) dial(on, x, 0.12, 0.72, 2.9 - i * 0.55);
     for (const [i, x] of [5.3, 6.6, 7.9].entries()) dial(on, x, 0.25, 0.52, 2.2 - i * 0.3);
   }
-  for (let i = 0; i < 9; i++) on.add(paint(['#e8c24a', '#d8493b', '#7fc98a'][i % 3], i % 4 === 1 ? 'lamp' : 'bare'), rod(0.13, 0.16, 'z', 4.9 + i * 0.42, -tall / 2 + 0.28, 0.1, 10));
-  kit.include(on, place);
+  if (!round) for (let i = 0; i < 9; i++) on.add(paint(['#e8c24a', '#d8493b', '#7fc98a'][i % 3], i % 4 === 1 ? 'dial' : 'bare'), rod(0.13, 0.16, 'z', 4.9 + i * 0.42, -tall / 2 + 0.28, 0.1, 10));
+  if (!round) kit.include(on, place);
   // the lever for the power on the left, that for the brake on the right, and a row of switches
   const handle = (z: number, lean: number, knob: typeof RED): void => {
     const foot: Spot = [near - 1, low - 0.05, z];
@@ -207,35 +286,55 @@ function desk(look: Look, front: number, up: number, bare: boolean, eyes?: numbe
     kit.add(BLACK, rod(0.5, 1.7, 'y', x, y - 0.8, z, 14));
     kit.add(STEEL, new THREE.TorusGeometry(1.6, 0.17, 8, 30).rotateX(Math.PI / 2).translate(x, y, z), rod(0.34, 0.3, 'y', x, y, z, 12), ...[0, 1, 2, 3].map((i) => rod(0.12, 1.5, 'x', 0.8, 0, 0, 6).rotateY((i * Math.PI) / 2).translate(x, y, z)));
     kit.add(BLACK, rod(0.2, 0.7, 'y', x + 1.5, y + 0.4, z, 10));
-  } else handle(-OUT - 2.3, 0.35, BLACK);
-  handle(-OUT + 2.5, -0.3, RED);
-  for (let i = 0; i < 5; i++) kit.add(STEEL, rod(0.1, 0.4, 'y', near - 1.1, low + 0.05, -OUT - 0.9 + i * 0.42, 8));
-  kit.add(paint('#f2efe2', 'bare'), box(1.3, 0.05, 1.7, near - 1.1, low - 0.1, 0.9)); // the timetable
-  kit.add(BLACK, box(0.5, 1.9, 0.6, -back + 3.4, SILL - 1.3, -HALF + 0.6)); // a telephone
-  chair(kit, -back - 0.2, OUT, 0);
+  } else if (!round) handle(-OUT - 2.3, 0.35, BLACK);
+  if (!round) handle(-OUT + 2.5, -0.3, RED);
+  if (!round) for (let i = 0; i < 5; i++) kit.add(STEEL, rod(0.1, 0.4, 'y', near - 1.1, low + 0.05, -OUT - 0.9 + i * 0.42, 8));
+  if (round) {
+    // a lever with a bar across it by the right hand, a small one beside that, and a flat knob by the left
+    const y = SILL - 2.27;
+    const [right, small, left]: Spot[] = [[-back + 4.9, y, 2.5], [-back + 4.3, y, 3.9], [-back + 4.9, y, -2.5]];
+    kit.add(STEEL, rod(0.75, 0.08, 'y', right[0], y + 0.04, right[2], 20), bar(right, [right[0] + 0.1, y + 1.1, right[2]], 0.22)).add(BLACK, rod(0.17, 1.3, 'z', right[0] + 0.1, y + 1.15, right[2], 12));
+    kit.add(STEEL, rod(0.55, 0.08, 'y', small[0], y + 0.04, small[2], 18), rod(0.09, 0.7, 'y', small[0], y + 0.4, small[2], 8)).add(BLACK, rod(0.24, 0.3, 'y', small[0], y + 0.8, small[2], 12));
+    kit.add(STEEL, rod(0.7, 0.22, 'y', left[0], y + 0.1, left[2], 20)).add(BLACK, box(1, 0.2, 0.3, left[0], y + 0.3, left[2]));
+    for (const [i, colour] of [RED, paint('#4f9a5e', 'bare'), BLACK, BLACK].entries()) kit.add(colour, rod(0.17, 0.3, 'y', -back + 3 + (i % 2) * 0.55, y + 0.12, -4.1 - Math.floor(i / 2) * 0.55, 10));
+    // and one more seat behind, for somebody who comes along
+    chair(kit, -back - 4, 4.6, 0);
+  } else {
+    kit.add(paint('#f2efe2', 'bare'), box(1.3, 0.05, 1.7, near - 1.1, low - 0.1, 0.9)); // the timetable
+    kit.add(BLACK, box(0.5, 1.9, 0.6, -back + 3.4, SILL - 1.3, -HALF + 0.6)); // a telephone
+    chair(kit, -back - 0.2, OUT, 0);
+  }
   // a lamp under the ceiling, behind the driver's head
   kit.add(BLACK, rod(1.05, 0.2, 'y', -back - 1, TOP - 0.22, 0, 24)).lens('cab', rod(0.85, 0.16, 'y', -back - 1, TOP - 0.36, 0, 24));
   const inside = new THREE.Group().add(kit.body());
   inside.userData.aboard = true;
-  // the hand of the speedometer
-  // a wiper for each pane turns about its foot below the glass, on the outside of it
+  // the same wipers as outside, where they are on the outside of this glass
   const normal = new THREE.Vector3(1, rake, 0).normalize();
-  const towards = ([y, z]: Point, over: number): THREE.Vector3 => new THREE.Vector3(glass(y), y, z).addScaledVector(normal, over);
-  for (const s of SIDES) {
-    const [root, knee, from, to, sweep]: [Point, Point, Point, Point, number] = panes === 2
-      ? [[SILL - 0.2, s * 4.4], [SILL + 1.9, s * 2.5], [SILL + 0.5, s * 3.6], [SILL + 4.1, s * 0.7], s * 1.45]
-      : [[SILL - 0.3, s * 4.9], [SILL + 0.5, s * 2.4], [SILL + 0.3, s * 4.1], [SILL + 0.9, s * 0.2], s * 1.5];
-    const foot = towards(root, 0.45);
-    const line = (a: Point, b: Point, thick: number, over: number): THREE.BufferGeometry => {
-      const [p, q] = [towards(a, over).sub(foot), towards(b, over).sub(foot)];
-      return bar(p.toArray(), q.toArray(), thick);
+  const rise = Math.hypot(1, rake);
+  for (const { foot, knee, blade, upright, by } of wipers([panes === 2 ? within : 0, wide], (HEAD - SILL) * rise)) {
+    const on = ([a, up]: readonly [number, number], over: number): THREE.Vector3 => {
+      const y = SILL + up / rise;
+      return new THREE.Vector3(glass(y), y, right ? -a : a).addScaledVector(normal, over);
     };
-    const wiper = new Assembly().add(BLACK, line(root, knee, 0.16, 0.45), line(from, to, 0.12, 0.34)).mesh();
-    wiper.name = 'wiper';
-    wiper.position.copy(foot);
-    wiper.userData.turn = [...normal.toArray(), sweep];
-    inside.add(wiper);
+    const put = (name: string, origin: THREE.Vector3, turn: number[], ...solids: [THREE.Vector3, THREE.Vector3, number][]): void => {
+      const wiper = new Assembly().add(BLACK, ...solids.map(([p, q, thick]) => bar(p.clone().sub(origin).toArray(), q.clone().sub(origin).toArray(), thick))).mesh();
+      wiper.name = name;
+      wiper.position.copy(origin);
+      wiper.userData.turn = turn;
+      inside.add(wiper);
+    };
+    const [root, hold, ...tips] = [on(foot, 0.45), on(knee, 0.45), on(blade[0], 0.34), on(blade[1], 0.34)];
+    const turn = [...normal.toArray(), right ? by : -by];
+    const strip: [THREE.Vector3, THREE.Vector3, number] = [tips[0], tips[1], 0.12];
+    const arm: [THREE.Vector3, THREE.Vector3, number] = [root, hold, 0.16];
+    if (!upright) {
+      put('wiper', root, turn, arm, strip, [hold, tips[0].clone().lerp(tips[1], 0.5), 0.14]);
+      continue;
+    }
+    put('wiper', root, turn, arm);
+    put('wiper-blade', hold, [...turn, ...hold.clone().sub(root).toArray()], strip);
   }
+  // the hand of the speedometer
   const pointer = new Assembly().add(RED, bar([0, 0, 0], [(screens ? 0.56 : 0.7), 0, 0], 0.09));
   const hand = new THREE.Group().add(pointer.mesh());
   const holder = new THREE.Group().add(hand);
@@ -244,45 +343,11 @@ function desk(look: Look, front: number, up: number, bare: boolean, eyes?: numbe
   inside.position.set(front, up, 0);
   // whoever drives on the right has all of it the other way round
   if (right) inside.scale.z = -1;
-  return { inside, hand, bare, seats: (right ? [out, -out] : [-out, out]).map((z): Spot => [front - back, level + up, z]), lean: 2.5, pitch: -0.13 };
+  return { inside, hand, bare, seats: round ? [[front - back, level + up + 0.3, 0], [front - back - 3.6, level + up + 0.6, 4.6]] : (right ? [out, -out] : [-out, out]).map((z): Spot => [front - back, level + up, z]), lean: 2.5, pitch: round ? -0.2 : -0.13 };
 }
 
 // ---------------------------------------------------------------------------
 // Steam engines
-
-interface Footplate {
-  /** The front and the rear wall, half the width, the floor and the eaves. */
-  front: number;
-  rear: number;
-  half: number;
-  floor: number;
-  eaves: number;
-  /** The boiler: its axis and how thick it is. */
-  axis: number;
-  r: number;
-  /** The windows in front, from side to side and from bottom to top, and the one in either side wall. */
-  ahead: readonly [z0: number, z1: number, y0: number, y1: number];
-  beside: readonly [x0: number, x1: number, y0: number, y1: number];
-  /** The driver is on the right. */
-  right?: boolean;
-  wall?: string;
-  /** Its own front wall is closed, and it is left out with everything else of the engine: what one sees past it is a boiler so long, and the boards beside that, so wide and so high. */
-  long?: number;
-  board?: readonly [half: number, y: number];
-  colour?: string;
-}
-
-const FOOTPLATES: Record<string, Footplate> = {
-  qj: { front: -36.47, rear: -52, half: 9.8, floor: 12.5, eaves: 23.7, axis: 19.35, r: 6.9, ahead: [7.35, 9.45, 17.9, 22.9], beside: [-49.5, -40.5, 17.4, 22.4] },
-  rm: { front: -30.39, rear: -42, half: 9.45, floor: 12, eaves: 22.8, axis: 18.17, r: 6.35, ahead: [6.6, 8.8, 18, 21.8], beside: [-40.5, -33, 17.4, 21.8] },
-  d51: { front: -30.1, rear: -40.5, half: 9, floor: 11.4, eaves: 21.4, axis: 16.95, r: 5.4, ahead: [5.9, 8.5, 16.6, 20.6], beside: [-38.2, -32.1, 16.6, 20.9] },
-  a3: { front: -32.7, rear: -44.4, half: 8.3, floor: 9.4, eaves: 22.4, axis: 18.9, r: 6.7, ahead: [6.35, 7.9, 20, 22.5], beside: [-41.05, -33.95, 17.8, 21.85], wall: '#6f9a55', long: 74, board: [9.1, 13.1] },
-  a4: { front: -31.9, rear: -43.8, half: 9.2, floor: 9.4, eaves: 22.6, axis: 18.9, r: 6.9, ahead: [7, 8.85, 20, 22.6], beside: [-40.3, -32.8, 17.6, 21.5], wall: '#4b6d9c', long: 62, board: [9.2, 12.4] },
-  j3a: { front: -39.45, rear: -50.25, half: 9.75, floor: 11.8, eaves: 22.9, axis: 19.5, r: 7.1, ahead: [7.8, 9.4, 17.6, 20.5], beside: [-49.15, -42.25, 17.2, 21.3], right: true, wall: '#5f7a68', long: 84, board: [9.9, 16.9] },
-  gs4: { front: -45.15, rear: -58.55, half: 10, floor: 13.3, eaves: 25.2, axis: 19.9, r: 7.4, ahead: [7.9, 9.5, 20.6, 24], beside: [-55.65, -49.95, 18.8, 23.2], right: true, wall: '#5f7a68', long: 92, board: [10.1, 17.8], colour: '#3c3b39' },
-  bigboy: { front: -52.45, rear: -67.55, half: 10.3, floor: 15.9, eaves: 25.3, axis: 21.9, r: 7.6, ahead: [8, 9.8, 21.7, 24.6], beside: [-65.8, -56.35, 19.9, 24.4], right: true, wall: '#5f7a68', long: 116, board: [10, 17.6] },
-  c62: { front: -32.6, rear: -46, half: 9.2, floor: 11, eaves: 22.9, axis: 17.5, r: 6.3, ahead: [6.95, 8.75, 18.2, 21.4], beside: [-40.3, -33.7, 17.4, 21.8] },
-};
 
 function footplate({ front, rear, half, floor, eaves, axis, r, ahead: [z0, z1, y0, y1], beside, right = false, wall: colour = '#86a08a', long, board, colour: skin }: Footplate, body: string): Cab {
   const kit = new Car();
@@ -358,23 +423,10 @@ const AFTER: Record<string, { front: number; up: number; look: Look; closed?: tr
   gg1: { front: 30.6, up: 5.9, closed: true, look: { wall: '#8fa08c', desk: '#4f5d52', panel: '#36423a', rake: 0.5, back: 7.2, panes: 2, screens: false, glass: [6.3, 9, 18.8], half: 9.6, out: 7.4, right: true } },
   croc: { front: 19.3, up: 3.8, vehicle: 1, look: { wall: '#9aa48d', desk: '#5d5348', panel: '#3b3630', rake: 0, back: 8.6, panes: 2, screens: false, glass: [1.8, 5.6, 17.9], half: 8.6, wheel: true } },
 };
-/** In which vehicle the cab of a steam engine is, if that is not the first. */
-const ABOVE: Record<string, number> = { bigboy: 1 };
 
-/** How far the cab of an engine reaches back from its front, as far as its windows tell. */
-const DEEP: Record<string, number> = { ss8: 20, ss9: 24, hxd1: 16, hxd3d: 16, df4b: 12.2, df4bk: 12.2 };
-
-/** From where to where along an engine there is light when the lamp in its cab is on, or null if that is a real one behind real windows. */
-export function cabSpan(type: TrainType, { length, model }: Unit): readonly [from: number, to: number] | null {
-  const { id } = type;
-  if (id === 'ivh' || (id === 'croc' && model !== 'engine-cab') || (id === 'bigboy' && model !== 'engine')) return null;
-  if (id === 'croc') return [-16, 16];
-  if (id === 'dd51' || id === 'hokutosei') return [-13, 13];
-  const plate = FOOTPLATES[id === 'tsubame' ? 'c62' : id];
-  const after = AFTER[id];
-  if (after) return [after.front - 16, after.front + 6];
-  return plate ? [plate.rear - 1, plate.front + 2] : [length / 2 - (DEEP[id] ?? 14), length / 2 + 2];
-}
+/** From where to where along a vehicle there is light when the lamp in its cab is on, or null if that is a real one behind real windows. */
+export const cabSpan = (type: TrainType, { length }: Unit): readonly [from: number, to: number] | null =>
+  !isCabOpen(type) ? null : cabReach(type.id, length);
 
 /** Light the lamp in a cab that somebody sits in, or put it out, and the same for its instruments, which are on as long as the train is in `use`. */
 export function lightCab({ inside }: Cab, on: boolean, use: boolean): void {
@@ -386,24 +438,27 @@ export function lightCab({ inside }: Cab, on: boolean, use: boolean): void {
 
 const made = new Map<string, Cab>();
 
-function make(type: TrainType, unit: Unit): Cab {
+function make(type: TrainType, unit: Unit, liveryId: string): Cab {
   const { id, since } = type;
+  const wipers: Wipe = (panes, tall) => laidInside(id, plainModel(unit.model), liveryId, panes, tall);
+  const panes = (CABINS[id as OpenCab]?.pane[0] ?? 0) < 0.15 ? 1 : 2;
   if (id === 'ivh') return { inside: null, bare: false, seats: [[-39.6, 19.3, 6.9], [-39.6, 19.3, -6.9]], lean: 5, pitch: -0.08, yaw: -0.3 };
-  if (id === 'tsubame') return make({ ...type, id: 'c62' }, unit);
-  if (id in FOOTPLATES) return { ...footplate(FOOTPLATES[id], type.liveries[0].body), vehicle: ABOVE[id] };
+  if (id === 'bigboy') return { inside: null, bare: false, vehicle: 1, seats: [[-59.7, 23, 7.9], [-59.7, 23, -7.9]], lean: 5, pitch: -0.06, yaw: -0.3 };
+  if (id === 'tsubame') return make({ ...type, id: 'c62' }, unit, liveryId);
+  if (id in FOOTPLATES) return footplate(FOOTPLATES[id], type.liveries[0].body);
   // The cab of a DD51 is in the middle and looks over the bonnet, which runs right through it: the desk stands on top of that.
-  if (id === 'dd51' || id === 'hokutosei') return desk({ ...LOOKS.old, back: 8.2, half: 8.4, glass: [0.35, 7.5, 17.8] }, 12.8, 5.9, false);
+  if (id === 'dd51' || id === 'hokutosei') return desk({ ...LOOKS.old, back: 8.2, half: 8.4, glass: [0.35, 7.5, 17.8] }, 12.8, 5.9, false, wipers);
   const after = AFTER[id];
-  if (after) return { ...desk(after.look, after.front, after.up, !after.closed), vehicle: after.vehicle };
+  if (after) return { ...desk(after.look, after.front, after.up, !after.closed, wipers), vehicle: after.vehicle };
   const { up = 0, set = streamlined(type) ? 26 : 3.5 } = OWN[id] ?? {};
-  // the first fast ones had dials as well
-  return desk(streamlined(type) ? { ...LOOKS.fast, screens: since > 1995 } : since < 1994 ? LOOKS.old : LOOKS.new, unit.length / 2 - set, up, true);
+  return desk({ ...(streamlined(type) ? (isRound(type) ? LOOKS.fast : { ...LOOKS.fast, screens: false, out: OUT, round: false }) : since < 1994 ? LOOKS.old : LOOKS.new), panes }, unit.length / 2 - set, up, true, wipers);
 }
 
 /** The driver's cab of a type of train, in the vehicle at its front. */
-export function cabOf(type: TrainType, unit: Unit): Cab {
-  let cab = made.get(type.id);
-  if (!cab) made.set(type.id, (cab = make(type, unit)));
+export function cabOf(type: TrainType, unit: Unit, liveryId = ''): Cab {
+  const key = `${type.id}:${liveryId}`;
+  let cab = made.get(key);
+  if (!cab) made.set(key, (cab = make(type, unit, liveryId)));
   return cab;
 }
 
@@ -412,6 +467,6 @@ export function saloonOf(type: TrainType, units: readonly Unit[], wanted = -1): 
   const vehicle = coachIn(type, units, wanted);
   if (vehicle < 0) return null;
   const { model } = units[vehicle];
-  const room = seatsBehind(model) ?? (type.id === 'cr400af' ? seatsOfAF(model) : SALOONS[model]);
+  const room = seatsBehind(model) ?? (type.id === 'cr400af' ? seatsOfAF(model) : type.id === 'glacier' ? seatsOfGlacier(model) : SALOONS[model]);
   return room ? { vehicle, room } : null;
 }

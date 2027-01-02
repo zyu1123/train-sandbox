@@ -1,5 +1,6 @@
 import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { turnsIn } from '../Air';
 import * as THREE from 'three';
 import { type Train, type TrainSpec, powerOf, sim, unitsOf } from '../../app/fleet';
 import { runSim } from '../../app/sim';
@@ -12,7 +13,7 @@ import { Ride } from '../../core/motion';
 import { type Motion, STILL } from '../../core/moving';
 import { getDef } from '../../core/pieces';
 import { type CarPose, type TrainState, carPoses, trainFits } from '../../core/train';
-import { type Extra, type TrainType, type Unit, mannerOf, trainType } from '../../data/trains';
+import { type Extra, type TrainType, type Unit, mannerOf, streamlined, trainType } from '../../data/trains';
 import { CLICK_SLOP } from '../crowds';
 import { TRACK, placeAt } from '../drawing/look';
 import { usePace } from '../drawing/pacing';
@@ -159,7 +160,16 @@ function TrainView({ train: { id, spec, direction, dark = LIT }, smoke }: { trai
 
   // somebody who sits in one of its coaches wants to see what is in there
   const isSatIn = useStore((s) => s.seat === 'saloon' && s.chosen === id);
-  const thrifty = usePace((s) => s.thrifty) && !isSatIn;
+  // and by day nobody sees in through the tinted panes of a fast one, once it is day
+  const isDay = useAir(({ hour }) => hour === 'dawn' || hour === 'day');
+  const [wasDay, setWasDay] = useState(isDay);
+  useEffect(() => {
+    if (!isDay) return setWasDay(false);
+    const timer = setTimeout(() => setWasDay(true), turnsIn() * 1000 + 400);
+    return () => clearTimeout(timer);
+  }, [isDay]);
+  const isHidden = isDay && wasDay && streamlined(trainType(spec.type));
+  const thrifty = (usePace((s) => s.thrifty) || isHidden) && !isSatIn;
 
   // some of its cars may have to be made first, and for as long as that takes the train stays as it was, unless it is on another table now
   useLayoutEffect(() => {

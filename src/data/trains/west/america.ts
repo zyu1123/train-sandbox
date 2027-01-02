@@ -96,6 +96,7 @@ export const AMERICA: TrainType[] = [
     gap: 2.4,
     cars: { min: 4, max: 4 + MOST_WAGONS, usual: 13 },
     liveries: [{ id: '4014', name: '大男孩 4014', body: '#4b4844', number: 4014 }],
+    extras: ['fire', 'cab', 'gear', 'folk'],
     ...hauling(BIG_BOY, 2.4, US_WAGONS, US_MAKE_UPS),
   },
   {

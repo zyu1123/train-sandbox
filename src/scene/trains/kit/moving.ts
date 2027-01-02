@@ -47,7 +47,7 @@ export class Arm {
   private readonly at: Record<string, { mesh: THREE.Mesh; from: THREE.Vector3; turn: readonly number[] }> = {};
 
   constructor(readonly way: Way, meshes: readonly THREE.Mesh[]) {
-    for (const mesh of meshes) this.at[mesh.name.split('-')[2]] = { mesh, from: mesh.position.clone(), turn: (mesh.userData.turn ?? []) as number[] };
+    for (const mesh of meshes) this.at[mesh.name.split('-')[2].replace('2', '')] = { mesh, from: mesh.position.clone(), turn: (mesh.userData.turn ?? []) as number[] };
   }
 
   /** Bring it into the position that is so much of the way up. */
@@ -77,10 +77,10 @@ export class Arm {
 
 /** All the pantographs on these bodies that can move. */
 export const armsOn = (bodies: readonly THREE.Object3D[]): Arm[] =>
-  bodies.flatMap(({ children }) => (['ahead', 'back'] as const).flatMap((way) => {
-    const meshes = children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name.startsWith(`arm-${way}-`));
+  bodies.flatMap(({ children }) => (['ahead', 'back'] as const).flatMap((way) => [false, true].flatMap((second) => {
+    const meshes = children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name.startsWith(`arm-${way}-`) && child.name.endsWith('2') === second);
     return meshes.length ? [new Arm(way, meshes)] : [];
-  }));
+  })));
 
 /** Seconds that one takes to come up, and to go down. */
 const [UP, DOWN] = [1.3, 1.3];

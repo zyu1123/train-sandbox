@@ -49,7 +49,7 @@ const METRO_BOGIE: BogieStyle = { base: 15.6, wheel: 2.66, frame: 'slim' };
 
 for (const { name, lamps, old } of ROOMS) lampsOfRoom(name, lamps, old ? { hue: '#ffd093', each: 0.9 } : { hue: '#e4efff', each: 0.96 });
 
-for (const { name, lamps } of ROOMS_AF) lampsOfRoom(name, lamps, { hue: '#eef3ff', each: 0.9 });
+for (const { name, lamps } of ROOMS_AF) lampsOfRoom(name, lamps, { hue: '#ffe9c4', each: 0.9 });
 
 /** What is behind the windows of these is only drawn. */
 const DRAWN = '-drawn';

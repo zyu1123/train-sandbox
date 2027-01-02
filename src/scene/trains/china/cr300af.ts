@@ -232,7 +232,7 @@ export function joint(hull: Hull, line: Line, wide: number): THREE.BufferGeometr
 function face(kit: Car, hull: Hull, open: boolean): void {
   const up = (points: Line, by: number) => over(hull.onTop(points), by);
   railwayBadge(kit, hull, 6.65, 0.75, '#c07a3e');
-  const [black, rubber] = [paint('#171b1f'), paint('#2a2d30', 'bare')];
+  const rubber = paint('#2a2d30', 'bare');
   // what meets along a line has the same points there, so that nothing lies over anything else
   const parts: ReadonlyArray<readonly [colour: string, line: Line]> = [
     [MASK_GREY, between(MASK, [...RIM, ...FIELD_END.slice(1)])],
@@ -260,15 +260,6 @@ function face(kit: Car, hull: Hull, open: boolean): void {
   }
   // the cover over the coupler opens down the middle
   if (!open) kit.add(paint('#5b6f86', 'bare'), joint(hull, [[0, 9.65], [0, 8.6], [0, 7.4], [0, 6.5], [0, 5.55], [0, 4.6], [0, 3.7]], 0.09));
-  // two arms side by side, whose feet are in the middle, hold the wiper's blade along the edge of the glass
-  const above = (d: number, a: number, by: number): [number, number, number] => hull.crown(d, a, by).toArray();
-  const thin = (points: ReadonlyArray<readonly [number, number, number]>, wide: number): void => {
-    points.slice(1).forEach((q, i) => kit.add(black, bar(above(...points[i]), above(...q), wide)));
-  };
-  thin([[9.8, 0.3, 0.2], [11.5, -1.6, 0.5], [13.4, -2.75, 0.5], [15.6, -3.35, 0.45]], 0.13);
-  thin([[9.8, -0.05, 0.2], [11.5, -1.95, 0.5], [13.2, -2.98, 0.5], [14.9, -3.3, 0.45]], 0.13);
-  thin([[11.7, -2.7, 0.25], [15.3, -3.4, 0.4], [18.4, -4.05, 0.25]], 0.18);
-  kit.add(black, rod(0.42, 0.5, 'y', ...above(9.75, 0.12, 0.08), 12));
   // the plough under the nose, and what holds it
   const plate = (half: Line, y0: number, y1: number) => slab(twin(half).map(([d, a]) => [CAB / 2 - d, a] as const), y0, y1);
   kit.add(paint('#7d8080'), plate(curve([[27, 6.6], [22, 6.2], [17.5, 5.75], [13.5, 5.15], [10.7, 4.2], [8.6, 3.1], [7.1, 1.75], [6.5, 0]], 3), 0.9, 2.05));

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { Livery } from '../../../../../data/trains';
-import { bar, box, facePolygon, pipe, shade } from '../../../../drawing/build';
+import { box, facePolygon, pipe, shade } from '../../../../drawing/build';
 import { paint } from '../../../../drawing/ink';
 import { Car, M, type Outline, bothSides, laidOn, loft, oval, slab, slabUp, tapered, twin } from '../../../kit';
 import type { Stock } from '../../../stock';
@@ -55,9 +55,7 @@ function front(kit: Car): void {
     const lamp = ([a, h]: readonly [number, number], r: number, by: number): THREE.BufferGeometry => onNose(oval(-s * a, h, r, r, 24), by);
     kit.lens('head', lamp(LAMPS.head, LAMPS.glass, 0.07)).lens('tail', lamp(LAMPS.tail, LAMPS.glass, 0.07), true);
     kit.add(glass, onSide(RECESS, s, 0.06)).lens('head', onSide(oval(6.1, 6.6, 0.68, 0.62, 18), s, 0.14));
-    // the wipers, and the rails over the screens that keep the rain off them
-    const spot = (a: number, h: number, by: number): Spot => raised(ahead(s * a, h), by);
-    kit.add(BLACK, bar(spot(2.6, 16.45, 0.1), spot(5, 19.2, 0.3), 0.2), bar(spot(3.1, 16.45, 0.1), spot(5.05, 18.8, 0.3), 0.12), bar(spot(5.4, 17.2, 0.18), spot(4.7, 20.6, 0.18), 0.16));
+    // the rails over the screens that keep the rain off them
     kit.add(paint('#6d7a83'), ...pipe([16.4, 18.6, 20.8, 23].map((d) => raised(above(d, s * (5.95 + 0.038 * (d - 16.4))), 0.05)), 0.18));
   }
 }

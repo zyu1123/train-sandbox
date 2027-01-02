@@ -1,19 +1,8 @@
-import type { Mode, Tape } from '../tape';
+import type { Mode } from '../tape';
 import { type Recipe, sized } from './recipe';
 
 /** Wheels on rails: one axle at a time, as it runs over a gap. */
 
-/** What a rail on its sleepers answers to a blow. Most of it lies between 250 and 1500 Hz, and it is over at once. */
-const RAIL: Mode[] = [
-  [196, 0.026, 0.3],
-  [302, 0.034, 0.85],
-  [398, 0.032, 1],
-  [512, 0.028, 0.95],
-  [745, 0.022, 0.65],
-  [1070, 0.017, 0.5],
-  [1420, 0.013, 0.42],
-  [2280, 0.009, 0.32],
-];
 /** The ground under it, which is rather felt than heard. */
 const GROUND: Mode[] = [[62, 0.045, 0.8], [94, 0.035, 0.6]];
 /** The plates and beams of a steel bridge go on ringing, and the space between them booms. */
@@ -35,16 +24,29 @@ const FROG: Mode[] = [
   [4100, 0.008, 0.2],
 ];
 
-const blow = (t: Tape, gain: number, sharp = 1): Tape =>
-  t.burst(0, [300, 2900], { rise: 0.002, hold: 0.004, fall: 0.014 }, 0.36 * gain).burst(0.001, [2200, 7500], { fall: 0.004 }, 0.1 * gain * sharp);
+/** The wheel drops on the end of the next rail: a short knock, all of it tone. Noise in it would crackle, as there are many of them one after the other. */
+const KNOCK: Mode[] = [
+  [176, 0.022, 0.55],
+  [268, 0.02, 0.6],
+  [410, 0.016, 0.5],
+  [760, 0.012, 0.4],
+];
+/** What makes it crisp: the head of the rail itself rings, high and clear, and is quiet again at once. */
+const RING: Mode[] = [
+  [1460, 0.016, 0.7],
+  [2240, 0.019, 1],
+  [3170, 0.015, 0.75],
+  [4380, 0.01, 0.45],
+  [5900, 0.006, 0.2],
+];
 
 export const RAIL_SOUNDS = {
   /** Over a joint. */
-  joint: { seconds: 0.3, takes: 8, make: (t) => void blow(t, 1).ring(0, sized(t, RAIL, 1, 0.09), 0.3).ring(0, sized(t, GROUND), 0.14) },
+  joint: { seconds: 0.34, takes: 6, make: (t) => void t.ring(0, sized(t, KNOCK, 1, 0.03), 0.3).ring(0, sized(t, RING, 1, 0.02), 0.17).ring(0, sized(t, GROUND), 0.07) },
   /** Over the frog of a turnout, or another track: a harder blow, on more iron. */
-  frog: { seconds: 0.3, takes: 6, make: (t) => void blow(t, 1.05, 2.2).ring(0, sized(t, RAIL, 0.94, 0.09), 0.26).ring(0, sized(t, FROG, 1, 0.07), 0.2).ring(0, sized(t, GROUND), 0.13) },
+  frog: { seconds: 0.34, takes: 6, make: (t) => void t.ring(0, sized(t, KNOCK, 1.12, 0.03), 0.32).ring(0, sized(t, RING, 0.9, 0.02), 0.14).ring(0, sized(t, FROG, 1, 0.05), 0.08).ring(0, sized(t, GROUND), 0.08) },
   /** Over a joint on a bridge of steel. */
-  girder: { seconds: 0.8, takes: 6, make: (t) => void blow(t, 0.8).ring(0, sized(t, BRIDGE, 1, 0.07), 0.4).ring(0, sized(t, RAIL, 1, 0.09), 0.16) },
+  girder: { seconds: 0.8, takes: 6, make: (t) => void t.ring(0, sized(t, BRIDGE, 1, 0.05), 0.34).ring(0, sized(t, KNOCK, 1.05, 0.03), 0.18).ring(0, sized(t, RING, 0.95, 0.02), 0.1) },
   /** The same joint, for somebody in the train: the car keeps out all but the low part, and hums a little itself. */
   below: { seconds: 0.5, takes: 6, make: (t) => void t.burst(0, [70, 620], { rise: 0.003, fall: 0.022 }, 0.42).ring(0, sized(t, [[58, 0.06, 1], [83, 0.05, 0.9], [127, 0.034, 0.6], [214, 0.022, 0.4], [372, 0.014, 0.2]], 1, 0.08), 0.42) },
   /** The couplings of a train that is set going, or that runs up on itself, one after the other. */

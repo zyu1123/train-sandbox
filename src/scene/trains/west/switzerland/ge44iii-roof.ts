@@ -1,7 +1,7 @@
 import { type Point, bar, box, rod } from '../../../drawing/build';
 import { paint } from '../../../drawing/ink';
 import { type Place, pipe, ribbed, tubes } from '../../china/modern';
-import { type Car, RAISED, loft, prism } from '../../kit';
+import { type Car, RAISED, type Way, downOf, loft, prism } from '../../kit';
 
 /**
  * The roof of a Ge 4/4 III. Two ridges stand along its edges, and all that carries current is in the trough between them.
@@ -42,21 +42,15 @@ function trough(kit: Car, at: (end: 1 | -1) => Place): void {
   kit.add(FLOOR, strip(floor, 1));
 }
 
-/** Where the joints of a pantograph are, as (d, y): the knee, the upper end of the rod that pushes it up, and the end of the upper arm, which carries the head. */
-interface Pose {
-  knee: readonly [number, number];
-  heel: readonly [number, number];
-  tip: readonly [number, number];
-  /** The height of the strips. */
-  top: number;
-}
-const UP: Pose = { knee: [30.69, 28.85], heel: [29.72, 29.83], tip: [21.77, 34.03], top: 34.95 };
-const FOLDED: Pose = { knee: [32.1, 24.75], heel: [30.8, 25.15], tip: [21.8, 24.6], top: 25.02 };
+/** Where the joints of a pantograph are when it is up, as (d, y): the knee, the upper end of the rod that pushes it up, the end of the upper arm, which carries the head, and the height of the strips. And how high the end of that arm is when it is down. */
+const UP = { knee: [30.69, 28.85], heel: [29.72, 29.83], tip: [21.77, 34.03], top: 34.95 } as const;
+const FOLDED = 24.6;
 /** What stays where it is: the shaft that the lower arm turns on, and the foot of that rod. */
 const SHAFT = [24.1, 24.3] as const;
 const FOOT = [20.39, 24.36] as const;
 
-function pantograph(kit: Car, at: Place, { knee, heel, tip, top }: Pose): void {
+function pantograph(kit: Car, at: Place, way: Way): void {
+  const { knee, heel, tip, top } = UP;
   for (const d of [19.4, 25.2]) {
     for (const a of [-3.2, 3.2]) kit.add(GLAZE, ...ribbed(at(d, 0, 0)[0], 22.3, 23.7, at(d, 0, a)[2], 0.55, 3));
   }
@@ -66,19 +60,24 @@ function pantograph(kit: Car, at: Place, { knee, heel, tip, top }: Pose): void {
     kit.add(METAL, rod(0.36, 3.2, 'z', ...at(SHAFT[0], SHAFT[1], 0), 12), rod(0.2, 1, 'z', ...at(FOOT[0], FOOT[1], 0.5), 8));
     for (const a of [-1.2, 1.2]) kit.add(METAL, box(0.6, 0.7, 0.24, ...at(SHAFT[0], 24.15, a)));
     kit.add(METAL, box(0.5, 0.6, 0.24, ...at(FOOT[0], 24.1, 0.85)), box(2.6, 0.24, 0.4, ...at(21.6, 24.02, 0.85)));
-    // the lower arm with the rod behind it, and the upper one with a thin rod that keeps the head level
-    kit.add(METAL, ...tubes([at(...SHAFT, 0), at(...knee, 0)], 0.3), ...tubes([at(FOOT[0], FOOT[1], 0.5), at(heel[0], heel[1], 0.5)], 0.13));
-    kit.add(METAL, rod(0.26, 1.5, 'z', ...at(...knee, 0), 10), bar(at(knee[0], knee[1], 0.5), at(heel[0], heel[1], 0.5), 0.3), ...tubes([at(...knee, 0), at(...tip, 0)], 0.22));
-    kit.add(METAL, bar(at(knee[0] - 0.8, knee[1], -0.45), at(tip[0] - 0.9, tip[1] - 0.4, -0.45), 0.13), bar(at(tip[0] - 0.9, tip[1] - 0.4, -0.45), at(tip[0], tip[1], -0.45), 0.13));
-    kit.add(METAL, rod(0.16, 4.6, 'z', ...at(tip[0], tip[1], 0), 8));
-    for (const s of [-1, 1]) kit.add(METAL, box(3.1, 0.18, 0.24, ...at(20.5, tip[1] + (top - tip[1]) * 0.45, s * 2.2)), box(0.24, (top - tip[1]) * 0.6, 0.24, ...at(tip[0], tip[1] + (top - tip[1]) * 0.24, s * 2.2)));
-    for (const d of [19.1, 21.85]) {
-      kit.add(SHOE, box(0.34, 0.26, 7.6, ...at(d, top - 0.13, 0)));
-      for (const s of [-1, 1]) {
-        kit.add(SHOE, ...pipe([[3.75, 0], [4.3, 0.16], [4.72, 0.5], [4.9, 0.98]].map(([a, down]) => at(d, top - 0.13 - down, s * a)), 0.2));
-        kit.add(METAL, box(0.2, Math.max(0.24, (top - tip[1]) * 0.45), 0.24, ...at(d, top - 0.2 - (top - tip[1]) * 0.22, s * 2.2)));
+  });
+  const on = ([d, y]: readonly [number, number]): [number, number] => [at(d, 0, 0)[0], y];
+  const own = { shaft: on(SHAFT), knee: on(knee), tip: on(tip) };
+  // the lower arm with the rod behind it, and the upper one with a thin rod that keeps the head level
+  kit.arm(way, { ...own, down: downOf(own, 3, FOLDED), rod: { foot: at(FOOT[0], FOOT[1], 0.5), holds: at(heel[0], heel[1], 0.5), thick: 0.26 } }, METAL, {
+    lower: (one) => void one.add(METAL, ...tubes([at(...SHAFT, 0), at(...knee, 0)], 0.3), rod(0.26, 1.5, 'z', ...at(...knee, 0), 10)),
+    upper: (one) => void one.add(METAL, bar(at(knee[0], knee[1], 0.5), at(heel[0], heel[1], 0.5), 0.3), ...tubes([at(...knee, 0), at(...tip, 0)], 0.22), bar(at(knee[0] - 0.8, knee[1], -0.45), at(tip[0] - 0.9, tip[1] - 0.4, -0.45), 0.13)),
+    head: (one) => {
+      one.add(METAL, rod(0.16, 4.6, 'z', ...at(tip[0], tip[1], 0), 8));
+      for (const s of [-1, 1]) one.add(METAL, box(3.1, 0.18, 0.24, ...at(20.5, tip[1] + (top - tip[1]) * 0.45, s * 2.2)), box(0.24, (top - tip[1]) * 0.6, 0.24, ...at(tip[0], tip[1] + (top - tip[1]) * 0.24, s * 2.2)));
+      for (const d of [19.1, 21.85]) {
+        one.add(SHOE, box(0.34, 0.26, 7.6, ...at(d, top - 0.13, 0)));
+        for (const s of [-1, 1]) {
+          one.add(SHOE, ...pipe([[3.75, 0], [4.3, 0.16], [4.72, 0.5], [4.9, 0.98]].map(([a, down]) => at(d, top - 0.13 - down, s * a)), 0.2));
+          one.add(METAL, box(0.2, (top - tip[1]) * 0.45, 0.24, ...at(d, top - 0.2 - (top - tip[1]) * 0.22, s * 2.2)));
+        }
       }
-    }
+    },
   });
 }
 
@@ -110,8 +109,8 @@ function current(kit: Car, at: Place): void {
 
 export function roof(kit: Car, at: (end: 1 | -1) => Place): void {
   trough(kit, at);
-  pantograph(kit, at(1), FOLDED);
-  pantograph(kit, at(-1), UP);
+  pantograph(kit, at(1), 'back');
+  pantograph(kit, at(-1), 'ahead');
   current(kit, at(1));
   // plates to walk on beside the pantographs, which are bent down over the edge of the roof
   const over = [[6.42, 23.24], [5.98, 23.97], [5.1, 23.97], [5.1, 23.78], [5.84, 23.78], [6.26, 23.18]] as const;

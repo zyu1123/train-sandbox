@@ -311,6 +311,7 @@ function side285(pen: SidePen, livery: Livery, kind: string): void {
     pen.fill(at(35.7), L, pen.low, 6.6, red);
     // the windscreen wraps round the corners; behind it there is a leaf-shaped quarter window
     pen.poly([[at(0.75), 21.35], [at(3), 21.4], [at(7.1), 21.9], [at(5.8), 24.7], [at(6.5), 25.6], [at(6.5), 30], [at(0.75), 30]], '#39464c');
+    pen.shineThrough([[L, 21.55], [at(3), 21.6], [at(6.7), 22.05], [at(5.5), 24.6], [L, 24.6]]);
     pen.poly([[at(8), 22.2], [at(10.8), 22.6], [at(11.8), 23.1], [at(11.2), 23.8], [at(9.5), 24.6], [at(7.7), 25.1], [at(6.8), 25.15]], '#4b5a61');
     pen.seam(at(23), at(18.4), 6.6, 20, seam, 0.18);
     pen.pane(at(21.6), at(19.6), 13, 18.9, 0.4, '#3a3f42', 0.12);
@@ -417,8 +418,6 @@ export function sunrise285(kind: string, livery: Livery): Car {
           half([[-0.5, 3.1], [0.2, 6.6], [1.8, 8.2], [6.2, 8.6], [6.2, 7.4], [2.2, 3.1]]),
         ];
         kit.add(red, tapered(waist, top, 2.7, 5), tapered(foot, waist, 1.5, 2.7));
-        // a wiper at rest
-        kit.add(M.steel, hull.onFront([[side * 2.6, 22.1], [side * 2.75, 22.1], [side * 5.1, 23.3], [side * 5.05, 23.45]]), hull.onFront([[side * 3.3, 22.9], [side * 6.6, 23.2], [side * 6.6, 23.36], [side * 3.3, 23.06]]));
       }
       kit.add(M.dark, box(2.4, 1.4, 12, x - 4, 4.9, 0));
       kit.add(M.light, box(2.6, 2.7, 2.8, x + 0.3, 5, 0), box(2, 2.7, 3.7, x + 0.1, 2.4, 0));
@@ -889,20 +888,8 @@ export function k885(kind: string, livery: Livery): Car {
       lay(M.black, [[6.28, 0], [6.42, 1.5], [6.72, 3], [7.1, 4.1], [7.48, 4.75], [7.95, 5.15], [8.5, 5.42], [9.3, 5.65], [10.3, 5.87], [11.6, 6.11], [13, 6.34], [14.3, 6.55], [15.5, 6.74], [16.3, 6.9], [16.75, 6.85], [16.95, 6.4], [16.97, 5.3], [16.9, 3.4], [16.75, 0]], 0.1);
       lay(PALE_GLASS, [[6.53, 0], [6.67, 1.5], [6.98, 3], [7.36, 4.02], [7.76, 4.72], [8.3, 5.13], [9.2, 5.4], [10.3, 5.66], [11.6, 5.92], [13, 6.16], [14.3, 6.37], [15.45, 6.56], [16.2, 6.68], [16.55, 6.58], [16.72, 6], [16.74, 5], [16.68, 3.3], [16.55, 0]], 0.15);
       lay(M.steel, rounded(-0.75, 0.75, 18.8, 21.4, 0.25).filter(([a]) => a >= 0).map(([a, d]): [number, number] => [d, a]).concat([[18.8, 0], [21.4, 0]]).sort((p, q) => Math.atan2(p[1] - 0.3, p[0] - 20.1) - Math.atan2(q[1] - 0.3, q[0] - 20.1)), 0.06);
-      // the grille the wipers stand on, and the wipers
+      // the grille the wipers stand on
       lay(M.black, [[5.03, 0], [5.2, 2], [5.6, 3.5], [5.86, 3.75], [6.1, 3.6], [5.7, 2], [5.52, 0]], 0.12);
-      for (const side of [0, 1] as const) {
-        const wiper = (line: [number, number][], wide: number): void => void kit.add(M.steel, draped(L, top, stripe(line, wide), 0.24, 0.5)[side]);
-        if (side) {
-          wiper([[5.85, 3], [8.4, 1.9], [10.6, 0.5]], 0.16);
-          wiper([[8.2, 0.42], [12.4, 0.34]], 0.12);
-          wiper([[5.5, 0.2], [8, 0.15]], 0.14);
-        } else {
-          wiper([[5.85, 3], [7.2, 4.4], [9.4, 5.3]], 0.16);
-          wiper([[5.5, 0.05], [8.3, 0.45], [10.6, 0.62]], 0.16);
-          wiper([[8.2, 0.88], [12.4, 0.84]], 0.12);
-        }
-      }
 
       // lamps in square glasses on the slope of the nose
       const face = seen(UPPER_885, [1, 2], [TIP_885, TIP_885 + 8], [0, 9]);

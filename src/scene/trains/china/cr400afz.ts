@@ -1,5 +1,5 @@
 import { type Livery, plainModel } from '../../../data/trains';
-import { bar, box, pipe, rod } from '../../drawing/build';
+import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import { along, curve, cutaway, openAt, over, st } from '../bullet';
 import { type Car, Hull, M, type SidePen, type Station, buildStreamliner, loft, prism, singleArm, slab, slabUp, stationAt, twin } from '../kit';
@@ -179,19 +179,21 @@ const LAMP = [
 ] as const;
 const LAMP_HOLE = finer(LAMP);
 /** How far its floor is under the cover. */
-const SUNK = 0.6;
-/** The two reflectors on either side of the slanting bar. Each goes round from the front corner next to the middle. */
-const TRAYS = [
-  [[11.1, 3.18], [12.75, 3.4], [14.75, 4.55], [12.2, 3.98]],
-  [[13.55, 3.46], [16.55, 3.72], [18.35, 5.08], [15.85, 4.78]],
+const SUNK = 1.5;
+/** The two headlights, before and behind the lowest bar, which stand in there and look ahead: where the middle of each is, and how wide and how high it is. */
+const HEADLIGHTS = [
+  { d: 13.9, a: 3.86, wide: 1.1, high: 0.95 },
+  { d: 17.5, a: 4.5, wide: 1.45, high: 1.12 },
 ] as const;
-/** The line of light along its inner edge, the thin ones beside its rear corner, and the one across it, with their widths. */
+/** The red light behind a train is made of thin tubes: two side by side from the front along the inner edge and on to the rear corner, four across below them, each longer than the last, and one between the headlights. Each with its width. */
 const LINES = [
-  [0.3, [[22.95, 5.72], [18.6, 4.12], [17.35, 3.66], [16.2, 3.5], [9.6, 2.9]]],
-  [0.13, [[21.9, 5.6], [18.1, 4.16]]],
-  [0.13, [[20.9, 5.47], [17.55, 4.08]]],
-  [0.13, [[19.9, 5.34], [17.05, 4]]],
-  [0.22, [[15.4, 4.72], [13.05, 3.4]]],
+  [0.08, [[22.76, 5.64], [18.31, 4], [17.3, 3.73], [15.49, 3.44], [9.57, 2.79]]],
+  [0.08, [[22.26, 5.58], [18, 4], [17.16, 3.79], [15.7, 3.55], [9.81, 2.92]]],
+  [0.11, [[21.67, 5.51], [21.13, 5.22]]],
+  [0.11, [[21.14, 5.44], [20.16, 4.91]]],
+  [0.11, [[20.62, 5.36], [18.95, 4.46]]],
+  [0.11, [[20.14, 5.3], [17.51, 3.88]]],
+  [0.11, [[15.64, 4.67], [13.21, 3.36]]],
 ] as const;
 /** The joint round the cover over the coupler, seen from in front: half of it, from the top down. */
 const COVER = curve([[0, 8.53], [1.4, 8.5], [2.76, 8.33], [3.6, 7.84], [4.2, 7.14], [4.34, 6.5], [4.32, 5.8], [4.08, 4.59], [3.5, 3.69], [2.9, 3.22], [2.06, 2.97], [1, 2.86], [0, 2.84]], 3);
@@ -213,12 +215,12 @@ const beside = (half: Half): Half => half.filter(([d]) => d < 45);
 const gold = (d: number): number => along([[5, 0.36], [18, 0.33], [23, 0.23], [30, 0.13], [45, 0.05]], d);
 const red = (d: number): number => gold(d) + along([[5, 0.46], [18, 0.5], [23, 0.4], [30, 0.24], [45, 0.1]], d);
 
-/** What is in a lamp: two reflectors with four lights in each, and the tube round them, which is red behind a train. */
+/** What is in a lamp: the two headlights, and the tubes round them, which are red behind a train. */
 function lampHouse(kit: Car, hull: Hull, s: 1 | -1): void {
   const pit = new Pit(kit, hull, LAMP_HOLE, s, SUNK);
   pit.dig(paint('#3b4247', 'bare'), paint('#22272a', 'bare'), paint('#5a646b'));
-  const lights = TRAYS.map((corners) => pit.tray(corners, [2, 2], 0.2 - SUNK));
-  kit.lens('head', pit.faces(lights.flat()), false, [pit.at(14.6, 4.02)]);
+  // the shine of both comes from between them, or one would see nothing of the rest
+  HEADLIGHTS.forEach(({ d, a, wide, high }, i) => kit.lens('head', pit.projector(d, a, -0.12 - high / 2, wide, high), false, i ? [] : [pit.at(15.7, 4.15, 0)]));
   for (const [wide, line] of LINES) {
     kit.add(paint('#c3cac9', 'bare'), pit.strip(line, wide, -0.14));
     kit.lens('tail', pit.strip(line, wide, -0.09), true, pit.places(line, 0.9, 0));
@@ -226,7 +228,7 @@ function lampHouse(kit: Car, hull: Hull, s: 1 | -1): void {
 }
 
 function face(kit: Car, hull: Hull, open: boolean): void {
-  const [hood, pane, rubber, black] = [DARK, '#566a73', '#1f2529', '#171b1f'].map((colour) => paint(colour));
+  const [hood, pane, rubber] = [DARK, '#566a73', '#1f2529'].map((colour) => paint(colour));
   const [seam, thin] = [paint('#3f4448', 'bare'), paint('#77766f', 'bare')];
   /** Something seen from above, on one of the layers that lie on each other here. */
   const layer = (n: number, outline: Half) => over(hull.onTop(outline), 0.03 + n * 0.05);
@@ -256,10 +258,6 @@ function face(kit: Car, hull: Hull, open: boolean): void {
   }
   // the cover opens down the middle
   if (!open) kit.add(thin, hull.seam([[0, 8.5], [0, 8.1], [0, 7.6], [0, 7.1], [0, 6.7], [0, 6.35], [0, 6], [0, 5], [0, 4], [0, 2.95]], 0.05));
-  // two arms side by side hold the wiper's blade along the glass
-  const above = (d: number, a: number, out: number): [number, number, number] => hull.crown(d, a, out).toArray();
-  for (const a of [0.45, -0.1]) kit.add(black, box(0.55, 0.4, 0.4, ...above(16.3, a, 0.1)), ...pipe([above(16.3, a, 0.25), above(19.2, a - 1, 0.5), above(22.2, a - 2.75, 0.38)], 0.1));
-  kit.add(black, ...pipe([above(19.4, -2.7, 0.22), above(23, -2.95, 0.38), above(26.4, -2.9, 0.22)], 0.14));
 }
 
 /** Half the plough seen from above: where it goes up into the nose, at its neck, and at its foot, where it reaches out again and runs on into the skirts. */

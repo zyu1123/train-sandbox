@@ -708,6 +708,27 @@ export function seatsBehind(model: string): (typeof ROOMS)[number]['places'] | n
   return ROOMS.find((room) => room.name === name)?.places ?? null;
 }
 
+/**
+ * The side lamps, at two corners of a coach that lie across from each other:
+ * white towards the front of the train, and red towards its rear. Every coach
+ * has the boxes for them, and only in the last one of a train are they on.
+ */
+function sideLamps(kit: Car, { shape: { half } }: Look, L: number, lit: 1 | -1 | 0 | null): void {
+  for (const s of [-1, 1] as const) {
+    const [x, y, z] = [s * (L / 2 - 1.1), 20.6, s * (half + 0.42)];
+    kit.add(M.dark, box(1.1, 1.3, 0.84, x, y, z), box(1.3, 0.16, 0.95, x, y + 0.7, z));
+    if (!lit) {
+      for (const way of [-1, 1]) kit.add(M.grille, rod(0.34, 0.12, 'x', x + way * 0.6, y, z, 14));
+      continue;
+    }
+    // behind is where nothing is coupled to it
+    kit.lens(lit > 0 ? 'guide' : 'rear-guide', rod(0.36, 0.14, 'x', x - lit * 0.61, y, z, 16));
+    // and only the one at that end is red: the other would be a red light in the middle of the train
+    if (s === lit) kit.lamp(lit > 0 ? 'tail' : 'rear-tail', 0.36, x + lit * 0.61, y, z);
+    else kit.add(M.grille, rod(0.34, 0.12, 'x', x + lit * 0.6, y, z, 14));
+  }
+}
+
 /** Where its train goes, and what that is called. */
 type Route = Pick<Livery, 'from' | 'to' | 'service' | 'home' | 'nth'>;
 
@@ -743,7 +764,7 @@ export function coach(model: string, drawn = false, route: Route = { from: 'åŒ—ä
       for (const d of plan.doors) entrance(kit, look, plan, x, d, L);
       (plan.under ?? look.under)(kit, x);
       if (inside) behindWindows(kit, look, plan, inside, x);
-      if (lit) for (const z of [-8.1, 8.1]) kit.add(M.dark, rod(0.75, 0.5, 'x', lit * (L / 2 + 0.2), 16.9, z, 16)).lamp(lit > 0 ? 'tail' : 'rear-tail', 0.45, lit * (L / 2 + 0.5), 16.9, z);
+      sideLamps(kit, look, L, lit);
     },
   });
 }

@@ -36,7 +36,7 @@ const HOURS: readonly Hour[] = [
   { night: 0, direct: [1.34, 1.2, 0.96], sky: [0.235, 0.3, 0.4], overcast: [0.44, 0.49, 0.555], ground: [0.15, 0.13, 0.1], mist: [0.62, 0.64, 0.64], lamps: 0.35, low: [0.8, 0.9, 0.96], high: [0.4, 0.66, 0.91] },
   { night: 0.45, direct: [1.02, 0.7, 0.42], sky: [0.19, 0.225, 0.315], overcast: [0.27, 0.285, 0.33], ground: [0.095, 0.075, 0.06], mist: [0.56, 0.45, 0.37], lamps: 0.7, low: [0.97, 0.81, 0.67], high: [0.56, 0.68, 0.84] },
   { night: 0.8, direct: [0.6, 0.29, 0.13], sky: [0.088, 0.09, 0.165], overcast: [0.115, 0.115, 0.155], ground: [0.045, 0.033, 0.03], mist: [0.2, 0.14, 0.15], lamps: 1.05, low: [0.9, 0.53, 0.34], high: [0.27, 0.29, 0.47] },
-  { night: 1, direct: [0.033, 0.05, 0.098], sky: [0.011, 0.017, 0.037], overcast: [0.011, 0.017, 0.037], ground: [0.006, 0.007, 0.011], mist: [0.022, 0.03, 0.05], lamps: 1.25, low: [0.125, 0.165, 0.27], high: [0.035, 0.055, 0.13] },
+  { night: 1, direct: [0.06, 0.092, 0.182], sky: [0.022, 0.035, 0.075], overcast: [0.021, 0.033, 0.069], ground: [0.011, 0.0145, 0.023], mist: [0.025, 0.036, 0.064], lamps: 1.25, low: [0.125, 0.165, 0.27], high: [0.035, 0.055, 0.13] },
 ];
 
 const three = (): { value: THREE.Vector3 } => ({ value: new THREE.Vector3() });
@@ -57,8 +57,8 @@ export const daylight = {
   uLying: AIR.uLying,
 };
 
-/** From when on the lamps are lit. */
-const DARK = 0.15;
+/** From when on the lamps are lit, and when they are as bright as they get: at dusk. In between they follow the night, or they would all seem to be switched on at once. */
+const [DARK, FULL] = [0.01, 0.8];
 export const isDark = (): boolean => AIR.uNight.value > DARK;
 
 /** See what time it is. */
@@ -79,7 +79,7 @@ export function lookUp(): void {
   daylight.uLamps.value = a.lamps + (b.lamps - a.lamps) * part;
   daylight.uNight.value = isDark();
   daylight.uLate.value = THREE.MathUtils.smoothstep(night, 0.6, 1);
-  daylight.uLit.value = THREE.MathUtils.smoothstep(night, DARK, 0.45);
+  daylight.uLit.value = Math.min(night / FULL, 1);
 }
 
 /** The second step for a picture in the light of the sun or the moon. */
@@ -145,6 +145,7 @@ float nearness(vec2 uv) {
 }
 
 ${LAMPLIGHT}
+#define TRUE_MOON
 ${STARS}
 ${TOWNLIGHT}
 
@@ -276,11 +277,22 @@ vec3 washed(vec2 uv, float here, float far) {
   float strokes = seen.a * (1.0 - 0.8 * far);
   float glow = textureLod(tChanges, uv, 0.0).g;
   // by day only what says so is bright enough to be seen to shine
-  if (!uNight) glow = abs(glow - 0.94) < 0.012 ? 1.0 : 0.0;
+  bool isAlways = abs(glow - 0.94) < 0.012;
+  if (isAlways || !uNight) glow = isAlways ? 1.0 : 0.0;
   float open = openness(uv);
   vec3 lit = inSun(seen.rgb, surface.a, facing, open, lamps, strokes);
   if (uWeather.x > 0.0) lit = wetted(lit, at, facing, open, lamps);
-  if (glow > 0.02) lit = max(lit, shining(seen.rgb, glow) * (uNight ? uLit : 1.0));
+  if (glow > 0.02) lit = max(lit, shining(seen.rgb, glow) * (isAlways ? 1.0 : uLit));
+  if (!isAlways) glow *= uLit;
+  // a lamp indoors adds its light to what there is without it
+  vec2 indoors = textureLod(tChanges, uv, 0.0).ba;
+  float adds = indoors.x;
+  // and behind dark glass there is hardly any but that
+  lit *= 1.0 - indoors.y * (1.0 - glow);
+  if (adds > 0.0) {
+    lit = toScreen(toLight(lit) + toLight(seen.rgb * adds));
+    glow = max(glow, adds);
+  }
   vec3 there = mix(lit, behind, 0.45 * far * (1.0 - glow));
   // the sheet turns into the sky somewhere out there
   float lost = smoothstep(2500.0, 12500.0, 1.0 / here) * horizon(way);

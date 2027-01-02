@@ -77,7 +77,7 @@ const HORN = 2.6;
 /** A steam engine that has been standing for longer than this whistles before it goes, for so many seconds, and not as loud as when somebody asks for it. */
 const LONG = 4;
 const WHISTLE = 0.55;
-/** How loud the conductor is, and the seconds after which the engine answers. */
+/** How loud the conductor is, and the seconds after which the engine answers, or later if he has more to say. */
 const [CONDUCTOR, ANSWER] = [0.55, 1.2];
 const SOFTLY = 0.55;
 
@@ -99,8 +99,7 @@ export function soundsOf(type: TrainType): (LoopName | SoundName)[] {
     ...(steam ? (['steam', 'squeal', 'conductor', 'slowBeat', 'cock', 'beat', 'rods', 'fastBeat', 'pump'] as const) : []),
     'release',
     'breath',
-    'joint',
-    'frog',
+    ...(streamlined(type) ? [] : (['joint', 'frog'] as const)),
     ...(motors?.control.by === 'steps' ? (['contactor'] as const) : []),
     ...(steam ? [] : [old ? ('compressor' as const) : ('screw' as const)]),
     ...(doors === 'chime' ? (['chimeOpen', 'chimeClose'] as const) : []),
@@ -120,7 +119,7 @@ function works(type: TrainType, { model, of }: Unit): boolean {
   return steam ? kind === 'engine' : [motors, diesel].some((by) => by && (!by.on || by.on.includes(kind)));
 }
 
-/** How hard the wheels knock at a joint. The fast trains hardly do at speed: their rails are welded together. */
+/** How hard the wheels knock at a joint. */
 const knocking = ({ kmh }: Doing): number => (0.22 + 0.78 * Math.min(1, kmh / 75)) * (1 - 0.72 * clamp((kmh - 130) / 110, 0, 1));
 
 function struck({ gap, frame }: Knock, aboard: boolean): SoundName {
@@ -186,7 +185,7 @@ export class TrainVoice {
     this.stops = new Stops(this.wheels, doorsOf(type), old, !drive.steam);
     this.parts.push(this.rolling, this.stops);
     if (drive.steam) {
-      const own = (this.common = commonFor(mixer.ctx));
+      const own = (this.common = commonFor(drive.horn, mixer.ctx));
       this.parts.push(new Screech(this.wheels, () => own.brake));
     }
   }
@@ -247,12 +246,14 @@ export class TrainVoice {
     // at a platform it is the conductor who says when, and the engine answers
     if (leaves && this.atPlatform(cars)) {
       this.conduct();
-      this.answer = ANSWER;
+      this.answer = Math.max(ANSWER, (this.common?.conductor?.duration ?? 0) - 0.1);
     } else if (leaves || answers) this.blow(true, WHISTLE);
     for (const part of this.parts) part.step(doing, now);
 
     // an engine with a voice of its own goes without these knocks: ten of them in a second drown its steam, and sound like a drum
     if (this.recorded?.beats) return [];
+    // the rails of the fast trains are welded together, and so are the points of their turnouts closed
+    if (streamlined(type)) return [];
     const hard = knocking(doing);
     /** Beside the track one hears the joint that is nearest, and those along the rest of the train far less: all of them at once are no more than a crackle. */
     const nearest = Math.max(...cars.map(({ spot }) => hear(ears, spot).gain), 1e-3);

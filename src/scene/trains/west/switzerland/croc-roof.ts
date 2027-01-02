@@ -3,7 +3,7 @@ import { bar, box, facePolygon, pipe, rod } from '../../../drawing/build';
 import { paint } from '../../../drawing/ink';
 import { type Point, SIDES, type Side, type Spot, lathed, turned } from '../../china/engines';
 import { atEnd, ribbed, tubes, wallOf } from '../../china/modern';
-import { type Car, M, RAISED, loft, slab } from '../../kit';
+import { type Car, M, type Way, loft, slab } from '../../kit';
 import type { Coat } from './croc-coat';
 
 /**
@@ -134,10 +134,13 @@ function lying(kit: Car, e: number, a: number, foot: number): void {
   kit.add(METAL, rod(0.24, 4.4, 'x', e, y, a, 6), rod(0.5, 0.7, 'x', e, y, a, 8), lathed([[0.72, foot - 0.1], [0.42, foot + 0.3], [0.34, y - 0.3]], e, a, 8));
 }
 
+/** How far the lower arms of a pantograph lean when it is down, in radians. */
+const LEAN = 0.02;
+
 /** One of the two pantographs, whose arms make a diamond when it is up. */
-function pantograph(kit: Car, middle: number, up: boolean): void {
+function pantograph(kit: Car, middle: number, way: Way): void {
   const at = (d: number, y: number, a: number): Spot => [middle + d, y, a];
-  const [knee, joint, head, top] = up ? [12.4, 29.3, 34, 35.6] : [13.75, 26.05, 26.2, 28];
+  const [knee, joint, head, top] = [12.4, 29.3, 34, 35.6];
   const SHAFT = 25.25;
   for (const a of [-5.4, 5.4]) {
     kit.add(METAL, rod(0.26, 6.6, 'x', ...at(0, 24.7, a), 8));
@@ -149,29 +152,35 @@ function pantograph(kit: Car, middle: number, up: boolean): void {
   for (const way of SIDES) kit.add(METAL, box(0.46, 0.44, 11.2, ...at(way * 2.9, 24.4, 0)), rod(0.34, 11.2, 'z', ...at(way * 1.85, SHAFT, 0), 10));
   kit.add(METAL, rod(0.46, 7, 'x', ...at(0, 24.98, 0), 10)).add(M.steel, ...[-1.6, 1.6].map((a) => rod(0.3, 6.6, 'x', ...at(0, 24.85, a), 8)));
 
-  kit.dear(RAISED, () => {
-    for (const way of SIDES) {
-      for (const side of SIDES) {
-        const [low, high] = [at(way * 1.85, SHAFT, side * 3.8), at(way * knee, joint, side * 3.8)];
+  // either half of the diamond folds by itself, until its lower arm lies nearly level
+  for (const e of SIDES) {
+    const on = (d: number, y: number): [number, number] => [middle + e * d, y];
+    const spot = (d: number, y: number, a: number): Spot => at(e * d, y, a);
+    const own = { shaft: on(1.85, SHAFT), knee: on(knee, joint), tip: on(0.3, head) };
+    const lower = Math.hypot(knee - 1.85, joint - SHAFT);
+    const [flat, upper] = [1.85 + lower * Math.cos(LEAN), Math.hypot(knee - 0.3, head - joint)];
+    const down = on(0.3, SHAFT + lower * Math.sin(LEAN) + Math.sqrt(upper ** 2 - (flat - 0.3) ** 2));
+    kit.arm(way, { ...own, down }, METAL, {
+      lower: (one) => {
         // each of the lower arms is a pair of tubes
-        for (const lift of [-0.24, 0.24]) kit.add(METAL, bar([low[0], low[1] + lift, low[2]], [high[0], high[1] + lift * 0.5, high[2]], 0.2));
-        kit.add(METAL, bar([high[0], high[1] + 0.26, high[2]], at(way * 0.3, head, side * 3.1), 0.24));
-      }
-      const [kneeX, , ] = at(way * knee, 0, 0);
-      kit.add(METAL, rod(0.17, 8.1, 'z', kneeX, joint, 0, 8));
-      // a brace from corner to corner of the upper arms
-      kit.add(METAL, bar(at(way * (knee - 0.7), joint + 0.35, -3.7), at(way * 2, head - (head - joint) * 0.14, 3.2), 0.11), bar(at(way * (knee - 0.7), joint + 0.35, 3.7), at(way * 2, head - (head - joint) * 0.14, -3.2), 0.11));
-      // the outer end of either one says that it is alive
-      if (way === Math.sign(middle)) kit.add(WARNING, box(0.08, 0.74, 2.3, kneeX + way * 0.2, joint, 0));
-    }
-    kit.add(METAL, rod(0.16, 8.3, 'z', ...at(0, head, 0), 8));
-    for (const side of SIDES) kit.add(METAL, bar(at(-0.85, head, side * 4.1), at(0.85, head, side * 4.1), 0.16));
-    const bow: Point[] = [[4.1, head], [4.02, head + (top - head) * 0.5], [3.66, head + (top - head) * 0.86], [3, top]];
-    for (const d of [-0.85, 0.85]) {
-      for (const side of SIDES) kit.add(METAL, ...pipe(bow.map(([a, y]) => at(d, y, side * a)), 0.18));
-      kit.add(METAL, box(0.44, 0.26, 6.1, ...at(d, top, 0)));
-    }
-  });
+        for (const side of SIDES) for (const lift of [-0.24, 0.24]) one.add(METAL, bar(spot(1.85, SHAFT + lift, side * 3.8), spot(knee, joint + lift * 0.5, side * 3.8), 0.2));
+        one.add(METAL, rod(0.17, 8.1, 'z', ...spot(knee, joint, 0), 8));
+        // the outer end of either one says that it is alive
+        if (e === Math.sign(middle)) one.add(WARNING, box(0.08, 0.74, 2.3, ...spot(knee + 0.2, joint, 0)));
+      },
+      upper: (one) => {
+        // with a brace from corner to corner
+        const high = head - (head - joint) * 0.14;
+        for (const side of SIDES) one.add(METAL, bar(spot(knee, joint + 0.26, side * 3.8), spot(0.3, head, side * 3.1), 0.24), bar(spot(knee - 0.7, joint + 0.35, side * 3.7), spot(2, high, -side * 3.2), 0.11));
+      },
+      head: (one) => {
+        if (e > 0) one.add(METAL, rod(0.16, 8.3, 'z', ...at(0, head, 0), 8));
+        const bow: Point[] = [[4.1, head], [4.02, head + (top - head) * 0.5], [3.66, head + (top - head) * 0.86], [3, top]];
+        for (const side of SIDES) one.add(METAL, bar(at(0, head, side * 4.1), spot(0.85, head, side * 4.1), 0.16), ...pipe(bow.map(([a, y]) => spot(0.85, y, side * a)), 0.18));
+        one.add(METAL, box(0.44, 0.26, 6.1, ...spot(0.85, top, 0)));
+      },
+    }, false, e < 0);
+  }
 }
 
 export function roof(kit: Car, coat: Coat): void {
@@ -179,6 +188,6 @@ export function roof(kit: Car, coat: Coat): void {
   transformer(kit);
   walkways(kit);
   trays(kit);
-  pantograph(kit, 17.4, true);
-  pantograph(kit, -17.4, false);
+  pantograph(kit, 17.4, 'back');
+  pantograph(kit, -17.4, 'ahead');
 }

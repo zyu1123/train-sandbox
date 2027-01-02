@@ -89,7 +89,6 @@ function face103(pen: FacePen, livery: Livery): void {
   pen.round(-8.35, 8.35, 13.9, 19.4, 0.9, shade(body, 0.8));
   pen.round(-8.1, 8.1, 14.1, 19.15, 0.7, SASH);
   for (const a of [-7.85, -2.58, 2.69]) pen.pane(a, a + 5.16, 14.35, 18.9, 0.35, SASH, 0);
-  for (const [x0, x1] of [[0.4, 1.8], [5.9, 4.5]]) pen.line([[x0, 14.4], [x1, 17.6]], 0.13, '#1f2325');
   // train number, white on black; destination, black on white
   pen.round(-7.3, -3.0, 19.8, 21.85, 0.45, SASH);
   pen.round(-7.1, -3.2, 20.0, 21.65, 0.3, '#1c1e20');
@@ -214,8 +213,6 @@ function face235(pen: FacePen, livery: Livery): void {
   }
   pen.pane(-8.8, 8.8, 14.7, 20.9, 0.4, '#0c0e0f', 0.2);
   pen.text(livery.run ?? '', -6.6, 20.1, 0.95, '#e9f2ef');
-  pen.line([[-3.5, 14.8], [1.2, 14.9]], 0.16, '#0c0e0f');
-  pen.line([[2, 14.8], [7.6, 16.8]], 0.16, '#0c0e0f');
   pen.fill(-4.8, 4.6, 21.7, 23.35, '#0a1410');
   pen.text(livery.blind ?? '', -2.5, 22.52, 1.25, '#dff5e6');
   pen.text('Yamanote Line', 2, 22.45, 0.68, '#dff5e6');

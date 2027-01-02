@@ -4,7 +4,7 @@ import { type Point, bar, box, facePolygon, pipe, rod } from '../../../drawing/b
 import { type Paint, paint } from '../../../drawing/ink';
 import { onFace, onSide, papered } from '../../china/modern';
 import { Car, FacePen, M, SidePen, bothSides, coupler, loft, slab, slabUp } from '../../kit';
-import { FOOT, GUTTER, HEM, JOINT, LENGTH, LOWEST, RIM, SECTION, TAIL, flankAt, onNose, onScreen, skinOf } from './hst-skin';
+import { FOOT, GUTTER, HEM, JOINT, LENGTH, LOWEST, RIM, SECTION, TAIL, flankAt, onNose, skinOf } from './hst-skin';
 
 /**
  * The power car of an HST, class 43 of British Rail. Everything on its sides
@@ -177,9 +177,6 @@ function nose(kit: Car): void {
   for (const s of [1, -1]) {
     LAMPS.forEach((a, i) => kit.lens(i === 1 ? 'tail' : 'head', onto(rod(0.5, 0.3, 'x', 0, 0, 0, 20), onNose(s * a, LAMPLINE, -0.03))));
   }
-  // the wiper lies along the foot of the windscreen
-  const wiper = [onScreen(0.1, 16.75, 0.12), onScreen(2.1, 17.45, 0.3), onScreen(4.1, 18.1, 0.12)];
-  kit.add(paint(BLACK, 'bare'), ...pipe(wiper, 0.16));
 }
 
 /** Rails to hold on to beside the doors, the gutters over these, and a cover on the foot of the body. */

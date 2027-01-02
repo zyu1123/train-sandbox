@@ -19,7 +19,7 @@ export class Blast {
   private readonly pitches: AudioParam[] = [];
   private readonly horn;
   /** What is heard of a recorded whistle when it is let go, and how loud that is. */
-  private ending: { sound: AudioBuffer; level: number } | null = null;
+  private ending: { sound: AudioBuffer; level: number; rate: number } | null = null;
 
   constructor(
     name: HornName,
@@ -39,9 +39,15 @@ export class Blast {
     const recorded = recordingsFor(name, ctx);
     const whistle = recorded?.whistle;
     if (whistle) {
-      if (recorded.ending) this.ending = { sound: recorded.ending, level };
+      // all the notes of it are in there already
+      const { rate, loud } = recorded;
+      this.loud.gain.cancelScheduledValues(now);
+      this.loud.gain.setValueAtTime(0, now);
+      this.loud.gain.setTargetAtTime(gain * loud, now, 0.01);
+      if (recorded.ending) this.ending = { sound: recorded.ending, level: gain * loud, rate };
       // all but the beginning of the recording goes round for as long as somebody holds the cord
       const source = Object.assign(ctx.createBufferSource(), { buffer: whistle.sound, loop: true, loopStart: whistle.from, loopEnd: whistle.to });
+      source.playbackRate.value = rate;
       source.connect(this.loud);
       source.start(now);
       this.running.push(source);
@@ -92,9 +98,10 @@ export class Blast {
     const { fall, breath } = this.horn;
     if (this.ending) {
       // the recording of its end takes over from the one that goes round
-      const { sound, level } = this.ending;
+      const { sound, level, rate } = this.ending;
       const { ctx } = this.way.mixer;
       const [source, loud] = [Object.assign(ctx.createBufferSource(), { buffer: sound }), ctx.createGain()];
+      source.playbackRate.value = rate;
       loud.gain.setValueAtTime(0, at);
       loud.gain.linearRampToValueAtTime(level, at + CHANGE);
       source.connect(loud).connect(this.way.in);
@@ -102,7 +109,7 @@ export class Blast {
       this.loud.gain.cancelScheduledValues(at);
       this.loud.gain.setTargetAtTime(0, at, CHANGE / 3);
       for (const node of this.running) node.stop(at + 3 * CHANGE);
-      return at + sound.duration;
+      return at + sound.duration / rate;
     }
     for (const param of this.fading) {
       param.cancelScheduledValues(at);

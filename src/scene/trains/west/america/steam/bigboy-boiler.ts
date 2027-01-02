@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { Livery } from '../../../../../data/trains';
 import { bar, box, pipe as rail, rod, skin } from '../../../../drawing/build';
-import { BLACK, CHALK, DARK, IRON, type Point, SIDES, type Side, type Spot, WHITE, button, lathed, over, papered, pipe, plate, stick, turned } from '../../../china/engines';
+import { BLACK, CHALK, DARK, IRON, type Point, SIDES, type Side, type Spot, WHITE, button, drawn, lathed, over, papered, pierced, pipe, plate, stick, turned } from '../../../china/engines';
 import { Car, M, SidePen, bothSides, loft, prism, slab, slabUp } from '../../../kit';
+import { CREW, person } from '../../../people';
+import { GREEN, insideBigBoy } from './bigboy-cab';
 import { GRAPHITE, STEEL, TREAD, spaced } from './bigboy-parts';
 
 /** The boiler of 4014 with its cab. It rides on two pivots of its own, so that its front swings out over the front engine in a curve. */
@@ -42,7 +44,7 @@ function barrel(kit: Car): void {
   kit.add(IRON, band(37.9, 0.5, 0.36, -0.7), band(125.2, 1.2, 0.2, -0.1));
   for (const d of [49.1, 61, 72, 81, 91.7, 102, 112.3, 121.6]) kit.add(M.bogie, loft([-0.24, 0, 0.24].map((off) => round(d - off, off ? -0.05 : 0.09).slice(8, -8)), 2));
   // it slides on the front engine, and a dark mass of pipes and stays fills the room between them
-  kit.add(M.dark, box(50, 3.8, 6.4, at(38), 14.5, 0), box(20, 3.6, 12, at(139.6), 14.2, 0));
+  kit.add(M.dark, box(50, 3.8, 6.4, at(38), 14.5, 0), box(20, 3, 12, at(139.6), 13.9, 0));
 }
 
 /** The flanks of the firebox under the running boards, with all the stays that hold them. */
@@ -126,12 +128,32 @@ function mountings(kit: Car): void {
 /** The door of the smokebox, and over it the bell between the boards with the number. */
 function face(kit: Car, livery: Livery): void {
   kit.add(GRAPHITE, turned([[0, at(11.1)], [3, at(11.22)], [5.2, at(11.5)], [6.1, at(11.75)], [6.25, at(12.1)]], AXIS, 0, 30));
-  for (let i = 0; i < 24; i++) {
-    const a = ((i + 0.5) * Math.PI) / 12;
-    kit.add(GRAPHITE, box(0.5, 0.95, 0.42, at(11.8), 0, 0).rotateX(-a).translate(0, AXIS + 6.6 * Math.cos(a), 6.6 * Math.sin(a)));
+  // it is held shut by short clamps all the way round, each of which points to its middle and has a bolt in it
+  for (let i = 0; i < 30; i++) {
+    const a = ((i + 0.5) * Math.PI) / 15;
+    const held = (solid: THREE.BufferGeometry): THREE.BufferGeometry => solid.rotateX(a).translate(0, AXIS + 6.5 * Math.cos(a), 6.5 * Math.sin(a));
+    kit.add(GRAPHITE, held(box(0.3, 0.3, 0.34, at(11.72), 0, 0)), ...[-0.15, 0.15].map((y) => held(rod(0.17, 0.3, 'x', at(11.72), y, 0, 12)))).add(STEEL, held(rod(0.09, 0.1, 'x', at(11.53), 0.1, 0, 8)));
   }
-  // hinges on the left, and a rod to hold on to
-  for (const [y0, y1] of [[25.65, 25.25], [19.64, 19.18]]) kit.add(GRAPHITE, bar(spot(11.55, y0, -5.7), spot(11.2, y1, -0.5), 0.42), box(0.9, 1.3, 0.7, at(11.6), y0, -6));
+  // two straps across its left half hang on a pin at the edge: flat, level, and riveted
+  const bulge: Point[] = [[0, 11.1], [3, 11.22], [5.2, 11.5], [6.1, 11.75], [7.1, 11.9]];
+  const ahead = (r: number): number => {
+    const i = Math.max(bulge.findIndex(([far]) => far >= r), 1);
+    const [[r0, d0], [r1, d1]] = [bulge[i - 1], bulge[i]];
+    return d0 + ((d1 - d0) * (r - r0)) / (r1 - r0);
+  };
+  for (const y of [AXIS + 3.35, AXIS - 3.35]) {
+    const off = y - AXIS;
+    const reach = [0.9, 2.2, 3.5, 4.8, 6.1].map((z): [number, number] => [-z, ahead(Math.hypot(z, off)) - 0.06]);
+    for (const [i, [z, d]] of reach.entries()) {
+      if (i) {
+        const [z0, d0] = reach[i - 1];
+        const high = 0.5 + 0.06 * i;
+        kit.add(GRAPHITE, box(0.16, high, Math.hypot(z - z0, d - d0) + 0.06, 0, 0, 0).rotateY(Math.atan2(d - d0, z0 - z)).translate(at((d + d0) / 2), y, (z + z0) / 2));
+      }
+      kit.add(STEEL, rod(0.1, 0.1, 'x', at(d) + 0.12, y, z, 8));
+    }
+    kit.add(GRAPHITE, rod(0.24, 1.1, 'y', at(11.75), y, -6.5, 12), box(0.5, 0.8, 0.7, at(11.95), y, -6.85));
+  }
   kit.add(IRON, ...pipe(0.28, spot(11.2, 22.95, 5), spot(10.7, 22.95, 0), spot(11.2, 22.95, -5)));
   for (const z of [4.9, 0, -4.9]) kit.add(IRON, bar(spot(11.7, 22.95, z), spot(10.75, 22.95, z), 0.24));
 
@@ -143,19 +165,21 @@ function face(kit: Car, livery: Livery): void {
 
   for (const side of SIDES) {
     // each board turns a little outwards on a box like a wedge
-    const [inner, outer]: Point[] = [[9.7, 2.92], [12.2, 6.2]];
-    const plan: Point[] = [[at(inner[0]), side * inner[1]], [at(outer[0]), side * outer[1]], [at(outer[0] + 1), side * (outer[1] - 0.3)], [at(12.2), side * 2.92]];
+    const [inner, outer]: Point[] = [[9.9, 2.75], [11.2, 6.2]];
+    const plan: Point[] = [[at(inner[0]), side * inner[1]], [at(outer[0]), side * outer[1]], [at(outer[0] + 1), side * (outer[1] - 0.3)], [at(12.2), side * 2.75]];
     kit.add(IRON, slab(side > 0 ? plan : [...plan].reverse(), 28.12, 29.78));
     kit.add(IRON, slab((side > 0 ? plan : [...plan].reverse()).map(([x, a]): Point => [x + 0.08, a]), 29.78, 29.92));
     const [deep, across] = [outer[0] - inner[0], outer[1] - inner[1]];
     const [wide, turn] = [Math.hypot(deep, across) - 0.2, Math.atan2(deep, across)];
     kit.sign(wide, 1.5, (pen) => {
       pen.fill(-wide / 2, wide / 2, 0, 1.5, '#3d3a36');
-      spaced(pen, `X${livery.number}`, 0.74, 0.74, 1.6);
+      spaced(pen, `X${livery.number}`, 0.65, 0.74, 1.4);
     }, (board) => board.rotateY(-side * turn).translate(at((inner[0] + outer[0]) / 2) + 0.05, 28.95, (side * (inner[1] + outer[1])) / 2));
     kit.add(IRON, bar(spot(11.9, 27, side * 4.4), spot(11.4, 28.2, side * 4.6), 0.5));
     // a class lamp under it
-    kit.add(IRON, rod(0.62, 1.1, 'x', at(12), 26.8, side * 6.35, 16), box(0.7, 0.5, 0.6, at(12.2), 26.1, side * 6.1)).add(M.insulator, rod(0.46, 0.12, 'x', at(11.4), 26.8, side * 6.35, 14));
+    kit.add(IRON, rod(0.62, 1.1, 'x', at(12), 26.8, side * 6.35, 16), box(0.7, 0.5, 0.6, at(12.2), 26.1, side * 6.1), turned([[0.5, at(11.46)], [0.5, at(11.3)], [0.64, at(11.3)], [0.66, at(11.6)]], 26.8, side * 6.35, 20)).lens('marker', rod(0.48, 0.14, 'x', at(11.38), 26.8, side * 6.35, 18));
+    // its light comes from somewhere before it where nothing is to be seen
+    kit.lens('board', box(0.01, 0.01, 0.01, 0, 0, 0).translate(at((inner[0] + outer[0]) / 2) + 1.5, 28.3, side * ((inner[1] + outer[1]) / 2 + 0.3)));
   }
 }
 
@@ -270,16 +294,19 @@ function plumbing(kit: Car): void {
 /** Half its width, its rear and front edge, and the heights of its floor and of its eaves. */
 const [CAB, REAR, FRONT, FLOOR, EAVES] = [10.42, 148.8, 133.7, 15.8, 25.1];
 
+/** Its windows, each of two panes one over the other, and how high they are. */
+const WINDOWS = [[147.05, 144.6], [144.2, 140.9], [140.4, 137.6]] as const;
+const [SILL, HEAD] = [19.85, 24.4];
+/** Those in front, on either side of the boiler: from where to where across, and how high. */
+const [INNER, OUTER, LOW, HIGH] = [8, 9.85, 21.3, 24.7];
+
 function cabSide(pen: SidePen, livery: Livery): void {
   const p = (d: number): number => REAR - d;
   const [line, post] = ['#3a3733', '#7d776d'];
   pen.fill(0, pen.width, pen.low, pen.high, BLACK);
   pen.fill(p(147.4), p(137.2), 19.55, 24.65, line);
   // three windows, each of two panes, one of which slides
-  for (const [rear, front] of [[147.05, 144.6], [144.2, 140.9], [140.4, 137.6]]) {
-    pen.pane(p(rear), p(front), 19.85, 22, 0.1, post, 0.12);
-    pen.pane(p(rear), p(front), 22.3, 24.4, 0.1, post, 0.12);
-  }
+  for (const [rear, front] of WINDOWS) pen.fill(p(rear + 0.12), p(front - 0.12), SILL - 0.12, HEAD + 0.12, post);
   for (let y = 16.4; y < 25; y += 0.6) for (const d of [148.5, 134.1]) pen.disc(p(d), y, 0.07, line);
   for (let d = 148; d > 134.2; d -= 0.7) pen.disc(p(d), 24.86, 0.07, line);
   pen.text(`${livery.number}`, p(141.2), 17.75, 3.1, WHITE, 6.4, 'gill');
@@ -294,12 +321,29 @@ const ARCH: Point[] = (() => {
 
 function cab(kit: Car, livery: Livery): void {
   const [long, middle] = [REAR - FRONT, at((REAR + FRONT) / 2)];
-  bothSides(long, FLOOR, EAVES, 24, (pen) => cabSide(pen, livery)).forEach((drawing, far) => {
-    kit.paste(drawing, new THREE.PlaneGeometry(long, EAVES - FLOOR).rotateY(far * Math.PI).translate(middle, (FLOOR + EAVES) / 2, far ? -CAB : CAB));
-  });
-  kit.add(IRON, box(long, EAVES - FLOOR, CAB * 2 - 0.05, middle, (FLOOR + EAVES) / 2, 0));
+  const holes = WINDOWS.map(([rear, front]): Point[] => [[at(rear), SILL], [at(rear), HEAD], [at(front), HEAD], [at(front), SILL]]);
+  const wall: Point[] = [[at(REAR), FLOOR], [at(FRONT), FLOOR], [at(FRONT), EAVES], [at(REAR), EAVES]];
+  bothSides(long, FLOOR, EAVES, 24, (pen) => cabSide(pen, livery)).forEach((drawing, far) => papered(kit, drawing, wall, [at(REAR), at(FRONT), FLOOR, EAVES], far ? -CAB : CAB, holes));
+  // it is a room that one can look into, and sit in: painted green inside
+  kit.add(IRON, box(long, 0.3, CAB * 2 - 0.1, middle, FLOOR - 0.1, 0));
+  for (const side of SIDES) {
+    kit.add(GREEN, pierced(wall, holes, 0.12, side * (CAB - 0.14)));
+    for (const [rear, front] of WINDOWS) kit.add(M.bogie, box(rear - front, 0.16, 0.12, at((rear + front) / 2), (SILL + HEAD) / 2, side * (CAB - 0.12)));
+    // the front wall, which the boiler goes through, with its window
+    const flat: Point[] = [[6, FLOOR], [CAB - 0.05, FLOOR], [CAB - 0.05, EAVES + 1], [6, EAVES + 1]];
+    const hole: Point[] = [[INNER, LOW], [INNER, HIGH], [OUTER, HIGH], [OUTER, LOW]];
+    const there = (points: Point[]): Point[] => (side > 0 ? points : points.map(([z, y]): Point => [-z, y]).reverse());
+    kit.add(IRON, drawn(there(flat), at(FRONT) - 0.12, at(FRONT) + 0.1, [there(hole)])).add(GREEN, drawn(there(flat), at(FRONT) - 0.3, at(FRONT) - 0.1, [there(hole)]));
+    for (const [z0, z1, y0, y1] of [[INNER - 0.16, INNER, LOW, HIGH], [OUTER, OUTER + 0.16, LOW, HIGH], [INNER - 0.16, OUTER + 0.16, HIGH, HIGH + 0.16], [INNER - 0.16, OUTER + 0.16, LOW - 0.16, LOW], [INNER, OUTER, 22.95, 23.07]]) {
+      kit.add(M.steel, box(0.24, y1 - y0, z1 - z0, at(FRONT) + 0.08, (y0 + y1) / 2, (side * (z0 + z1)) / 2));
+    }
+  }
+  insideBigBoy(kit, { front: at(FRONT), rear: at(REAR), half: CAB - 0.12, floor: FLOOR + 0.1 });
+  const sits = FLOOR + 3.75;
+  kit.folk((crew) => person(crew, CREW.driver, [at(FRONT) - 8.1, sits, 7.9], 0.1, 3));
+  kit.mate((crew) => person(crew, CREW.fireman, [at(FRONT) - 8.1, sits, -7.9], -0.1, 3));
   // the roof reaches back over the tender, and its rear edge comes forwards towards the eaves
-  kit.add(IRON, skin(ARCH, at(REAR + 0.9), at(FRONT - 1.4)), prism(ARCH.map(([z, y]) => [z * 0.985, y - 0.2]), at(REAR), at(FRONT)));
+  kit.add(IRON, skin(ARCH, at(REAR + 0.9), at(FRONT - 1.4)), ...[REAR - 0.1, FRONT + 0.15].map((d) => prism(ARCH.map(([z, y]) => [z * 0.985, y - 0.2]), at(d + 0.1), at(d - 0.1))));
   const tail = ARCH.map(([z, y]): Spot => spot(REAR + 0.8 + 7.5 * Math.min(Math.max((y - 25.6) / 3.4, 0), 1) ** 0.55, y, z));
   const edge = ARCH.map(([z, y]): Spot => spot(REAR + 0.8, y, z));
   const under = (row: Spot[]): Spot[] => row.map(([x, y, z]) => [x, y - 0.22, z * 0.985]);
@@ -311,11 +355,9 @@ function cab(kit: Car, livery: Livery): void {
     kit.add(IRON, box(20.6, 0.9, 1, at(138.6), 15.35, side * 9.9));
     // a stay under the floor
     kit.add(IRON, slabUp([[at(148.8), 14.9], [at(139.4), 11], [at(139.4), 14.9]], 0.16, side * 9.8), box(9.6, 0.9, 0.7, at(134.6), 11.15, side * 9.3));
-    // the front wall with its window
-    kit.add(IRON, box(0.3, 6.6, 3.2, at(133.6), 22.2, side * 8.7)).add(M.steel, box(0.36, 3.6, 2.3, at(133.55), 23.3, side * 8.9)).add(M.light, box(0.42, 1.5, 1.9, at(133.55), 24.05, side * 8.9), box(0.42, 1.5, 1.9, at(133.55), 22.4, side * 8.9));
     kit.add(IRON, bar(step(149.4, 15.2, 10), step(149.4, 24.6, 10), 0.26), bar(step(149.4, 24.6, 10), step(148.6, 24.6, 10), 0.24), bar(step(149.4, 15.4, 10), step(148.6, 15.4, 10), 0.24));
   }
-  kit.add(M.dark, box(1.2, 11, 15, at(REAR + 0.3), 20.2, 0)).add(DARK, box(1.4, 8.6, 4.4, at(REAR + 0.4), 19.8, 0));
+  kit.add(M.dark, box(0.6, EAVES + 1 - FLOOR, CAB * 2 - 0.2, at(REAR), (FLOOR + EAVES + 1) / 2, 0)).add(DARK, box(1.6, 8.6, 4.4, at(REAR + 0.4), 20.4, 0));
   // a lid in the roof stands ajar
   kit.add(IRON, box(5.2, 0.24, 6, 0, 0, 0).rotateZ(-0.16).translate(at(142.6), 30.36, 0), box(4.6, 0.6, 5.6, at(142.2), 29.96, 0));
   for (const z of [-3.6, 3.6]) kit.add(IRON, bar(spot(145.8, 29.95, z), spot(139.6, 29.95, z), 0.2));
@@ -335,5 +377,8 @@ export function boiler(livery: Livery): THREE.Group {
   rails(kit);
   plumbing(kit);
   cab(kit, livery);
-  return kit.body();
+  const body = kit.body();
+  // no light from the lamp or the fire in the cab comes through its floor
+  for (const child of body.children) if (child.name === 'cab' || child.name === 'fire') child.userData.floor = FLOOR;
+  return body;
 }

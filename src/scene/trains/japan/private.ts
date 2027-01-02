@@ -138,7 +138,8 @@ export function rapit(kind: string, livery: Livery): Car {
       kit.add(paint(shade(livery.body, 1.5)), slabUp([[along(29.9), 25.2], [along(29.9), 26.5], [along(34.5), 26.8], [along(34.5), 25.2]], 4.4));
       // the body behind the helmet, up to its leaning rim
       kit.add(blue, ruled(RAPIT_RIM, outlineOf(RAPIT_NOSE[16]), (y) => along(rim(y)), along(25)));
-      const face = facePolygon(RAPIT_RIM, 0);
+      // over the sill one sees past it into the cab
+      const face = facePolygon(RAPIT_RIM.filter(([, y]) => y < 16.4), 0);
       const p = face.attributes.position;
       for (let i = 0; i < p.count; i++) p.setX(i, along(rim(p.getY(i))));
       face.computeVertexNormals();

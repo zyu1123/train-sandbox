@@ -141,7 +141,7 @@ function placeIn(seat: 'drive' | 'saloon') {
   }
   const v = sim.get(own.id)?.v ?? 0;
   const last = units.length - 1;
-  const cab: Cab = cabOf(type, units[0]);
+  const cab: Cab = cabOf(type, units[0], spec.livery);
   const vehicle = cab.vehicle ?? ((v || own.direction) < 0 && units[last].turned ? last : 0);
   lightCab(cab, extrasOf(type).includes('cab') && !own.dark?.includes('cab'), !own.dark?.includes('lamps'));
   return { train, model, vehicle, room: cab, cab, speed: Math.min(Math.abs(v) / powerOf(spec).top, 1) };

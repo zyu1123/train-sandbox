@@ -9,7 +9,7 @@ import { roof } from './ge44iii-roof';
 import { belly } from './ge44iii-truck';
 
 /**
- * The Ge 4/4 III for metre gauge, after 644 in plain red. Its body is made of flat sheets; the corners between them are
+ * The Ge 4/4 III for metre gauge, after 644 in plain red, and 647 as it has been since 2019, with the name of its railway in large letters. Its body is made of flat sheets; the corners between them are
  * measured from five photographs, whose cameras were worked out together. d is the distance back from the red plate of the
  * front, a the distance to the right for whoever looks out of that cab; the two ends are alike.
  */
@@ -51,7 +51,6 @@ const IRON = paint('#34393c');
 const PLOUGH = paint('#626869');
 const RUBBER = paint('#4b5053');
 const CABLE = paint('#8f9493');
-const WIPER = paint('#3a4042', 'bare');
 const TREAD = paint('#b9bbb5');
 const GREY = paint('#969c9a');
 
@@ -70,7 +69,7 @@ const from = (X: (d: number) => number) => ({
 const BARS = [14.6, 23.72, 32.72, 41.7, 50.62];
 
 /** A side, seen from the outside. Whatever is on it is on the other one as well, turned end for end. */
-function side(pen: SidePen, number: string): void {
+function side(pen: SidePen, number: string, isNamed: boolean): void {
   pen.fill(0, L, FOOT, LINE, SKIRT);
   pen.fill(0, L, LINE, GUTTER, RED);
   pen.fill(0, L, LINE, 8.6, PALE);
@@ -81,6 +80,7 @@ function side(pen: SidePen, number: string): void {
   const X = (d: number): number => (pen.far ? L - d : d);
   door(pen, X);
   marks(pen, X, number);
+  if (isNamed) named(pen, X);
 }
 
 /** What there is at both ends of a side. */
@@ -139,12 +139,44 @@ function marks(pen: SidePen, X: (d: number) => number, number: string): void {
   pen.fill(...span(25.6, 29.6), 6.7, 7.4, shade(SKIRT, 1.25));
 }
 
+/** A shield with its middle at (x, y), and what is on it: each colour with its outline, in halves of its width and height. */
+function shield(pen: SidePen | FacePen, x: number, y: number, size: number, field: string, on: readonly (readonly [string, readonly Flat[]])[]): void {
+  const place = (points: readonly Flat[]): Flat[] => points.map(([u, v]) => [x + u * size, y + v * size * 1.2]);
+  const edge: Flat[] = [[-1, 1], [-1, -0.2], [-0.8, -0.62], [-0.42, -0.88], [0, -1], [0.42, -0.88], [0.8, -0.62], [1, -0.2], [1, 1]];
+  pen.poly(place(edge.map(([u, v]): Flat => [u * 1.12, v * 1.1])), '#e9e7e0');
+  pen.poly(place(edge), field);
+  for (const [colour, points] of on) pen.poly(place(points), colour);
+}
+const block = (u0: number, u1: number, v0: number, v1: number): Flat[] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+
+/** The sign of the railway and its name in three languages, and the arms of Grüsch, after which 647 is called. */
+function named(pen: SidePen, X: (d: number) => number): void {
+  const { at } = from(X);
+  const white = '#f1efe8';
+  pen.poly(at([[28.5, 14.75], [30.55, 17.25], [41.3, 17.25], [41.3, 16.3], [31.35, 16.3], [30.05, 14.75]]), white);
+  pen.poly(at([[37.3, 15.8], [41.3, 15.8], [41.3, 14.75], [37.3, 14.75]]), white);
+  pen.poly(at([[25.7, 14.25], [39.6, 14.25], [38.7, 13.15], [25.7, 13.15]]), white);
+  pen.text('RhB', X(34), 15.5, 1.9, white, 5, 'latin');
+  pen.text('Rhätische Bahn', X(61), 15.1, 4.9, white, 36, 'latin');
+  pen.text('Ferrovia retica   Viafier retica', X(61), 10.7, 2.2, white, 36, 'latin');
+  shield(pen, X(8.2), 10.6, 0.72, '#e0b43c', [['#3565a8', block(-0.22, 0.22, -0.8, 1)], ['#3565a8', block(-1, 1, 0.05, 0.42)]]);
+  pen.text('Grüsch', X(10.7), 10.8, 0.95, white, 3, 'latin');
+}
+
+/** The arms of the canton on a front: the ibex below, and over it the signs of the two other leagues. */
+function arms(pen: FacePen): void {
+  shield(pen, 0.5, 11.35, 0.95, '#f1efe8', [
+    ['#22262a', block(-1, -0.5, 0.05, 1)], ['#3565a8', block(0, 0.5, 0.52, 1)], ['#3565a8', block(0.5, 1, 0.05, 0.52)], ['#e0b43c', block(0.5, 1, 0.52, 1)], ['#e0b43c', block(0, 0.5, 0.05, 0.52)],
+    ['#22262a', [[-0.5, -0.5], [-0.35, -0.2], [0.1, -0.15], [0.35, -0.02], [0.5, -0.2], [0.3, -0.35], [0.4, -0.65], [0.22, -0.65], [0.1, -0.4], [-0.2, -0.42], [-0.3, -0.7], [-0.45, -0.7]]],
+  ]);
+}
+
 /** Half the frame of the windscreen, as (x, y), and the glass in it. */
 const FRAME: Flat[] = [[8.42, 13.55], [7.95, 19.72], [6.3, 19.88]];
 const GLASS: Flat[] = [[8.2, 13.9], [7.74, 19.42], [6.24, 19.56]];
 
 /** A front, seen from before it. */
-function face(pen: FacePen): void {
+function face(pen: FacePen, isNamed: boolean): void {
   const whole = (half: Flat[]): Flat[] => [...half, ...[...half].reverse().map(([x, y]): Flat => [-x, y])];
   pen.fill(-HALF, HALF, LINE, BROW, PALE);
   // the red comes down lower in the middle of the plate
@@ -152,6 +184,7 @@ function face(pen: FacePen): void {
   pen.poly([[-HALF, BROW], [-HALF, 8.6], ...bow, [HALF, 8.6], [HALF, BROW]], RED);
   pen.poly(eased(whole(FRAME), 0.72), GASKET);
   pen.glazed(eased(whole(GLASS), 0.6), GASKET, 0.1);
+  if (isNamed) arms(pen);
   // the upper lamp is behind a pane of its own, and a stub of an aerial beside it
   pen.fill(-1.36, 1.36, 20, 21.42, DARK);
   pen.poly([[-1.16, 20.16], [-0.8, 20.16], [-0.88, 21.16], [-1.06, 21.16]], PALE);
@@ -199,10 +232,10 @@ function front(): THREE.BufferGeometry {
 /** An outline that is the same at both ends, from what it is at one of them, from the bottom up. */
 const twofold = (end: readonly (readonly number[])[]): Flat[] => [...end.map(([d, y]): Flat => [PLATE - d, y]), ...[...end].reverse().map(([d, y]): Flat => [d - PLATE, y])];
 
-function shell(kit: Car, number: string): void {
-  const sides = bothSides(L, FOOT, RIDGE, 16, (pen) => side(pen, number));
+function shell(kit: Car, number: string, isNamed: boolean): void {
+  const sides = bothSides(L, FOOT, RIDGE, 16, (pen) => side(pen, number, isNamed));
   const pen = new FacePen(HALF, LINE, BROW, 26);
-  face(pen);
+  face(pen, isNamed);
   for (const s of [1, -1] as const) {
     for (const sheet of [[[HEEL, FOOT], [CHEEK[0], LINE], CHEEK], [CHEEK, EAVE], [EAVE, TEMPLE, RISE]]) {
       kit.paste(sides[s > 0 ? 0 : 1], papered(leaning(twofold(sheet), s), onSide(L, FOOT, RIDGE, s)));
@@ -263,19 +296,8 @@ function gear(kit: Car, end: 1 | -1, number: string): void {
 const hung = (r: number, ...points: Spot[]): THREE.BufferGeometry =>
   new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 4 * (points.length - 1), r, 6);
 
-/** The two wipers, and the rail to hold on to while the glass is cleaned. */
+/** The rail to hold on to while the glass is cleaned. */
 function onScreen(put: Put): void {
-  for (const [pivot, elbow, top, foot] of [
-    [[3.61, 20.71], [0.36, 17.43], [0.47, 19.14], [0.13, 15.56]],
-    [[-3.42, 20.74], [-0.76, 17.7], [-0.69, 19.28], [-0.87, 15.2]],
-  ]) {
-    const s = Math.sign(pivot[0]);
-    for (const by of [0, 0.4]) {
-      put(WIPER, tilted(rod(0.15, 0.36, 'x', 0, 0, 0, 8), 0.12, pivot[1], pivot[0] + s * by));
-      put(WIPER, bar(onFront(0.24, pivot[1], pivot[0] + s * by), onFront(0.18, elbow[1] + by * 0.6, elbow[0] + s * by * 0.5), 0.1));
-    }
-    put(WIPER, bar(onFront(0.1, top[1], top[0]), onFront(0.1, foot[1], foot[0]), 0.13));
-  }
   const y = 13.62;
   put(COAT, ...pipe([at(2.8, y, 7.6), at(0.72, y, 6.3), at(0.72, y, -6.3), at(2.8, y, -7.6)], 0.26));
   for (const a of [5.2, 2.7, -2.7, -5.2]) put(COAT, bar(at(0.74, y, a), onFront(-0.05, 13.2, a), 0.16));
@@ -359,7 +381,7 @@ function underneath(put: Put): void {
 export function ge44iii(livery: Livery): Car {
   const kit = new Car();
   const number = `${livery.number}`;
-  shell(kit, number);
+  shell(kit, number, livery.id === '647');
   for (const end of [1, -1] as const) gear(kit, end, number);
   roof(kit, placeAt);
   belly(kit, at);

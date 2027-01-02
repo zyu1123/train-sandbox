@@ -7,7 +7,7 @@ import { type Point, type Spot, papered } from '../../kit/papered';
 import { knuckle } from '../knuckle';
 import { DARK, climbs, papers, pipe, roofGear, section, twice, wall } from './f7-body';
 import { BLACK, BOOSTER, CAB, RED, YELLOW, boosterRoof, boosterSide, cabRoof, cabSide, face } from './f7-paint';
-import { HALF, SKIRT, above, ahead, front } from './f7-shape';
+import { HALF, SKIRT, above, front } from './f7-shape';
 import { tanks } from './f7-truck';
 
 /**
@@ -41,7 +41,7 @@ function skin(): Spot[][] {
   });
 }
 
-/** The nose and the cab: lamps, boards with the number, rails to hold on to, wipers, horns. */
+/** The nose and the cab: lamps, boards with the number, rails to hold on to, horns. */
 function head(kit: Car, number: string): void {
   lamps(kit);
   boards(kit, number);
@@ -54,10 +54,6 @@ function head(kit: Car, number: string): void {
     });
     kit.add(YELLOW_COAT, ...rail(0.2, s, above(15.5, 7.85, -0.1), ...over, above(13.65, 0.85, -0.1)));
     kit.add(YELLOW_COAT, ...rail(0.24, s, [6.95, 9.1, 8.36], [6.71, 9.75, 8.34], [6.2, 9.85, 8.33], [4.1, 7.95, 8.3], [3.55, 7.3, 8.29], [3.75, 6.9, 8.29]));
-    // wipers
-    const foot = ahead(s * 5.65, 25.35, 0.05);
-    const tip = ahead(s * 5.35, 22.7, 0.12);
-    kit.add(paint(shade(RED, 0.75)), box(0.5, 0.5, 0.35, X(foot[0]), foot[2], foot[1])).add(DARK, bar(place(foot), place(tip), 0.11));
     // the rail over the side window that lets the rain run off, and the shield against the wind before it
     kit.add(paint(shade(RED, 0.8)), ...rail(0.17, s, [13.85, 9.4, 20.85], [14.83, 9.44, 22.51], [15.43, 9.44, 23.4], [16.33, 9.42, 23.7], [25.3, 9.4, 23.45]));
     kit.add(RED_COAT, box(1.05, 2.95, 0.1, X(16.95), 21.45, s * 9.98), box(0.14, 0.14, 0.7, X(16.95), 22.7, s * 9.63), box(0.14, 0.14, 0.7, X(16.95), 20.2, s * 9.63));

@@ -264,6 +264,7 @@
 
 .handling {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -273,13 +274,9 @@
   padding-inline: 4px;
 }
 
-/* with all that can be done with a train that an engine pulls there is less room for each */
-.handling:has(> :nth-child(6)) {
-  gap: 4px;
-}
-
+/* with all that can be done with a train that an engine pulls there is less room for each. Where the words are long the last ones go below */
 .handling:has(> :nth-child(6)) > .btn {
-  padding: 0 6px;
+  padding: 0 2px;
 }
 
 .train-name {

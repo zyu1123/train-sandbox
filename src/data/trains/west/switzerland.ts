@@ -47,7 +47,12 @@ export const SWITZERLAND: TrainType[] = [
     about: '瑞士米轨铁路的四轴电力机车，1993 年起交付。后面挂的是 2006 年投入使用的全景车厢，车窗一直弯到车顶上；六节编成一组，中间一节是厨房和酒吧，饭菜直接送到座位上。',
     gap: 5.33,
     cars: { min: 2, max: 13, usual: 7, runs: [{ cars: 7 }, { cars: 13 }] },
-    liveries: [{ id: 'red', name: '红色', body: '#b5322f', number: 644 }],
+    saloons: ['class1', 'class1-last', 'class2', 'class2-last', 'service', 'service-last'],
+    liveries: [
+      { id: 'red', name: '红色', body: '#b5322f', number: 644 },
+      // as it has been since its overhaul, and as the model of Kato's set 10-2026 is
+      { id: '647', name: '大标志 647', body: '#d0302c', number: 647, diodes: true },
+    ],
     units: (count) => [GE_4_4, ...lampsOn(picked(GLACIER, count).map((model) => ({ model, ...PANORAMA })))],
     lamps: true,
   },

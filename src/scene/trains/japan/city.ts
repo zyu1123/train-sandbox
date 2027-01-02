@@ -79,15 +79,15 @@ function face1000(pen: FacePen, livery: Livery): void {
   // the roof's red comes down to the glass
   pen.poly([[-8.6, 19.8], [-5, 20.35], [0, 20.65], [5, 20.35], [8.6, 19.8], [8.6, 23], [-8.6, 23]], RED_LEAD);
   pen.poly([[-8.6, 10.7], [8.6, 10.7], [8.6, 19.75], [5, 20.3], [0, 20.6], [-5, 20.3], [-8.6, 19.75]], '#1c2024');
-  pen.poly([[-8.3, 11.6], [-5.5, 11.6], [-5.5, 20], [-8.3, 19.65]], '#38454b');
-  pen.poly([[-4.6, 12], [-0.6, 12], [-0.6, 20.25], [-4.6, 20.1]], '#3b494f');
-  pen.poly([[0.55, 11.7], [7.9, 11.7], [7.9, 19.6], [0.55, 20.3]], '#38454b');
+  for (const pane of [[[-8.3, 11.6], [-5.5, 11.6], [-5.5, 20], [-8.3, 19.65]], [[-4.6, 12], [-0.6, 12], [-0.6, 20.25], [-4.6, 20.1]], [[0.55, 11.7], [7.9, 11.7], [7.9, 19.6], [0.55, 20.3]]] as const) {
+    pen.poly(pane, '#38454b');
+    pen.seenThrough(pane, 1);
+  }
   pen.fill(-7.6, -5.75, 18.5, 20, '#0d1316');
   pen.text(livery.run ?? '', -6.68, 19.3, 1.05, '#eef3f0', 1.6);
   pen.fill(1.55, 5.65, 18.55, 20.05, '#0d1316');
   pen.text(livery.blind ?? '', 3.6, 19.45, 0.95, '#eef3f0', 3.6);
   pen.fill(2.7, 4.5, 18.72, 18.84, '#eef3f0');
-  pen.line([[2, 14.8], [4.5, 10.9]], 0.2, '#0c0e0f');
   pen.fill(-8.6, 8.6, 10.52, 10.8, '#2b3f78');
   pen.fill(-8.6, 8.6, 10.28, 10.52, '#f5f3ec');
   pen.fill(-8.6, 8.6, 9.7, 10.28, '#e5742c');
@@ -199,7 +199,6 @@ function face300(pen: FacePen, livery: Livery, number: number): void {
     pen.fill(a + 0.12, b - 0.12, 12.2, 18.1, '#d3d6d2');
     pen.pane(a + 0.42, b - 0.42, 12.75, 17.95, 0.1, SASH, 0);
   }
-  pen.line([[-0.1, 12.4], [-2.6, 15.1]], 0.15, '#3a3d3b');
   // the board with the ends of the line on it
   pen.fill(-2.65, 2.65, 10.1, 11.55, '#f7f4e8');
   pen.fill(-2.65, 2.65, 10.1, 10.45, '#31509a');
@@ -320,6 +319,7 @@ function faceHankyu(pen: FacePen, livery: Livery): void {
     pen.poly(box(3.05, 8.65, 13.05, 22.62, 22.2), CHROME);
     pen.poly(box(3.45, 8.25, 13.45, 22.22, 21.8), '#262c2e');
     pen.poly(box(3.9, 7.9, 14, 19.6, 19.6), '#3c484c');
+    pen.seenThrough(box(3.9, 7.9, 14, 19.6, 19.6), 1);
     const left = Math.min(s * 3.75, s * 8.1);
     pen.fill(left + 0.15, left + 4.2, 20, 21.6, s < 0 ? '#565f60' : '#c23a34');
     pen.text((s < 0 ? livery.blind : livery.run) ?? '', left + 2.18, 20.8, 1.15, '#f4f4ee', 3.7);
@@ -334,8 +334,6 @@ function faceHankyu(pen: FacePen, livery: Livery): void {
   pen.round(-2.08, 2.08, 12.4, 19.85, 0.75, CHROME);
   pen.pane(-1.7, 1.7, 12.78, 19.47, 0.5, GASKET, 0);
   pen.fill(2.02, 2.4, 11.7, 12.7, CHROME);
-  pen.line([[0.4, 19.7], [1.9, 16.6]], 0.16, '#141718');
-  pen.line([[5.4, 13.3], [3.9, 16.4]], 0.16, '#141718');
   pen.round(-2.05, 2.05, 21.85, 23.7, 0.25, '#40474a');
   pen.round(-1.85, 1.85, 22, 23.5, 0.2, '#e9ecec');
   pen.text(String(livery.number), -5.85, 11.45, 1.15, CHROME);
@@ -504,6 +502,8 @@ function faceKeikyu(pen: FacePen, livery: Livery): void {
   pen.fill(-9, 9, 13.4, 14.6, '#23282a');
   pen.poly(arch(8.15, 13.9, 0.45).filter(([z]) => z >= 0).concat([[-2.3, 22.82], [-2.3, 13.9]]).map(([z, y]): [number, number] => [z, Math.min(y, 15)]), glass);
   pen.fill(-7.95, -3.35, 13.9, 15, glass);
+  pen.seenThrough([[-2.3, 13.95], [8.1, 13.95], [8.1, 20.6], [-2.3, 20.6]], 0.98);
+  pen.seenThrough([[-7.9, 13.95], [-3.35, 13.95], [-3.35, 20.6], [-7.9, 20.6]], 0.98);
   slitNumber(pen, 1.5, 11.42);
   pen.text(String(livery.number! % 100).padStart(2, '0'), -4, 11.75, 1.15, '#23211f');
   for (const a of [-8.2, -2.75]) pen.fill(a - 0.05, a + 0.05, 10.88, 13.4, shade(KEIKYU_IVORY, 0.55));

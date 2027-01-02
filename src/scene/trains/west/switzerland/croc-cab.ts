@@ -96,12 +96,11 @@ function wall(pen: SidePen, { body, plate }: Coat, number: string): void {
   }
 }
 
-/** What is seen of a front over the hood: two windows with their wipers, and the number between them. */
+/** What is seen of a front over the hood: two windows, and the number between them. */
 function brow(pen: FacePen, { body }: Coat, number: string): void {
   pen.fill(-CORNER.half, CORNER.half, pen.low, pen.high, body);
   for (const s of SIDES) {
     pen.glazed([[s * 1.81, 18.74], [s * 5.59, 18.74], [s * 5.59, 21.5], [s * 1.81, 21.98]], shade(body, 0.72), 0.24);
-    pen.line([[s * 3.4, 21.95], [s * 4.9, 19.4]], 0.15, '#3c3936');
   }
   pen.fill(-0.06, 0.06, pen.low, 20.5, shade(body, 0.72));
   tablet(pen, -1.11, 1.11, 20.64, 21.56, number);

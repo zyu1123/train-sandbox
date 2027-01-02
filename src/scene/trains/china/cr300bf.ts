@@ -256,16 +256,6 @@ function face(kit: Car, hull: Hull, open?: number): void {
     kit.add(light, hull.seam([[0, 9.8], [0, 9.2], [0, 8.6], [0, 7.94]], 0.09));
     kit.add(paint('#5b6f86', 'bare'), joint(hull, [[0, 7.95], [0, 7], [0, 6], [0, 5], [0, 4.2], [0, 3.52]], 0.09));
   }
-  // two arms side by side, whose feet are in the middle, hold the wiper's blade along the edge of the glass
-  const above = (d: number, a: number, by: number): [number, number, number] => hull.crown(d, a, by).toArray();
-  const ink = paint('#171b1f');
-  const thin = (points: ReadonlyArray<readonly [number, number, number]>, wide: number): void => {
-    points.slice(1).forEach((q, i) => kit.add(ink, bar(above(...points[i]), above(...q), wide)));
-  };
-  thin([[11.1, 0, 0.2], [13, -1.85, 0.5], [14.7, -3.35, 0.45]], 0.13);
-  thin([[11.1, -0.35, 0.2], [12.8, -2, 0.5], [14.2, -3.3, 0.45]], 0.13);
-  thin([[11.3, -3.45, 0.25], [14.6, -3.4, 0.4], [17.9, -3.3, 0.25]], 0.18);
-  kit.add(ink, rod(0.4, 0.5, 'y', ...above(11, -0.15, 0.08), 12));
   // the skirt goes on down to the plough under the nose
   const plan = (half: Line) => twin(half).map(([d, a]) => [CAB / 2 - d, a] as const);
   kit.add(paint('#8f9490'), slab(plan(curve([[23.3, 7.86], [20, 7.55], [17, 7.05], [13.5, 6.1], [10.8, 4.9], [9, 3.4], [7.8, 1.7], [7.4, 0]], 2)), 0.95, 1.56));

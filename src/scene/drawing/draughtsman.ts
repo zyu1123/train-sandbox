@@ -5,7 +5,7 @@ import type { Weather } from '../../core/air';
 import { AIR } from './air';
 import { Beams, LAMPLIGHT } from './beams';
 import { Fall, type Falling } from './fall';
-import { uDark, uPage, uRatio, uSketch, uSnow } from './ink';
+import { uPage, uRatio, uSketch, uSnow } from './ink';
 import { OPENNESS } from './openness';
 import { OUTDOORS, SMOOTH, daylight, isDark, lookUp } from './outdoors';
 import { STARS } from './stars';
@@ -161,16 +161,20 @@ vec3 washed(vec2 uv, float here, float far) {
   vec3 facing = normalize(surface.xyz * 2.0 - 1.0);
   vec3 lamps = uBeams > 0 ? lamplight(uv, at, facing) : vec3(0.0);
   if (uLit > 0.0) lamps += uLit * townlight((uTable * vec4(at, 1.0)).xyz, mat3(uTable) * facing);
-  if (uNight > 0.0) {
-    // where a lamp shines the colours come back, but they are never brighter than by day
-    vec3 shone = 1.0 - exp(-2.4 * lamps);
-    wash = mix(atThisHour(wash), plain * vec3(1.0, 0.96, 0.86), shone);
-    wash = mix(wash, seen.rgb, marks(uv).y * (1.0 - 0.75 * mist));
-  } else {
-    wash = min(atThisHour(wash) + 0.13 * seen.rgb * lamps, 1.0);
-    // a lamp in a train that is brighter than the day
-    wash = mix(wash, seen.rgb, step(0.9, marks(uv).y) * 0.8);
-  }
+  // where a lamp shines at night the colours come back, but they are never brighter than by day. Between the two it goes over as slowly as the day goes
+  vec3 hour = atThisHour(wash);
+  float late = min(uNight / 0.8, 1.0);
+  wash = min(hour + 0.13 * seen.rgb * lamps, 1.0);
+  if (late > 0.0) wash = mix(wash, mix(hour, plain * vec3(1.0, 0.96, 0.86), 1.0 - exp(-2.4 * lamps)), late);
+  // by day only a lamp in a train is brighter than that
+  float glow = marks(uv).y;
+  wash = mix(wash, seen.rgb, mix(step(0.9, glow) * 0.8, glow * (1.0 - 0.75 * mist), late));
+  // a lamp indoors adds its light to what there is without it
+  vec2 indoors = textureLod(tChanges, uv, 0.0).ba;
+  vec3 adds = seen.rgb * indoors.x * (1.0 - 0.75 * mist);
+  // and behind dark glass there is hardly any but that
+  wash *= 1.0 - 0.75 * indoors.y * (1.0 - marks(uv).y);
+  wash = min(sqrt(wash * wash + adds * adds), vec3(1.0));
   wash = mix(wash, uLow, lost);
   return mix(wash, INK, 0.56 * seen.a * (1.0 - 0.8 * far) * (1.0 - mist) * (1.0 - lost));
 }
@@ -224,7 +228,7 @@ vec3 drawn(vec2 at, int spot, bool edges, bool changes) {
   ink *= 1.0 - 0.70 * far;
   if (ink > 0.0) ink *= 1.0 - 0.88 * mistAt(uv, here);
   // the pen leaves a small light alone, or there would be nothing left of it
-  if (uNight > 0.0 && ink > 0.0) ink *= 1.0 - 0.85 * marks(uv).y * tiny(here);
+  if (uNight > 0.0 && ink > 0.0) ink *= 1.0 - 0.85 * min(uNight / 0.8, 1.0) * marks(uv).y * tiny(here);
   ink *= smoothstep(0.6, 0.8, max(14000.0, 1.2 * uFocus) * here); // the sheet ends somewhere out there, and not with a line
   return mix(washed(uv, here, far), INK, 0.93 * ink);
 }
@@ -304,10 +308,9 @@ export interface Care {
   speck: number;
 }
 
-/** What step one is written down in. It takes more room than anything else there is, so there is nothing in it that nobody reads. */
+/** What step one is written down in. It takes more room than anything else there is, so there is next to nothing in it that nobody reads. */
 function notebook(): THREE.WebGLRenderTarget {
   const target = new THREE.WebGLRenderTarget(1, 1, { count: 3, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
-  target.textures[2].format = THREE.RGFormat;
   return target;
 }
 
@@ -428,7 +431,6 @@ export class InkRenderer {
     const isReal = this.light === 'real';
     const isNight = isDark();
     uSketch.value = !isReal;
-    uDark.value = isNight;
     uSnow.value = AIR.uSeason.value.w;
     if (this.isFalling || uSnow.value) roofsNear(camera.getWorldPosition(new THREE.Vector3()));
     const spread = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / camera.zoom;

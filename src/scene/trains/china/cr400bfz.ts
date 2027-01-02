@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { type Livery, plainModel } from '../../../data/trains';
 import { bar, box, pipe, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { curve, cutaway, openAt, over, st } from '../bullet';
-import { type Car, Hull, M, type SidePen, type Station, buildStreamliner, oval, prism, singleArm, slab, slabUp, twin } from '../kit';
+import { along, curve, cutaway, openAt, over, st } from '../bullet';
+import { type Car, Hull, M, type SidePen, type Station, buildStreamliner, prism, singleArm, slab, slabUp, twin } from '../kit';
 import { COATS, type Coat, FLOOR } from './coats';
 import { FUXING_MIDDLE, crMark, railwayBadge, spaced } from './cr400bf';
 import { SILICONE, folded, ring } from './crh';
-import { FLAT, type Line, Pit, finer, holed } from './lamps';
+import { FLAT, Pit, finer, holed } from './lamps';
 
 /**
  * CR400BF-Z, and the C and the J that have the same nose. Its sections were found together with the cameras of eight
@@ -162,7 +162,8 @@ const FRAME = [
   [15.2, 0], [15.35, 1.6], [15.9, 2.8], [16.6, 3.5], [18.3, 4.5], [21.3, 5.35], [24.3, 5.68], [29.4, 5.95], [30.4, 5.75], [31, 5], [31.25, 3], [31.3, 0],
 ] as const;
 const GLASS = [[15.6, 0], [15.75, 1.8], [16.5, 3.05], [18, 4.05], [20, 4.75], [22.5, 5.15], [26, 5.45], [29.5, 5.6], [30.2, 5], [30.3, 3], [30.3, 0]] as const;
-const HIGH_LAMP = [[35, 0], [35.1, 1], [35.6, 1.55], [36.7, 1.8], [38, 1.6], [39.6, 1.1], [41, 0.5], [41.8, 0]] as const;
+/** It is a triangle, one corner of which points backwards: all three are equally round, and its sides swell a little. */
+const HIGH_LAMP = curve([[34.98, 0], [35.13, 1.02], [35.29, 1.35], [35.54, 1.61], [35.85, 1.79], [36.2, 1.88], [38.06, 1.62], [39.78, 1.1], [40.01, 0.96], [40.2, 0.76], [40.35, 0.53], [40.44, 0.27], [40.47, 0]], 4);
 /** The seam of the sheet that the windscreen is let into. */
 const SHEET = [[14.8, 0], [14.85, 1.9], [15.5, 4.6], [20, 5.6], [25, 6.05], [31.5, 6.2]] as const;
 /** The lamp in front, from its tip along the outer edge and back along the inner one, and the blade above it that is red at the rear of a train. */
@@ -171,21 +172,25 @@ const LAMP = finer([
   [10.2, 4.15], [9.5, 3.62], [7.9, 3.06], [6.4, 2.76],
 ]);
 const BLADE = finer([
-  [12.5, 4.55], [13.6, 5.42], [15, 5.78], [18, 6.22], [20, 6.46], [23.4, 6.72], [20.4, 6.2], [18, 5.72], [15.7, 5.16], [13.8, 4.76],
+  [12.5, 4.62], [13.45, 5.3], [15, 5.74], [18, 6.22], [20, 6.46], [23.4, 6.72], [20.4, 6.23], [18, 5.78], [15.7, 5.27], [13.9, 4.93],
 ]);
+/** The two long edges of it, outside and inside, between which its rows of tiny lights are. */
+const BROWS = [[[12.5, 4.62], [13.45, 5.3], [15, 5.74], [18, 6.22], [20, 6.46], [23.4, 6.72]], [[12.5, 4.62], [13.9, 4.93], [15.7, 5.27], [18, 5.78], [20.4, 6.23], [23.4, 6.72]]] as const;
 /** How far the floor of either is under its cover. */
 const [SUNK, SHALLOW] = [0.5, 0.24];
-/** The large lights in the front part of the lamp, each round from its front corner next to the middle. */
+/** The housings of the three small headlights, one behind the other, each round from its front corner next to the middle. */
 const TRAYS = [
-  [[5.7, 2.78], [6.4, 2.86], [7.15, 3.66], [6.4, 3.34]],
-  [[6.6, 2.89], [7.6, 3.1], [8.3, 4.02], [7.35, 3.74]],
+  [[6.1, 3.06], [6.55, 3.15], [6.55, 3.42], [6.1, 3.2]],
+  [[6.65, 3.17], [7.35, 3.3], [7.35, 3.9], [6.65, 3.56]],
+  [[7.5, 3.35], [8.2, 3.52], [8.2, 4.14], [7.5, 3.93]],
 ] as const;
-/** The rows of small ones behind them, each from the inner edge to the outer one, and how many there are. */
-const ROWS = [
-  [[8, 3.24], [8.7, 4.16], 5], [[8.5, 3.4], [9.15, 4.3], 5], [[9, 3.56], [9.65, 4.42], 5], [[9.5, 3.78], [10.1, 4.52], 4],
+/** Over them is an F: its stem along the inner edge, */
+const STEM = [[5.22, 2.84], [6.02, 2.98], [6.78, 3.13], [7.85, 3.37], [8.87, 3.6], [9.34, 3.77]] as const;
+/** and its two arms, which bend forwards on their way to the outer edge and are made of dashes. */
+const ARMS = [
+  [[8.33, 3.59], [8.75, 3.79], [9.01, 4.02], [9.16, 4.32]],
+  [[9.39, 3.86], [9.69, 4.09], [9.85, 4.32], [9.94, 4.58]],
 ] as const;
-/** A red line along the outer edge, which is alight with the blade. */
-const GLOW = [[5.5, 2.85], [6.05, 3.24], [6.75, 3.62], [7.65, 3.95], [9.1, 4.38], [10.3, 4.68]] as const;
 /** The joint round the cover over the coupler, seen from in front: half of it, from the top down. */
 const COVER = curve([[0, 9.12], [1.2, 9.1], [2.55, 9.02], [4, 8.6], [4.8, 8.2], [5.25, 7.85], [5.35, 7], [5.1, 6.2], [4.55, 5.2], [3.7, 4.35], [2.6, 3.75], [1.2, 3.55], [0, 3.52]], 3);
 
@@ -202,35 +207,50 @@ const wider = (half: Half, by: number): Half =>
 /** What lies between two edges round the middle of the nose, on either side of it. The two halves reach a hair's breadth under each other. */
 const between = (outer: Half, inner: Half) => [1, -1].map((s) => [...outer, ...[...inner].reverse()].map(([d, a]) => [d, s * (a || -0.04)] as const));
 
-/** What is in the lamps on one side: two large lights and rows of small ones, which are white in front of a train and red behind it, and the blade, which is only ever red. */
+/** The place in such a part of the way along a line. */
+const on = (line: Half, part: number): readonly [number, number] => {
+  const i = Math.min(Math.floor(part * (line.length - 1)), line.length - 2);
+  const rest = part * (line.length - 1) - i;
+  return [line[i][0] + (line[i + 1][0] - line[i][0]) * rest, line[i][1] + (line[i + 1][1] - line[i][1]) * rest];
+};
+
+/** What is in the lamps on one side: three small bulbs, and over them an F, all of which is white in front of a train and red behind one, and the blade, which is only ever red. */
 function lampHouse(kit: Car, hull: Hull, s: 1 | -1): void {
   const pit = new Pit(kit, hull, LAMP, s, SUNK);
   pit.dig(paint('#8d979b', 'bare'), paint('#c9d0d1', 'bare'), paint('#dfe3e1'));
-  const lights = TRAYS.map((corners) => pit.tray(corners, [1, 2], 0.16 - SUNK));
-  const small = ROWS.flatMap(([from, to, count]) => Array.from({ length: count }, (_, i): Line => {
-    const [d, a] = [0, 1].map((k) => from[k] + ((to[k] - from[k]) * (i + 0.5)) / count);
-    return Array.from({ length: 8 }, (_, k) => [d + 0.17 * Math.cos((k * Math.PI) / 4), a + 0.072 * Math.sin((k * Math.PI) / 4)] as const);
-  }));
-  const dots = (by: number): THREE.BufferGeometry[] => small.map((line) => pit.flat(line, by));
-  kit.add(paint('#eef1f0', 'bare'), ...dots(0.16 - SUNK));
-  kit.lens('head', pit.faces(lights.flat()), false, [pit.at(7, 3.3)]);
-  for (const dot of dots(0.2 - SUNK)) kit.lens('head', dot);
-  for (const dot of dots(0.22 - SUNK)) kit.lens('tail', dot, true);
-  kit.lens('tail', pit.strip(GLOW, 0.13, -0.03), true, pit.places(GLOW, 0.8, 0));
+  for (const [i, corners] of TRAYS.entries()) kit.lens('head', pit.bulb(corners, 0.1 + i * 0.03, 0.3 - SUNK), false, i === 1 ? [pit.at(7, 3.3)] : []);
+  kit.add(paint('#e6c8c4', 'bare'), pit.strip(STEM, 0.13, 0.22 - SUNK));
+  kit.lens('head', pit.strip(STEM, 0.13, 0.25 - SUNK));
+  kit.lens('tail', pit.strip(STEM, 0.13, 0.28 - SUNK), true, pit.places(STEM, 0.7, 0));
+  const dashes = (by: number): THREE.BufferGeometry[] => ARMS.flatMap((arm) => Array.from({ length: 5 }, (_, i) => pit.strip([0.1, 0.5, 0.9].map((u) => on(arm, (i + u) / 5)), 0.15, by)));
+  kit.add(paint('#eef1f0', 'bare'), ...dashes(0.16 - SUNK));
+  for (const dash of dashes(0.21 - SUNK)) kit.lens('head', dash);
+  for (const dash of dashes(0.24 - SUNK)) kit.lens('tail', dash, true);
   const blade = new Pit(kit, hull, BLADE, s, SHALLOW);
-  blade.dig(paint('#6e2430', 'bare'), paint('#2a1d20', 'bare'), paint('#5f2029'));
-  kit.lens('tail', blade.flat(BLADE, 0.08 - SHALLOW), true, blade.places([[13.4, 4.95], [16, 5.55], [19, 6.15], [22, 6.55]], 0.9, 0));
+  blade.dig(paint('#17181b', 'bare'), paint('#17181b', 'bare'), paint('#5f2029'));
+  const glow = finer(BLADE).map(([d, a]): readonly [number, number] => {
+    const [low, high] = BROWS.map((line) => along(line, d)).sort((p, q) => p - q);
+    return [18 + (d - 18) * 0.985, Math.min(Math.max(a, low + 0.05), Math.max(high - 0.05, low + 0.05))];
+  });
+  kit.add(paint('#a3202b', 'bare'), blade.flat(glow, 0.07 - SHALLOW));
+  const specks: THREE.Vector3[][] = [];
+  for (let d = 12.95, i = 0; d < 22.6; d += 0.19, i++) {
+    const [low, high] = BROWS.map((line) => along(line, d)).sort((p, q) => p - q);
+    // in every other row they stand between those of the one before
+    for (let a = low + 0.1 + (i % 2) * 0.07; a < high - 0.07; a += 0.14) specks.push(([[-0.1, 0], [0, 0.048], [0.1, 0], [0, -0.048]] as const).map(([e, b]) => blade.at(d + e, a + b, 0.2 - SHALLOW)));
+  }
+  kit.lens('tail', blade.faces(specks), true, blade.places([[13.4, 4.98], [16, 5.6], [19, 6.18], [22, 6.57]], 0.4, 0));
 }
 
 function face(kit: Car, hull: Hull, rim: string, open = 0): void {
-  const [seam, thin, black] = [paint('#33373a', 'bare'), paint('#6d7378', 'bare'), paint('#171b1f')];
+  const [seam, thin] = [paint('#33373a', 'bare'), paint('#6d7378', 'bare')];
   const kept = (half: Half): Half => half.map(([d, a]) => [Math.max(d, open), a] as const);
   for (const ring of between(kept(wider(BLACK, 0.42)), kept(wider(BLACK, -0.1)))) kit.add(paint(rim), hull.onTop(ring));
   for (const ring of between(kept(BLACK), FRAME)) kit.add(paint(PANEL), [LAMP, BLADE].reduce((solid, line) => holed(solid, CAB, line), over(hull.onTop(ring))));
   for (const ring of between(wider(FRAME, 0.1), wider(GLASS, -0.1))) kit.add(paint('#1f2529'), over(hull.onTop(ring), 0.1));
   kit.add(paint('#566a73'), over(hull.onTop(twin(GLASS)), 0.06));
   kit.add(paint('#8c999e'), over(hull.onTop(twin(HIGH_LAMP)), 0.1));
-  kit.lens('head', over(hull.onTop(oval(36.9, 0, 1.2, 1.1, 18)), 0.16));
+  kit.lens('head', over(hull.onTop(twin(HIGH_LAMP.map(([d, a]) => [37.7 + (d - 37.7) * 0.93, a * 0.91] as const))), 0.16), false, [hull.crown(36.9, 0, 0.3)]);
   railwayBadge(kit, hull, 6.65, 0.9, '#b28d4a');
   for (const s of [-1, 1] as const) {
     lampHouse(kit, hull, s);
@@ -238,18 +258,13 @@ function face(kit: Car, hull: Hull, rim: string, open = 0): void {
     kit.add(thin, ...pipe(SHEET.map(([d, a]) => above(d, a)), 0.07));
     if (!open) kit.add(seam, hull.seam(COVER.map(([a, y]) => [s * a, y] as const), 0.07));
     // the rails beside the door of the cab stand off the body
-    for (const d of [44.45, 48.3]) {
-      const [low, high] = [9.85, 15.1].map((y) => hull.flank(d, y, s, 0.42).toArray() as [number, number, number]);
-      kit.add(M.bright, bar(low, high, 0.2), ...[9.85, 15.1].map((y) => bar(hull.flank(d, y, s).toArray(), hull.flank(d, y, s, 0.46).toArray(), 0.2)));
+    for (const [d, top] of [[44.45, 15.7], [48.3, 14.5]]) {
+      const [low, high] = [9.85, top].map((y) => hull.flank(d, y, s, 0.36).toArray() as [number, number, number]);
+      kit.add(paint('#6c7174', 'bare'), bar(low, high, 0.1), ...[9.85, top].map((y) => bar(hull.flank(d, y, s).toArray(), hull.flank(d, y, s, 0.38).toArray(), 0.1)));
     }
   }
   // the cover opens down the middle
   if (!open) kit.add(paint('#77766f', 'bare'), hull.seam([[0, 9.1], [0, 8.6], [0, 8], [0, 7.4], [0, 6.8], [0, 6.35]], 0.05));
-  // two arms side by side hold the wiper's blade along the glass
-  const above = (d: number, a: number, out: number): [number, number, number] => hull.crown(d, a, out).toArray();
-  kit.add(black, box(1, 0.5, 1.1, ...above(14.4, 0.2, 0.12)));
-  for (const a of [0.45, -0.05]) kit.add(black, ...pipe([above(14.6, a, 0.3), above(17, a - 1.1, 0.5), above(19.4, a - 2.9, 0.4)], 0.13));
-  kit.add(black, ...pipe([above(17.5, -3.2, 0.24), above(21.4, -2.95, 0.4), above(25.2, -2.6, 0.22)], 0.17));
 }
 
 /** The plough under the skirts of the nose: its outline seen from above, as far out on either side. */

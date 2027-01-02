@@ -80,7 +80,7 @@ function horns(kit: Car, p: Look): void {
   }
 }
 
-/** The rails, the wipers, and the lamps on the corners. */
+/** The rails, and the lamps on the corners. */
 function fittings(kit: Car, p: Look): void {
   const rail = paint(shade(p.light, 0.68), 'bare');
   const { rail: r, round } = p;
@@ -88,11 +88,7 @@ function fittings(kit: Car, p: Look): void {
     const on = (a: number, y: number, off: number): Spot => [SHELL.nose(y, a) + off, y, s * a];
     kit.add(rail, ...pipe(0.2, on(r.from, r.y, 0), on(r.from, r.y, 0.36), on((r.from + r.to) / 2, r.y, 0.37), on(r.to, r.y, 0.36), on(r.to, r.y, 0)));
     kit.add(rail, ...pipe(0.2, ...SHELL.round(round.y, s * SHELL.way(round.y, round.from), s * SHELL.way(round.y, round.to), 0.3, 4)));
-    if (p.isNew) {
-      kit.add(BLACK, ...pipe(0.15, on(4.34, 16.37, 0.1), on(4.34, 16.37, 0.36), on(6.6, 18.3, 0.3)), bar(on(7, 19.8, 0.24), on(6.27, 17.3, 0.24), 0.17), rod(0.22, 0.3, 'x', SHELL.nose(16.37, 4.34) + 0.12, 16.37, s * 4.34, 10));
-      continue;
-    }
-    kit.add(BLACK, box(0.4, 0.34, 0.5, SHELL.nose(22.6, 5.13) + 0.18, 22.6, s * 5.13), ...pipe(0.14, on(5.05, 22.55, 0.36), on(3.45, 20.62, 0.24)), bar(on(1.7, 20.56, 0.22), on(4.3, 20.56, 0.22), 0.17));
+    if (p.isNew) continue;
     kit.add(paint(p.isFast ? p.light : '#b5302a'), box(0.8, 1.25, 0.5, HALF - 3.05, 22.25, s * 9.3));
     if (!p.isFast) kit.add(paint('#e4e4dd'), rod(0.2, 0.7, 'x', HALF - 4.5, 14.8, s * 9.96, 12, 0.36));
   }

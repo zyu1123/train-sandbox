@@ -212,14 +212,6 @@ function windscreen(kit: Car, shell: Shell): void {
   kit.add(paint('#8a93a3', 'bare'), shell.onTop(across(around)));
   kit.add(GLASS, over(shell.onTop(screen), 0.12));
   kit.add(paint(INK, 'bare'), shell.seam('top', across(SURROUND), 1, FINE));
-  for (const s of [1, -1]) {
-    // a wiper that is held at the middle of the foot and lies along the edge
-    const at = (d: number, a: number, out: number): [number, number, number] => {
-      const p = shell.spot('top', d, a, 1, out);
-      return [p.x, p.y, p.z * s];
-    };
-    kit.add(M.steel, ...pipe([at(10.45, 1.1, 0.12), at(11.6, 2.7, 0.28), at(13.4, 3.15, 0.34), at(15.2, 2.95, 0.3)], 0.17), bar(at(12.9, 2.95, 0.2), at(17.6, 2.55, 0.2), 0.14));
-  }
   // the opening in the lip under it, and a round plate over it
   const [lower, upper]: Outline[] = [[[0, 14.62], [1.5, 14.68], [2.72, 14.92]], [[2.72, 15.42], [1.5, 15.3], [0, 15.28]]];
   kit.add(paint('#0d0f13', 'bare'), shell.onFront([...flipped(lower), ...lower.slice(1), ...upper, ...flipped(upper).slice(1)]));

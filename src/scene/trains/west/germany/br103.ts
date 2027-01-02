@@ -46,7 +46,6 @@ const RUBY = paint(RED);
 const CHROME = paint('#c9cdcc', 'bare');
 const IRON = paint('#565c60');
 const RUBBER = paint('#43484b');
-const WIPER = paint('#3d4245', 'bare');
 const GREY = paint('#8d938f');
 const TREAD = paint('#b6b8b2');
 
@@ -291,7 +290,6 @@ function front(kit: Car, end: 1 | -1, number: string): void {
   const on = (a: number, y: number, off = 0): Point => at(NOSE.back(y, a) - off, y, a);
   lamps(kit, at, end);
   plate(kit, end, number);
-  wipers(kit, on);
 
   const bent = (from: Point, to: Point, out: (p: Point) => Point, thick: number): THREE.BufferGeometry[] => pipe([from, out(from), out(to), to], thick);
   const forwards = (p: Point): Point => [p[0] + end * 0.6, p[1], p[2]];
@@ -325,17 +323,6 @@ function plate(kit: Car, end: 1 | -1, number: string): void {
   pen.seam(-2.1, 2.1, y0 + 0.1, y1 - 0.1, shade(RED, 0.55), 0.09);
   pen.text(number, 0, 9.86, 1.16, '#ece6d6', 3.9, 'narrow');
   kit.paste(pen.canvas, papered(atEnd(end, tapered(outline(y0), outline(y1), y0, y1)), onFace(2.2, y0, y1, end)));
-}
-
-function wipers(kit: Car, on: (a: number, y: number, off?: number) => Point): void {
-  for (const [pivot, elbow, top, foot] of [
-    [[3, 17], [1.1, 19.45], [0.98, 20.74], [0.61, 18.07]],
-    [[-2.75, 17], [-3.86, 19.4], [-4.64, 20.29], [-2.96, 18.42]],
-  ] as const) {
-    kit.add(WIPER, rod(0.24, 0.5, 'x', ...on(pivot[0], pivot[1], 0.1), 10), bar(on(pivot[0], pivot[1], 0.3), on(elbow[0], elbow[1], 0.26), 0.2));
-    const middle = [(top[0] + foot[0]) / 2, (top[1] + foot[1]) / 2] as const;
-    kit.add(WIPER, ...pipe([on(top[0], top[1], 0.12), on(middle[0], middle[1], 0.13), on(foot[0], foot[1], 0.12)], 0.17));
-  }
 }
 
 /** The buffers, the screw coupling, the hoses and sockets, and the step at the corner on the right. */

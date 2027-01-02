@@ -154,11 +154,6 @@ function face233(pen: FacePen, livery: Livery): void {
     pen.text(livery.run ?? '', -5.95, 14.85, 0.95, '#b9b6d6', 2.8);
   }
   pen.text(set, -6.95, 16.5, 0.72, '#f2f4ee');
-  for (const [a, b, c, d] of [[2, -2, -4.6, -0.9], [6.05, 2.1, -0.45, 3.3]]) {
-    pen.line([[a, 13.9], [b, 15.75]], 0.17, '#0d0f10');
-    pen.line([[c, 15.8], [d, 15.8]], 0.13, '#0d0f10');
-  }
-  pen.line([[6.65, 13.9], [8.5, 17.7]], 0.17, '#0d0f10');
   pen.text('EAST JAPAN RAILWAY COMPANY', 3.5, 12.6, 0.48, '#e9ebe8', 5);
   pen.text('JR', 7, 12.72, 1.05, '#f3f4f1');
 }
@@ -338,7 +333,6 @@ function face115(pen: FacePen, livery: Livery): void {
     pen.disc(s * 4.2, 14.4, 0.64, belt);
     pen.fill(s * 4.2 - 0.06, s * 4.2 + 0.06, 13.8, 15, seam);
   }
-  for (const [a, b] of [[-5.9, -4.5], [5.7, 4.2]]) pen.line([[a, 16.8], [b, 18.7]], 0.15, '#1f2325');
   // the door in its raised frame, with the plate to walk over folded up against it
   pen.round(-3.12, 3.12, 7.85, 21.5, 0.95, shade(belt, 0.62));
   pen.round(-2.96, 2.96, 8.02, 21.34, 0.85, belt);

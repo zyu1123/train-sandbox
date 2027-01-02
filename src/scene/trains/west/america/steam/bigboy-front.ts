@@ -95,14 +95,16 @@ function lantern(kit: Car, livery: Livery): void {
   kit.add(DARK, rod(1.14, 0.4, 'x', face - 0.31, y, 0, 18));
   for (const up of [0.55, -0.55]) kit.lamp('head', 0.5, face - 0.04, y + up, 0);
   kit.add(IRON, box(1.8, 1.7, 1.6, at(0.2), DECK + 0.7, 0));
-  const [wide, turn] = [1.95, 0.8];
+  // the boards look nearly straight ahead, close beside the lamp
+  const [wide, turn] = [1.7, 0.3];
   for (const side of SIDES) {
-    const plan: Point[] = [[-0.2, 1.1], [1.25, 2.6], [1.8, 2.3], [1.4, 1]].map(([d, a]) => [at(d), side * a]);
-    kit.add(IRON, slab(side > 0 ? plan : plan.reverse(), 17.4, 18.65));
+    const plan: Point[] = [[-0.62, 1.25], [-0.1, 3.0], [0.6, 2.85], [0.3, 1]].map(([d, a]) => [at(d), side * a]);
+    kit.add(IRON, slab(side > 0 ? plan : plan.reverse(), 17.75, 18.98));
     kit.sign(wide, 1.05, (pen) => {
       pen.fill(-wide / 2, wide / 2, 0, 1.05, '#3a3733');
-      spaced(pen, `${livery.number}`, 0.43, 0.5, 0.86);
-    }, (board) => board.rotateY(-side * turn).translate(at(0.53) + 0.04, 18.02, side * 1.88));
+      spaced(pen, `${livery.number}`, 0.38, 0.5, 0.86);
+    }, (board) => board.rotateY(-side * turn).translate(at(-0.36) + 0.06, 18.37, side * 2.13));
+    kit.lens('board', box(0.01, 0.01, 0.01, 0, 0, 0).translate(at(-0.36) + 1.5, 17.9, side * 2.5));
   }
 }
 

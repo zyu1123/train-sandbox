@@ -398,11 +398,8 @@ function face(kit: Car, hull: Hull, first: boolean, open: boolean): void {
     kit.add(black, over(hull.onFront(HOLE), 0.04));
     kit.add(M.steel, bar([at(3), 4.95, -0.5], [at(0.75), 4.56, -1.38], 0.3));
   }
-  // the grille in the bonnet, and the wiper, which lies on the left
+  // the grille in the bonnet
   for (let i = 0; i < 6; i++) kit.add(black, over(hull.onTop([[13.7 + i * 0.22, -1.65], [13.7 + i * 0.22, 1.65], [13.8 + i * 0.22, 1.65], [13.8 + i * 0.22, -1.65]]), 0.05));
-  for (const [line, wide] of [[[[18.7, -0.5], [24.7, 4.04]], 0.2], [[[18.7, 0.04], [24.7, 4.04]], 0.2], [[[21, 3.17], [26.5, 3.7]], 0.16]] as [Points, number][]) {
-    kit.add(black, over(hull.onTop(ribbon(line, wide)), 0.16));
-  }
   // the joint behind the nose, where it crosses the roof
   kit.add(paint(first ? '#26343c' : SEAM, 'bare'), over(hull.onTop(ribbon([[47.4, -7], [47.9, -6], [48.2, -5.2], [48.7, 0], [48.2, 5.2], [47.9, 6], [47.4, 7]], 0.13)), 0.02));
 

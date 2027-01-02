@@ -250,7 +250,6 @@ function face40(pen: FacePen, livery: Livery): void {
   pen.pane(-9.4, -3.6, 17, 20.9, 0.7, GASKET, 0.22);
   pen.pane(3.6, 9.4, 17, 20.9, 0.7, GASKET, 0.22);
   for (const a of [-8.2, 8.2]) pen.fill(a - 0.09, a + 0.09, 17, 20.9, SASH);
-  for (const [x0, x1] of [[-5.6, -3.9], [5.4, 7.2]]) pen.line([[x0, 16.8], [x1, 18.4]], 0.14, '#1f2325');
   for (const s of [-1, 1]) pen.fill(Math.min(s * 4, s * 7.8), Math.max(s * 4, s * 7.8), 15.8, 15.95, SASH);
   pen.text(`キハ40 ${livery.number}`, 0, 9.4, 0.7, shade(base, 0.45));
 }

@@ -201,7 +201,6 @@ function face(kit: Car, hull: Hull, open = 0): void {
   kit.add(paint('#b9c5c6'), over(hull.onTop(twin(HIGH_LAMP)), 0.1));
   kit.lens('head', over(hull.onTop(oval(31.6, 0, 1.1, 0.8, 18)), 0.14));
   railwayBadge(kit, hull, 5.35, 1.1, '#a87a4c');
-  const black = paint('#171b1f');
   const [seam, rubber] = [paint('#7d7a72', 'bare'), paint('#2a2d30', 'bare')];
   for (const s of [-1, 1] as const) {
     const on = (half: ReadonlyArray<readonly [number, number]>) => half.map(([d, a]) => [d, s * a] as const);
@@ -218,12 +217,6 @@ function face(kit: Car, hull: Hull, open = 0): void {
     // where the black panel below the windscreen parts from the cowl
     kit.add(seam, over(hull.onTop(on([[7.4, 0], [7.5, 0.6], [8.1, 2.1], [8.6, 2.6], [8.75, 2.55], [8.25, 2], [7.65, 0.55], [7.55, 0]])), 0.1));
   }
-  // two arms side by side, whose feet are in the middle, hold the wiper's blade along the glass
-  const above = (d: number, a: number, out: number): [number, number, number] => hull.crown(d, a, out).toArray();
-  for (const a of [0.3, -0.35]) {
-    kit.add(black, bar(above(11.1, a, 0.1), above(13.2, a - 0.35, 0.55), 0.12), bar(above(13.2, a - 0.35, 0.55), above(17.4, a - 1.5, 0.5), 0.12));
-  }
-  kit.add(black, bar(above(13.4, -2, 0.2), above(17.2, -1.8, 0.3), 0.18), bar(above(17.2, -1.8, 0.3), above(20.9, -1.8, 0.2), 0.18));
   // the plate under the nose that clears the track
   kit.add(paint('#dedacf'), slab(prow(CAB / 2 - 4.2, 6.5, 7.6, 18.6), 0.95, 1.95));
 }

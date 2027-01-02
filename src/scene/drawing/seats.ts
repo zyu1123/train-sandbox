@@ -116,7 +116,7 @@ void seatBay(vec3 from, vec3 way, vec3 over, int bay) {
 vec3 inkSeats() {
   // the curtains on this side hang right behind the glass
   float near = abs(fract((SEAT_START - vAt.x) / PITCH) - 0.5) * PITCH;
-  if (near > 2.3) return ${colour('#8fb0c4')} * (0.86 + 0.14 * sin(vAt.x * 16.0)) * (uDark ? (uCabin.a > 0.0 ? 0.62 : 0.5) : 0.8);
+  if (near > 2.3) return ${colour('#8fb0c4')} * (0.86 + 0.14 * sin(vAt.x * 16.0)) * mix(0.8, uCabin.a > 0.0 ? 0.62 : 0.5, uNight);
   vec3 way = normalize(vAt - vEye);
   way = mix(way, vec3(1e-4), lessThan(abs(way), vec3(1e-4)));
   vec3 over = 1.0 / way;
@@ -148,7 +148,7 @@ vec3 inkSeats() {
     if (open < 0.0) {
       // out on the other side, between the curtains
       bool isCurtain = across > 2.2;
-      if (!isCurtain) return uDark ? vec3(0.10, 0.125, 0.18) : vec3(0.80, 0.84, 0.82);
+      if (!isCurtain) return mix(vec3(0.80, 0.84, 0.82), vec3(0.10, 0.125, 0.18), uNight);
       seatColour = ${colour('#8fb0c4')} * (0.88 + 0.12 * sin(at.x * 16.0));
     } else seatColour *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.12 + soft, open));
   } else {
@@ -173,7 +173,7 @@ vec3 inkSeats() {
   float low = smoothstep(${f(H.floor - 1)}, ${f(H.back)}, at.y);
   float lit = uCabin.a * square * (0.5 + 0.6 * low);
   // by day it comes in through the windows
-  float day = (uDark ? 0.55 : 0.62) * (0.5 + 0.35 * low + 0.15 * abs(seatFacing.z));
-  return min(seatColour * (uCabin.a > 0.0 ? uCabin.rgb * (uDark ? lit : max(lit * 0.75, day)) : vec3(day)), vec3(1.0));
+  float day = mix(0.62, 0.55, uNight) * (0.5 + 0.35 * low + 0.15 * abs(seatFacing.z));
+  return min(seatColour * (uCabin.a > 0.0 ? uCabin.rgb * mix(max(lit * 0.75, day), lit, uNight) : vec3(day)), vec3(1.0));
 }
 `;

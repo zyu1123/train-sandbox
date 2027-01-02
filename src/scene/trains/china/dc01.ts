@@ -275,17 +275,6 @@ function dress(kit: Car, hull: Hull, livery: Livery): void {
     kit.lens('tail', on(s > 0 ? [...TAIL].reverse() : TAIL.map(([a, h]) => [-a, h] as const), 0.12));
   }
 
-  // the wiper, whose arm lies across the lower corner of the window
-  const black = paint('#1f2223');
-  const along = (from: readonly [number, number], to: readonly [number, number], out: number, wide: number): void => {
-    const [p, q] = [from, to].map(([a, h]): [number, number, number] => [x(lies(a, h) - out), h, -a]);
-    kit.add(black, bar(p, q, wide));
-  };
-  along([-3.55, 12.12], [-6.72, 14.39], 0.34, 0.17);
-  along([-3.75, 12.62], [-6.5, 14.52], 0.34, 0.08);
-  along([-6.98, 16.6], [-6.53, 12.28], 0.24, 0.13);
-  kit.add(black, rod(0.2, 0.4, 'x', x(lies(-3.55, 12.12) - 0.15), 12.12, 3.55, 12));
-
   // the cover over the hinges of the door, with the number of the train
   const white = paint(WHITE);
   const cover = slabUp([[-2, 8.15], [-1.98, 7], [-1.68, 6.84], [1.7, 6.84], [2, 7], [2.04, 8.15]], 0.4).rotateY(Math.PI / 2).translate(x(0.12), 0, 0);

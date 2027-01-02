@@ -359,6 +359,45 @@ export class Assembly {
     return this;
   }
 
+  /** What it is made of: each solid, and what it may be replaced with. */
+  protected rework(make: (solid: THREE.BufferGeometry, color: string) => THREE.BufferGeometry | null, drawn = true): void {
+    const made = (coated: Coated): Coated | null => {
+      if (coated.model) return coated;
+      const { paint: coats } = coated.solid.attributes;
+      const bytes = coats.array as Uint8Array;
+      const solid = make(coated.solid, `#${[0, 1, 2].map((i) => bytes[i].toString(16).padStart(2, '0')).join('')}`);
+      // what has been cut is made for itself, and has the same faces from further off
+      return !solid ? null : solid === coated.solid ? coated : { ...coated, solid, makeup: null, others: [] };
+    };
+    const all = (list: readonly Coated[]): Coated[] => list.flatMap((one) => made(one) ?? []);
+    this.solids.splice(0, this.solids.length, ...all(this.solids));
+    if (drawn) for (const [drawing, solids] of this.drawings) this.drawings.set(drawing, all(solids));
+  }
+
+  /** Press whatever stands out of a body back into it: `half` is how far it goes from the middle at x and y, or nothing where there is none. */
+  within(half: (x: number, y: number) => number): this {
+    this.rework((solid) => {
+      const from = solid.attributes.position;
+      const spots = Float32Array.from({ length: from.count * 3 }, (_, i) => from.getComponent(Math.floor(i / 3), i % 3));
+      let isPressed = false;
+      for (let i = 0; i < spots.length; i += 3) {
+        const [x, y, z] = [spots[i], spots[i + 1], spots[i + 2]];
+        let low = y;
+        while (half(x, low) < Math.min(Math.abs(z), 0.6) && low > y - 9) low -= 0.25;
+        const most = half(x, low);
+        if (low === y && Math.abs(z) <= most) continue;
+        isPressed = true;
+        spots[i + 1] = low;
+        spots[i + 2] = Math.sign(z) * Math.min(Math.abs(z), most);
+      }
+      if (!isPressed) return solid;
+      const pressed = solid.clone().setAttribute('position', new THREE.BufferAttribute(spots, 3));
+      pressed.computeVertexNormals();
+      return pressed;
+    });
+    return this;
+  }
+
   /** Everything of another assembly, moved to where `at` takes it. */
   include(other: Assembly, at: THREE.Matrix4): this {
     const [spot, way] = [new THREE.Vector3(), new THREE.Vector3()];

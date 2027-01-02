@@ -2,19 +2,21 @@ import * as THREE from 'three';
 import { type Pose, clamp, compose, pose } from '../../core/math';
 import type { Ride } from '../../core/motion';
 import type { CarPose } from '../../core/train';
-import { type Extra, type TrainType, type Unit, CAB_LIGHT, HALL_LIGHT, SINGLE_CABS, cabinLight, hasCab, hasColdLamps, hasHall, isCabOpen, isEngine, isHauled, plainModel } from '../../data/trains';
+import { type Extra, type TrainType, type Unit, CAB_LIGHT, HALL_LIGHT, SINGLE_CABS, cabinLight, isBulb, hasDriver, hasColdLamps, hasHall, isCabOpen, isEngine, isHauled, plainModel, streamlined } from '../../data/trains';
 import type { Figures } from '../drawing/build';
 import { Copies } from '../drawing/copies';
 import { type Level, levelFor, levelsOf } from '../drawing/levels';
 import { TRACK, placeAt } from '../drawing/look';
+import { Sheet } from '../drawing/sheets';
 import { type View, Watched } from '../drawing/view';
 import type { Stack } from '../trains';
-import { Arms, Wipers, axlesOf, bogieFrame, type BogieStyle, hasLamps, isCrew, numbersOf, placeOf, setCabLamp, setCabWindows, setFire, setFolk, setGearLamps, setLamps, setSaloonLamps, styleKey, wheelset } from '../trains/kit';
+import { Arms, Wipers, axlesOf, bogieFrame, type BogieStyle, hasLamps, isCrew, numbersOf, placeOf, setCabLamp, setCabWindows, setFire, setFolk, setGearLamps, setLamps, setMarkers, setSaloonLamps, styleKey, wheelset } from '../trains/kit';
 import { type Body, type Worn, bodyFor, clearOut, fetchBody, ownerOf } from './bodies';
 import { linkBetween } from './link';
 import { cabSpan } from '../trains/cabs';
 import type { CabinLight } from '../drawing/ink';
 import { stockOf } from './stocks';
+import { warmUp, warmer } from '../trains/kit/bulbs';
 
 interface Vehicle {
   body: THREE.Object3D;
@@ -112,6 +114,11 @@ export class TrainModel {
   private burns = false;
   private direction: 1 | -1 = 1;
   private dark: readonly Extra[] = [];
+  /** It has bulbs, and not diodes, and some of them are not yet as bright as they are to be. */
+  private readonly bulbs: boolean;
+  private warming = false;
+  /** How far on the lamps behind its windows are. */
+  private inside: Record<'cab' | 'hall' | 'saloon', number> | null = null;
   private readonly arms: Arms;
   private readonly wipers: Wipers;
   /** The wipers in front of whoever sits in its cab, and what else is in there. */
@@ -123,6 +130,7 @@ export class TrainModel {
     worn: Worn,
     thrifty = false,
   ) {
+    this.bulbs = !hasColdLamps(type, type.liveries.find(({ id }) => id === worn.livery));
     this.pulls = !isHauled(type) || units.some(({ model }) => isEngine(model));
     const styles = new Map<string, { style: BogieStyle; at: [number, number][] }>();
     const alike = new Map<Body, number[]>();
@@ -149,8 +157,18 @@ export class TrainModel {
       if (part) this.links.push({ part, rear: i });
       const body = like.model.clone();
       if (like.model.userData.figures) body.add(numbersOf(like.model.userData.figures as Figures[], placeOf(i)));
-      const span = hasCab(owner.type, kind) ? cabSpan(owner.type, unit) : null;
-      const cab = span && { ...CAB_LIGHT, span, open: isCabOpen(owner.type), ...(isCabOpen(owner.type) && !SINGLE_CABS.includes(owner.type.id) && { ends: 1 as const }), ...(hasHall(owner.type, kind) && { hall: HALL_LIGHT }) };
+      const isOpen = isCabOpen(owner.type);
+      const span = hasDriver(owner.type, kind) ? cabSpan(owner.type, unit) : null;
+      const cab = span && { ...CAB_LIGHT, span, ...(streamlined(owner.type) && { tinted: true as const }), ...(isOpen && { open: { ...CAB_LIGHT, span } }), ...(isOpen && !SINGLE_CABS.includes(owner.type.id) && { ends: 1 as const }), ...(hasHall(owner.type, kind) && { hall: HALL_LIGHT }) };
+      if (cab && isOpen) {
+        const [shell] = body.children as THREE.Mesh[];
+        const sheet = Sheet.of(shell.material as THREE.Material);
+        if (sheet) {
+          const glass = new THREE.Mesh(shell.geometry, sheet.glass(cab.span, !!cab.ends, !!cab.tinted));
+          glass.name = 'panes';
+          body.add(glass);
+        }
+      }
       const own = { cab, reach: length / 2 + BEYOND, like, light: cabinLight(owner.type, kind, made !== model), gear: stock.gear?.(kind, body) };
       // whatever has more to it than what is painted on it is not like any other
       if (own.gear || own.cab || own.light || hasLamps(body) || body.children.length > 1) {
@@ -202,8 +220,8 @@ export class TrainModel {
       if (isIn && inside && inside.parent !== body) body.add(inside);
       if (!isIn) for (const one of body.children.filter((child) => child.userData.aboard)) one.removeFromParent();
       for (const { mesh } of parts) {
-        // its lamps go on throwing their light, but nothing of it is to be seen from behind
-        if (isIn && (bare || isCrew(mesh))) mesh.layers.disable(0);
+        // its lamps go on throwing their light, but nothing of it is to be seen from behind, and the wipers are on the glass of the cab
+        if (isIn && (bare || isCrew(mesh) || (inside && mesh.name.startsWith('wiper')))) mesh.layers.disable(0);
         else mesh.layers.enable(0);
       }
     });
@@ -224,14 +242,41 @@ export class TrainModel {
   extras(dark: readonly Extra[]): void {
     this.dark = dark;
     this.burns = !dark.includes('fire');
-    for (const { body, light } of this.vehicles) {
-      if (light) setSaloonLamps(body, !dark.includes('saloon'), light, !dark.includes('folk'));
+    this.inside ??= { cab: this.aim('cab'), hall: this.aim('hall'), saloon: this.aim('saloon') };
+    this.warming = true;
+    this.saloons();
+    for (const { body } of this.vehicles) {
       setFolk(body, !dark.includes('folk'), !dark.includes('lamps'));
-      setCabLamp(body, !dark.includes('cab'));
-      setGearLamps(body, !dark.includes('gear'));
+      setCabLamp(body, !dark.includes('cab'), this.bulbs);
+      setGearLamps(body, !dark.includes('gear'), this.bulbs);
       setFire(body, this.burns ? this.fire : null);
     }
     this.lamps();
+  }
+
+  /** Whether such lamps are to be on. */
+  private readonly aim = (one: Extra): number => (this.dark.includes(one) ? 0 : 1);
+
+  /** The lamps in its coaches. White tubes are on at once. */
+  private saloons(): void {
+    for (const { body, light } of this.vehicles) if (light) setSaloonLamps(body, isBulb(light) ? this.inside!.saloon : this.aim('saloon'), light, !this.dark.includes('folk'));
+  }
+
+  /** Time goes by for the bulbs in it. Returns whether any is still on its way. */
+  private warm(dt: number): boolean {
+    if (!this.warming) return false;
+    this.warming = false;
+    for (const { body } of this.vehicles) if (warmUp(body, dt)) this.warming = true;
+    const { inside } = this;
+    if (!inside) return true;
+    for (const one of ['cab', 'hall', 'saloon'] as const) {
+      if (inside[one] === this.aim(one)) continue;
+      inside[one] = warmer(inside[one], this.aim(one), dt);
+      if (inside[one] !== this.aim(one)) this.warming = true;
+      if (one === 'saloon') this.saloons();
+      this.cabs();
+    }
+    return true;
   }
 
   /** The lamps at its ends, and what there is in its cabs. Without these lamps it is not in use: nobody drives it, and the instruments are dark. */
@@ -240,25 +285,36 @@ export class TrainModel {
     const last = vehicles.length - 1;
     const use = this.pulls && !dark.includes('lamps');
     const { lanterns, dots } = this.type;
-    const cold = hasColdLamps(this.type);
+    const cold = !this.bulbs;
+    this.warming = true;
     vehicles.forEach(({ body }, i) => {
       const [ahead, behind] = this.isTurned(i) ? (['rear-', ''] as const) : (['', 'rear-'] as const);
-      setLamps(body, use && i === 0 ? direction > 0 : null, ahead, lanterns, dots, cold);
-      setLamps(body, use && i === last ? direction < 0 : null, behind, lanterns, dots, cold);
+      setMarkers(body, use, this.bulbs);
+      setLamps(body, use && i === 0 ? direction > 0 : null, ahead, lanterns, dots, cold, this.bulbs && !dots);
+      setLamps(body, use && i === last ? direction < 0 : null, behind, lanterns, dots, cold, this.bulbs && !dots);
     });
+    this.cabs();
+  }
+
+  /** What is behind the windows of its cabs. */
+  private cabs(): void {
+    const { direction, dark, vehicles, inside, bulbs } = this;
+    const use = this.pulls && !dark.includes('lamps');
+    const [lamp, hall] = (['cab', 'hall'] as const).map((one) => (bulbs && inside ? inside[one] : this.aim(one)));
     // it is driven from the cab that comes first
     const cabs = vehicles.flatMap(({ cab }, i) => (cab ? [i] : []));
     const leading = direction > 0 ? cabs[0] : cabs[cabs.length - 1];
     vehicles.forEach(({ body, cab }, i) => {
       if (!cab) return;
       const end = !cab.open ? 1 : i !== leading ? 0 : !cab.ends ? 1 : this.isTurned(i) ? (-direction as 1 | -1) : direction;
-      setCabWindows(body, { lamp: !dark.includes('cab'), hall: !dark.includes('hall'), end, use, driven: !dark.includes('folk') }, cab);
+      setCabWindows(body, { lamp, hall, end, use, driven: !dark.includes('folk') }, cab);
     });
   }
 
-  /** Time goes by for its pantographs. Returns whether any of them is still on its way. */
+  /** Time goes by for its pantographs and its bulbs. Returns whether any of them is still on its way. */
   raise(dt: number): boolean {
-    return this.arms.step(dt);
+    const warms = this.warm(dt);
+    return this.arms.step(dt) || warms;
   }
 
   /** And for its wipers, which go while it is in use and something falls. Returns whether there is anything new to see. */

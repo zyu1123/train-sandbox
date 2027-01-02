@@ -114,18 +114,22 @@ export function laidOn(place: (x: number, y: number) => readonly [number, number
  * the hole goes through at all, by the middle of each.
  */
 export function cutOut(solid: THREE.BufferGeometry, outline: Outline, seen: (x: number, y: number, z: number) => readonly [number, number], isThere: (x: number, y: number, z: number) => boolean): THREE.BufferGeometry {
+  const points = outline.map(([x, y]) => new THREE.Vector2(x, y));
+  return cutBy(solid, THREE.ShapeUtils.triangulateShape(points, []).map((face) => face.map((i) => points[i])), seen, isThere);
+}
+
+/** The same with a hole made of several triangles. With `isUnder` only that is gone which it says so of: the middle of a piece, and which of the triangles it is in. */
+export function cutBy(solid: THREE.BufferGeometry, triangles: readonly THREE.Vector2[][], seen: (x: number, y: number, z: number) => readonly [number, number], isThere: (x: number, y: number, z: number) => boolean, isUnder?: (x: number, y: number, z: number, triangle: number) => boolean): THREE.BufferGeometry {
   const g = solid.index ? solid.toNonIndexed() : solid;
   const names = Object.keys(g.attributes);
   const sizes = names.map((name) => g.attributes[name].itemSize);
   const first = names.slice(0, names.indexOf('position')).reduce((sum, _, i) => sum + sizes[i], 0);
   type Corner = number[];
   const place = (c: Corner): readonly [number, number] => seen(c[first], c[first + 1], c[first + 2]);
-  const points = outline.map(([x, y]) => new THREE.Vector2(x, y));
-  const stencils = THREE.ShapeUtils.triangulateShape(points, []).map((face) => {
-    const stencil = face.map((i) => points[i]);
-    // whichever way round the outline runs, these are to run to the left
-    return THREE.ShapeUtils.isClockWise(stencil) ? stencil.reverse() : stencil;
-  });
+  const points = triangles.flat();
+  // whichever way round a triangle runs, these are to run to the left
+  const stencils = triangles.map((stencil) => (THREE.ShapeUtils.isClockWise(stencil) ? [...stencil].reverse() : stencil));
+  const spans = stencils.map((stencil) => [Math.min(...stencil.map(({ x }) => x)), Math.max(...stencil.map(({ x }) => x)), Math.min(...stencil.map(({ y }) => y)), Math.max(...stencil.map(({ y }) => y))]);
   /** How far a corner lies to the left of a line, which is the inner side of a stencil. */
   const beside = (c: Corner, a: THREE.Vector2, b: THREE.Vector2): number => {
     const [x, y] = place(c);
@@ -157,7 +161,11 @@ export function cutOut(solid: THREE.BufferGeometry, outline: Outline, seen: (x: 
     const across = face.map((c) => place(c)[0]);
     let rest = [face];
     if (isThere(middle[0], middle[1], middle[2]) && Math.max(...across) > left && Math.min(...across) < right) {
-      for (const stencil of stencils) {
+      const up = face.map((c) => place(c)[1]);
+      const [x0, x1, y0, y1] = [Math.min(...across), Math.max(...across), Math.min(...up), Math.max(...up)];
+      for (const [n, stencil] of stencils.entries()) {
+        const span = spans[n];
+        if (x0 >= span[1] || x1 <= span[0] || y0 >= span[3] || y1 <= span[2]) continue;
         rest = rest.flatMap((piece) => {
           const outside: Corner[][] = [];
           let inner = piece;
@@ -167,7 +175,10 @@ export function cutOut(solid: THREE.BufferGeometry, outline: Outline, seen: (x: 
             inner = within;
           }
           // nothing of it is in there: it need not be cut
-          return inner.length > 2 ? outside : [piece];
+          if (inner.length < 3) return [piece];
+          if (!isUnder) return outside;
+          const [x, y, z] = [0, 1, 2].map((k) => inner.reduce((sum, c) => sum + c[first + k], 0) / inner.length);
+          return isUnder(x, y, z, n) ? outside : [piece];
         });
       }
     }

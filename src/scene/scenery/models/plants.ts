@@ -146,31 +146,64 @@ function pine(lean: number): Site {
 const poplar = (leaves: string): Assembly =>
   new Assembly().add(paint('#8a7a66'), trunk(1.2, 16, 0.9)).add(paint(leaves, 'leaves'), ...crown([[0.2, 38, 0, 5.4, 4.7], [-2.2, 24, 1.4, 3.8, 3], [2, 27, -1.6, 3.8, 3.2], [1, 21, 2.4, 3.4, 2.6]], 1));
 
-/** Its branches hang down to the ground, best of all beside water. */
+/** What hangs from one bough of a willow: where its top is, how far it reaches to all sides, and how low it hangs. */
+type Shower = readonly [x: number, top: number, z: number, r: number, foot: number];
+
+/**
+ * One surface from the top over the shoulder and straight down. Below the
+ * shoulder it falls into locks, each of which ends in a point of its own. The
+ * inside is seen from below, and is made with fewer corners.
+ */
+function shower([x, top, z, r, foot]: Shower, locks: number, seed: number, inside = false): THREE.BufferGeometry {
+  const [around, down] = inside ? [2, 3] : [4, 7];
+  const g = new THREE.CylinderGeometry(1, 1, 1, locks * around, down, true);
+  const { position: p, uv } = g.attributes;
+  const shoulder = 0.42;
+  for (let k = 0; k < p.count; k++) {
+    const [turn, t] = [uv.getX(k) * locks, 1 - uv.getY(k)];
+    const a = (turn / locks) * 2 * Math.PI + seed * 1.7;
+    // 1 in the middle of a lock and 0 between two of them
+    const full = 0.5 - 0.5 * Math.cos(turn * 2 * Math.PI);
+    const lock = Math.floor(turn) % locks;
+    const over = Math.min(t / shoulder, 1) * (Math.PI / 2);
+    const fall = Math.max((t - shoulder) / (1 - shoulder), 0);
+    const bend = top - 0.72 * r;
+    const long = (bend - foot) * (0.72 + 0.28 * (((lock * 5 + seed * 3) % 7) / 6));
+    const out = r * Math.sin(over) * (1 + 0.1 * Math.sin(2 * a + seed)) * (1 + (0.03 + 0.15 * t) * (full - 0.5)) * (1 + 0.1 * fall - 0.16 * fall ** 2) - (inside ? 0.35 : 0);
+    const y = fall ? bend - long * fall * (0.7 + 0.3 * Math.sqrt(full)) : bend + 0.72 * r * Math.cos(over);
+    p.setXYZ(k, x + out * Math.sin(a), y - (inside ? 0.3 * (1 - fall) : 0), z + out * Math.cos(a));
+  }
+  if (inside) g.index!.array.reverse();
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * A crooked trunk that forks, and from every bough a shower of its own, at
+ * several heights, so that the sky and the wood are seen between them. Each is
+ * of two layers, a light one over a longer one in the shade.
+ */
 function willow(leaves: string): Assembly {
-  const kit = boughs(paint('#6b5a48'), 13, [[-5, 27, 2], [5, 28, -2], [0, 29, 4], [0, 29, -4]], 1.7);
-  const coat = paint(leaves, 'leaves');
-  // clumps at several heights, and from the rim of each a curtain of twigs that swings out and then hangs straight
-  const clumps = [[0, 38, 0, 6.4], [-6.4, 32, 2.4, 5.6], [6.6, 33.4, -1.6, 5.6], [1.6, 30, 7, 5.2], [-1.4, 31.4, -7, 5.4]] as const;
-  kit.add(coat, ...crown(clumps.map(([x, y, z, r]) => [x, y, z, r, 0.72] as const), 4));
-  clumps.forEach(([cx, cy, cz, r], clump) => {
-    const twigs = 15;
-    for (let i = 0; i < twigs; i++) {
-      const a = (i / twigs) * Math.PI * 2 + clump;
-      const [from, to] = [r * 0.72, r * 0.72 + 2 + ((i * 5 + clump) % 4) * 0.6];
-      const long = cy - 7 - ((i * 7 + clump * 3) % 8) * 1.9;
-      const g = new THREE.CylinderGeometry(1, 1, 1, 4, 6);
-      const p = g.attributes.position;
-      for (let k = 0; k < p.count; k++) {
-        const t = 0.5 - p.getY(k);
-        const out = from + (to - from) * (1 - (1 - t) ** 3);
-        // thin where it leaves the crown, thickest a little below, and drawn out to a point
-        const thick = t < 0.2 ? 0.4 + 4 * t : 1.2 - 1.2 * (t - 0.2);
-        p.setXYZ(k, cx + p.getX(k) * thick + out * Math.cos(a), cy + r * 0.2 - long * t ** 1.2, cz + p.getZ(k) * thick + out * Math.sin(a));
-      }
-      g.computeVertexNormals();
-      kit.add(coat, g);
-    }
+  const kit = new Assembly();
+  const bark = paint('#6f5a45');
+  const way = new THREE.CatmullRomCurve3([[0, -0.5, 0], [1.3, 5, 0.3], [-1.5, 11.5, 0.5], [-0.3, 17.5, 0], [0.9, 26, -0.4], [0.6, 36, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const wood = new THREE.TubeGeometry(way, 10, 1, 8);
+  const p = wood.attributes.position;
+  for (let k = 0; k < p.count; k++) {
+    const ring = Math.floor(k / 9);
+    const middle = way.getPointAt(ring / 10);
+    const thick = [3.5, 2.2, 1.9, 1.8, 1.8, 1.5, 1.4, 1.2, 1, 0.8, 0.5][ring];
+    p.setXYZ(k, middle.x + (p.getX(k) - middle.x) * thick, middle.y + (p.getY(k) - middle.y) * thick, middle.z + (p.getZ(k) - middle.z) * thick);
+  }
+  wood.computeVertexNormals();
+  kit.add(bark, wood);
+  const showers: Shower[] = [[0.6, 42.6, 0, 8.4, 22], [-9, 37.8, 2, 7, 12], [9.4, 39, -1.6, 6.8, 14.5], [3, 34.8, 8.6, 6.4, 14], [-2.4, 36, -8.8, 6.6, 11.5]];
+  const [light, shade, dark] = [1.14, 0.84, 0.6].map((k) => paint(`#${new THREE.Color(leaves).multiplyScalar(k).getHexString()}`, 'leaves'));
+  showers.forEach((one, i) => {
+    const [x, top, z, r, foot] = one;
+    if (i) kit.add(bark, bar([-1, 14, 0.3], [x * 0.55, 23 + i, z * 0.55], 1.9), bar([x * 0.53, 22.6 + i, z * 0.53], [x * 0.95, top - 4, z * 0.95], 1.3));
+    const over: Shower = [x, top + 0.5, z, r + 0.7, foot + (top - foot) * 0.48];
+    kit.add(light, shower(over, 11, i + 1)).add(shade, shower(one, 13, i + 4)).add(dark, shower(one, 13, i + 4, true));
   });
   return kit;
 }
@@ -278,7 +311,7 @@ export const PLANTS: Kinds = {
   maple: each(['#b3502f', '#c06a34', '#a03f31', '#7f8545'], maple),
   pine: { left: () => pine(-1), right: () => pine(1) },
   poplar: each(['#7f8b45', '#8d934e', '#c3a03f'], poplar),
-  willow: each(['#8e9a50', '#7f8f4b'], willow),
+  willow: each(['#9aa852', '#8a9c4c'], willow),
   bamboo: { '': bamboo },
   bush: { round: () => shrub('#66763f'), olive: () => shrub('#7c8548'), pink: () => shrub('#66763f', AZALEAS), blue: () => shrub('#66763f', ['#7f8fbf', '#9a94c4', '#b9c0dc']) },
   hedge: { '': hedge },

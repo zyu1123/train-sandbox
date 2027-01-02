@@ -638,7 +638,7 @@ function cab(kit: Car, livery: Livery): void {
   kit.add(IRON, box(long - 0.02, high - low, CAB * 2 - 0.06, middle, half, 0), drawn(mirrored(ROOF), at(78.85), at(63.6)));
   kit.add(IRON, box(5, 0.3, 4.6, at(71.5), 27.25, 0), box(0.4, 0.3, 5.2, at(68.9), 27.35, 0)); // a hatch in the roof
   // behind the sides the doors stand further in
-  kit.add(IRON, box(2.9, 11.4, 16.7, at(76.85), 17.1, 0), box(14.6, 0.4, 17.4, at(71.1), 11.75, 0));
+  kit.add(IRON, box(2.9, 11.4, 16.7, at(77), 17.1, 0), box(14.6, 0.4, 17.4, at(71.1), 11.75, 0));
   for (const side of SIDES) {
     plate(kit, side, [at(78.25), at(75.55), 11.9, 22.6], 8.4, (pen) => {
       pen.fill(0, pen.width, pen.low, pen.high, BLACK);

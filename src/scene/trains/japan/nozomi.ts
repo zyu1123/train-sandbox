@@ -133,7 +133,7 @@ const [LAMP, REFLECTOR] = [
 const COVER = curve([[0, 12.25], [1.1, 12.25], [2.1, 12.22], [2.42, 12.05], [2.5, 11.7], [2.47, 9.7], [2.45, 8.15], [2.47, 6], [2.48, 4.6], [2.44, 3.8], [2.2, 3.52], [1.1, 3.45], [0, 3.42]], 3);
 
 function face(kit: Car, hull: Hull): void {
-  const [post, black] = [paint('#8b9192'), paint('#1f2326')];
+  const post = paint('#8b9192');
   type Points = ReadonlyArray<readonly [number, number]>;
   const turn = (seen: Points, s: number) => seen.map(([d, a]) => [d, s * a] as const); // from above
   const flip = (seen: Points, s: number) => seen.map(([a, y]) => [s * a, y] as const); // from in front
@@ -144,9 +144,6 @@ function face(kit: Car, hull: Hull): void {
     kit.add(paint('#44565e'), over(hull.onTop(turn(PANE, s))));
     kit.add(paint('#3d4c53'), lift(hull.onSide(CORNER_PANE, s), s, 0.06));
     kit.add(post, over(hull.onTop(turn(PILLAR, s)), 0.09));
-    // a wiper, parked outwards
-    kit.add(black, over(hull.onTop(turn([[15.4, 2.4], [15.4, 2.85], [16.85, 3.7], [17.5, 4.95], [17.75, 4.85], [17.2, 3.5], [15.95, 2.35]], s)), 0.1));
-    kit.add(black, over(hull.onTop(turn([[16.45, 3.45], [18.25, 6.6], [18.5, 6.45], [16.75, 3.35]], s)), 0.12));
     // a step on the roof
     kit.add(paint('#6b6d6c'), box(1.3, 0.35, 0.3, CAB / 2 - 23.2, 21.12, s * 3.4));
 

@@ -3,7 +3,8 @@ import { type Assembly, bar, box, facePolygon, rod, shade } from '../../../drawi
 import { paint } from '../../../drawing/ink';
 import { hose } from '../../china/gear';
 import { atEnd, onFace, onSide, papered, wallOf } from '../../china/modern';
-import { type BogieStyle, Car, FacePen, GASKET, M, SidePen, bothSides, loft, prism, rounded, slabUp } from '../../kit';
+import { DOOR_PANE, PANES, furnish, glassOver } from './glacier-inside';
+import { type BogieStyle, Car, FacePen, GASKET, M, SidePen, bothSides, cutOut, loft, prism, rounded, slabUp } from '../../kit';
 
 /**
  * The panorama coaches of 2006, whose windows go on over the shoulder into the roof. They are measured from the works'
@@ -12,7 +13,7 @@ import { type BogieStyle, Car, FacePen, GASKET, M, SidePen, bothSides, loft, pri
  */
 
 const L = 118;
-type Flat = [number, number];
+export type Flat = [number, number];
 type Row = [number, number, number][];
 /** Heights: the foot of the body, the joint over the strip along it, where the ends begin to lean back, and the edge of the roof. */
 const FOOT = 2.41;
@@ -21,7 +22,7 @@ const BEND = 22.3;
 const TOP = 24.3;
 const WALL = 8.94;
 /** Half the width at a height, from the strip up to the edge of the roof. */
-const SECTION: Flat[] = [[WALL, SILL], [8.95, 10.8], [8.53, 19.7], [8.45, 20.14], [8.24, 20.58], [7.92, 21], [6.71, BEND], [5.15, 23.98], [4.85, TOP]];
+export const SECTION: Flat[] = [[WALL, SILL], [8.95, 10.8], [8.53, 19.7], [8.45, 20.14], [8.24, 20.58], [7.92, 21], [6.71, BEND], [5.15, 23.98], [4.85, TOP]];
 /** The roof from its edge to the middle, as (a, y): a rim, and the bow between the two. */
 const BOW: Flat[] = [[4.85, TOP], [4.25, 24.38], [2.3, 24.56], [0, 24.63]];
 /** The hollows at both ends of the roof for what cools and heats the coach: from and to, and their floor. */
@@ -111,9 +112,9 @@ function saloon(pen: SidePen, seats: string, white: Flat[]): void {
   pen.fill(75.9, 78.4, 3.16, 4.03, '#8f8a5c');
   if (pen.far) return;
   // the lavatory has a window on one side only
-  pen.pane(4.73, 9.93, 10.8, 19.73, 0.5, GASKET, 0.14);
+  pen.round(4.73, 9.93, 10.8, 19.73, 0.5, GASKET);
   pen.round(4.9, 9.76, 10.97, 18.2, 0.35, '#8b9a93');
-  pen.fill(4.73, 9.93, 18.3, 18.5, GASKET);
+  pen.pane(4.9, 9.76, 18.5, 19.56, 0.2, GASKET, 0);
 }
 
 /** The coach with the bar and the kitchen is red, and nobody gets in: its one door is for what is loaded. On the left the staff has a window, which the cross partly covers. */
@@ -131,7 +132,6 @@ function entrance(pen: SidePen): void {
   pen.line([[X(7.87), FOOT], [X(7.87), 19.34], [X(1.26), 19.34]], 0.14, INK);
   pen.fill(X(1.47), X(1.05), FOOT, 19.4, INK);
   pen.pane(X(6.53), X(2.45), 10.92, 17.4, 0.3, GASKET, 0.16);
-  pen.round(X(6.38), X(2.6), 11.07, 17.25, 0.2, '#a3b0aa');
   pen.fill(X(2.22), X(1.84), 7.1, 7.9, INK);
   pen.fill(X(0.75), X(0.45), 9.4, 9.8, '#d0a83a');
   pen.fill(X(18.08), X(14.74), 11.1, 12.34, '#23292c');
@@ -169,7 +169,7 @@ const STRIP: Flat[] = [[-L / 2, FOOT], ...NOTCH.map(([d, y]): Flat => [d - L / 2
 
 const across = (half: readonly Flat[]): Flat[] => [...half, ...half.slice(0, -1).reverse().map(([a, y]): Flat => [-a, y])];
 
-function shell(kit: Car, kind: Kind): void {
+function shell(kit: Car, kind: Kind, isFine: boolean): void {
   const sides = bothSides(L, FOOT, TOP, 14, (pen) => side(pen, kind));
   const pen = new FacePen(WALL, FOOT, 24.63, 12);
   face(pen);
@@ -180,14 +180,18 @@ function shell(kit: Car, kind: Kind): void {
       const line = SECTION.map(([a, y]): Row[number] => [way * endAt(y), y, s * a]);
       return s > 0 ? line : line.reverse();
     };
-    kit.paste(sheet, papered(loft([row(-1), row(1)]), on)).paste(sheet, papered(wallOf(STRIP, WALL, s), on));
+    const skin = papered(loft([row(-1), row(1)]), on);
+    // the windows of a coach that one can look into are holes
+    const open = isFine ? PANES[kind.seats ? 'saloon' : 'service'].filter((one) => !one.only || one.only === s) : [];
+    kit.paste(sheet, open.reduce((wall, { line }) => cutOut(wall, line, (x, y) => [x + L / 2, y], () => true), skin)).paste(sheet, papered(wallOf(STRIP, WALL, s), on));
     kit.add(DEEP, slabUp(STRIP.map(([x, y]): Flat => [x * 0.998, y]), 0.1, s * (WALL - 0.2)));
   }
   for (const end of [1, -1] as const) {
     const on = onFace(WALL, FOOT, 24.63, end);
     const outline = [[-WALL, FOOT], [WALL, FOOT], ...SECTION.slice(0, 7), ...SECTION.slice(0, 7).reverse().map(([a, y]) => [-a, y])] as Flat[];
     const lean = [across(BOW).map(([a, y]): Row[number] => [endAt(TOP), y, a]), across(BOW).map(([a]): Row[number] => [L / 2, BEND, (a * 6.71) / 4.85])];
-    kit.paste(pen.canvas, papered(atEnd(end, facePolygon(outline, L / 2)), on)).paste(pen.canvas, papered(atEnd(end, loft(lean)), on));
+    const wall = papered(atEnd(end, facePolygon(outline, L / 2)), on);
+    kit.paste(pen.canvas, isFine ? cutOut(wall, DOOR_PANE, (_x, y, z) => [z, y], () => true) : wall).paste(pen.canvas, papered(atEnd(end, loft(lean)), on));
   }
   // the floor, and what fills the room behind the strips
   kit.add(M.dark, box(L - 0.6, 0.3, 17.4, 0, 5, 0), box(72, 2.3, 17.3, 0, 3.8, 0), ...[-1, 1].map((e) => box(9, 2.3, 17.3, e * 54.1, 3.8, 0)));
@@ -249,18 +253,27 @@ function vents(kit: Car): void {
   kit.add(DEEP, box(1.5, 0.4, 0.2, 5.9 - L / 2, 24.95, -3.55));
 }
 
-function coach(kind: string, lit: Lit): Car {
+/** What is behind the windows of these is only drawn. */
+const DRAWN = '-drawn';
+
+function coach(name: string, lit: Lit): Car {
+  const kind = name.replace(DRAWN, '');
+  const isFine = kind === name;
   const kit = new Car();
-  shell(kit, KINDS[kind]);
+  shell(kit, KINDS[kind], isFine);
+  if (isFine) {
+    glassOver(kit, kind);
+    furnish(kit, kind);
+  }
   roof(kit);
   if (kind === 'service') vents(kit);
   ends(kit, lit);
   return kit;
 }
 
-export const class1 = (lit: Lit): Car => coach('class1', lit);
-export const class2 = (lit: Lit): Car => coach('class2', lit);
-export const service = (lit: Lit): Car => coach('service', lit);
+export const PANORAMAS = Object.fromEntries(Object.keys(KINDS).flatMap((kind) => [kind, kind + DRAWN]).map((name) => [name, (lit: Lit): Car => coach(name, lit)]));
+/** The same coach, whose inside is only drawn, and the one whose drawings it has. */
+export const drawnOf = (kind: string): string => kind.replace(/^(class1|class2|service)(?!-drawn)/, `$1${DRAWN}`);
 
 // ---------------------------------------------------------------------------
 // The bogie

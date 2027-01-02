@@ -237,11 +237,6 @@ export function face(p: Look): HTMLCanvasElement {
     pen.disc(s * 7.4, 15.62, 0.55, line);
     pen.disc(s * 7.4, 15.62, 0.47, p.body);
   }
-  // the wipers all hang towards the same side
-  for (const x of [-6.55, -2.55, 2.26, 6.49]) {
-    pen.line([[x, 28], [x + 1.08, 25.35]], 0.16, NIGHT);
-    pen.line([[x + 1.05, 26.1], [x + 1.12, 24.5]], 0.11, NIGHT);
-  }
   // the door is on the left, and beside it are the covers of the brake valves
   pen.seam(-5.15, -0.75, 11.98, 23.45, line, 0.16);
   for (const y of [21.2, 18.1, 13.4]) pen.fill(-5.45, -5.1, y - 0.5, y + 0.5, shade(p.body, 0.8));

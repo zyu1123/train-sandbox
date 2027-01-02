@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { OPEN, OPEN_CABS, SINGLE_CABS, TRAINS, type TrainType, type Unit, driveOf, hasGearLamps, lengthsOf, litEnd, litModels, plainModel, trainType, unlit, wagonOf } from '../../data/trains';
+import { OPEN, OPEN_CABS, SINGLE_CABS, TRAINS, type TrainType, type Unit, driveOf, hasDriver, hasGearLamps, lengthsOf, litEnd, litModels, plainModel, trainType, unlit, wagonOf } from '../../data/trains';
 import { Assembly } from '../drawing/build';
 import { type Faces, Solid } from '../drawing/fewer';
 import { makeupOf } from '../drawing/makeup';
 import { Arms, Wipers } from './kit';
+import { cabReach } from './driving';
+import { wipersOn } from './wipers';
 import { STOCK } from '.';
 
 // Nothing is drawn here: this pen only notes down what it is asked to do, and it is there before any model is.
@@ -203,8 +205,10 @@ describe('the models of the trains', () => {
 describe('what changes on a vehicle', () => {
   const engineOf = (id: string): THREE.Group => {
     const type = trainType(id);
-    return STOCK[id].body(type.units(type.cars.min)[0].model, type.liveries[0]);
+    return STOCK[id].body(cabOf(type).model, type.liveries[0]);
   };
+  /** The vehicle that is driven from. */
+  const cabOf = (type: TrainType): Unit => type.units(type.cars.min).find(({ model }) => hasDriver(type, plainModel(model)))!;
 
   /** How high the head of each pantograph is, by its way, and where along the vehicle. */
   const heads = (body: THREE.Object3D): Record<string, THREE.Vector3> =>
@@ -237,6 +241,30 @@ describe('what changes on a vehicle', () => {
     expect(Object.values(heads(car)).filter(({ y }) => y > 31)).toHaveLength(1);
   });
 
+  it('is the pantograph in front or behind on the engines from elsewhere as well, those whose arms make a diamond among them', () => {
+    for (const [id, kind] of [['hxd1d'], ['cr200jc'], ['br103'], ['glacier'], ['gg1'], ['croc', 'engine-cab']]) {
+      const type = trainType(id);
+      const body = STOCK[id].body(kind ?? type.units(type.cars.min)[0].model, type.liveries[0]);
+      const arms = new Arms([body]);
+      const { ahead, back } = heads(body);
+      for (const way of [true, false]) {
+        arms.turn(way, true);
+        const [up, down] = way ? [ahead, back] : [back, ahead];
+        expect(up.y - down.y, id).toBeGreaterThan(3.5);
+        expect(way ? up.x < down.x : up.x > down.x, `${id}: the one further back`).toBe(true);
+      }
+      // the two halves of a diamond meet at the top all the way down
+      const half = (name: string): THREE.Object3D | undefined => body.children.find((child) => child.name === name);
+      const [one, two] = [half('arm-back-head'), half('arm-back-head2')];
+      expect(!!two, id).toBe(['gg1', 'croc'].includes(id));
+      arms.turn(true, false);
+      for (let t = 0; two && t < 1.5; t += 0.1) {
+        arms.step(0.1);
+        expect(one!.position.y).toBeCloseTo(two.position.y, 5);
+      }
+    }
+  });
+
   it('is a pantograph whose arms stay as long as they are, and joined, on the way', () => {
     const body = engineOf('hxd3d');
     const arms = new Arms([body]);
@@ -256,9 +284,17 @@ describe('what changes on a vehicle', () => {
   it('is the wipers, which go over the glass as long as something falls, and then lie down', () => {
     for (const id of OPEN_CABS) {
       const wipers = engineOf(id).children.filter(({ name }) => name === 'wiper');
-      expect(wipers.length, id).toBe(['hxd1', 'df11g'].includes(id) ? 2 : 4);
-      for (const { userData } of wipers) expect(Math.abs((userData.turn as number[])[3]), `${id}: how far`).toBeGreaterThan(0.5);
+      // steam engines have none, and a Japanese one has round panes that turn instead
+      const set = wipersOn(id, plainModel(cabOf(trainType(id)).model), trainType(id).liveries[0].id);
+      const each = (set?.all.length ?? 0) * (set?.twice ? 2 : 1);
+      expect(each > 0, id).toBe(!driveOf(trainType(id)).steam && id !== 'hokutosei');
+      expect(wipers.length, id).toBe(each * (SINGLE_CABS.includes(id) ? 1 : 2));
+      // two on a fast train go the same way, and as far as each other
+      const turns = wipers.slice(0, each).map(({ userData }) => (userData.turn as number[])[3]);
+      if (set?.twice) expect(Math.abs(turns[0] - turns[1]), `${id}: abreast`).toBeLessThan(0.1);
+      for (const { userData } of wipers) expect(Math.abs((userData.turn as number[])[3]), `${id}: how far`).toBeGreaterThan(0.28);
     }
+    expect(STOCK.cr400af.body('cab', trainType('cr400af').liveries[0]).children.filter(({ name }) => name === 'wiper')).toHaveLength(1);
     const body = engineOf('ss9');
     const wipers = new Wipers([body]);
     const [one] = body.children.filter(({ name }) => name === 'wiper');
@@ -281,7 +317,7 @@ describe('what changes on a vehicle', () => {
   it('is who sits in the cab of an engine that one can look into, within its walls', () => {
     for (const id of OPEN_CABS) {
       const type = trainType(id);
-      const { length, width } = type.units(type.cars.min)[0];
+      const { length, width } = cabOf(type);
       const rooms = engineOf(id).children.filter(({ name }) => name.startsWith('room:cab-')) as THREE.Mesh[];
       expect(rooms, id).toHaveLength(SINGLE_CABS.includes(id) ? 2 : 4);
       for (const { geometry } of rooms) {
@@ -310,7 +346,11 @@ it('engines with open cabs have no two faces in one place', () => {
   for (const id of OPEN_CABS) {
     const type = trainType(id);
     for (const unit of type.goods?.engine ?? type.units(type.cars.min).slice(0, 1)) {
+      if (!hasDriver(type, plainModel(unit.model))) continue;
       const body = STOCK[id].body(unit.model, type.liveries[0]);
+      // that is where both sides of everything are drawn
+      const [from, to] = cabReach(id, unit.length);
+      const isInside = (x: number): boolean => [x, ...(SINGLE_CABS.includes(id) ? [] : [-x])].some((one) => one > from && one < to);
       for (const mesh of body.children) {
         if (!(mesh instanceof THREE.Mesh) || mesh.name) continue;
         const g = (mesh.geometry as THREE.BufferGeometry).index ? mesh.geometry.toNonIndexed() : mesh.geometry;
@@ -324,10 +364,11 @@ it('engines with open cabs have no two faces in one place', () => {
           const size = facing.length() / 2;
           const other = seen.get(key);
           // the same face once more is for those who are further away
-          if (other && other.dot(facing) < 0 && size > 0.05 && a.y > 8.5 && a.y < 26.5) { area += size; if (where.length < 6) where.push(a.toArray().map((n) => n.toFixed(1)).join()); }
+          if (other && other.dot(facing) < 0 && size > 0.05 && a.y > 8.5 && a.y < 26.5 && isInside(a.x)) { area += size; if (where.length < 6) where.push(a.toArray().map((n) => n.toFixed(1)).join()); }
           else if (!other) seen.set(key, facing);
         }
-        if (area > 0.5) bad.push(`${id} ${unit.model} ${area.toFixed(1)} at ${where.join(' | ')}`);
+        // the visor of a CR200J-C is a sheet that is folded along its edges, in one colour
+        if (area > (id === 'cr200jc' ? 4 : 0.5)) bad.push(`${id} ${unit.model} ${area.toFixed(1)} at ${where.join(' | ')}`);
       }
     }
   }

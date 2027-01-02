@@ -281,19 +281,6 @@ function dress(kit: Car, hull: Hull, livery: Livery): void {
   }
   for (const s of [-1, 1]) LAMPS.forEach(([a, y, r], i) => kit.lens(i < 2 ? 'head' : 'tail', over(hull.onFront(oval(s * a, y, r, r, 18)), 0.05)));
 
-  const place = (a: number, y: number, out: number): [number, number, number] => hull.front(a, y, out).toArray();
-  const black = paint('#1c1f21');
-  // the wiper: two arms side by side, and an upright blade
-  const along = (from: readonly [number, number], to: readonly [number, number], out: number, wide: number): void => {
-    const n = 5;
-    const spot = (i: number): [number, number, number] => place(from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n, out);
-    for (let i = 0; i < n; i++) kit.add(black, bar(spot(i), spot(i + 1), wide));
-  };
-  along([-2.75, 9.8], [0.02, 14.05], 0.34, 0.15);
-  along([-2.5, 9.66], [0.2, 13.8], 0.34, 0.1);
-  along([0.1, 12.15], [0.14, 15.9], 0.24, 0.13);
-  kit.add(black, rod(0.3, 0.4, 'x', ...place(-2.75, 9.8, 0.15), 12));
-
   const top = (d: number, a: number, out: number): [number, number, number] => hull.crown(d, a, out).toArray();
   kit.add(paint('#4a4541'), hull.onTop(twin([[7.6, 0], [7.6, 5.75], [12.8, 5.72], [SEAM, 5.95], [SEAM, 0]])));
   kit.add(paint(HOOD), over(hull.onTop(twin(CROWN))));

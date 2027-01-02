@@ -197,9 +197,6 @@ function windscreen(kit: Car, shell: Shell): void {
   const pane: Outline = [[0.92, 16.48], [6.2, 16.48], [6.1, 18.89], [0.92, 18.89]];
   for (const s of [1, -1]) {
     kit.add(GLASS, shell.onFront(s > 0 ? pane : flipped(pane)));
-    // a wiper at the outer edge of each, with its foot on the frame
-    const [foot, elbow, low, high] = ([[16.5, 4.5, 0.12], [18.9, 5.72, 0.32], [17.3, 6, 0.22], [19.9, 5.7, 0.22]] as const).map(([d, a, out]) => shell.spot('top', d, a, 1, out));
-    for (const [from, to] of [[foot, elbow], [low, high]]) kit.add(M.steel, bar([from.x, from.y, from.z * s], [to.x, to.y, to.z * s], 0.15));
   }
 }
 

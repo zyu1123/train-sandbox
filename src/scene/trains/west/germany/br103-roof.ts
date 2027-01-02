@@ -2,7 +2,7 @@ import { type Point, bar, box, pipe, rod, shade } from '../../../drawing/build';
 import { type Paint, paint } from '../../../drawing/ink';
 import { loop } from '../../china/gear';
 import { type Place, papered, tubes } from '../../china/modern';
-import { type Car, FacePen, M, RAISED, loft, tapered } from '../../kit';
+import { type Car, FacePen, M, RAISED, type Way, downOf, loft, tapered } from '../../kit';
 
 /** What stands on the roof of a class 103: the hood over the resistors of the brake, the two pantographs, and what joins them. */
 
@@ -56,21 +56,17 @@ function insulator(kit: Car, [x, foot, z]: Point, top: number, r = 0.72, cap: Pa
   for (let i = 0; i < 3; i++) kit.add(GLAZE, rod(r * (0.84 + 0.08 * i), step * 0.5, 'y', x, low + (i + 0.55) * step, z, 14, r * 0.62));
 }
 
-/** Where the joints of a pantograph are, as (d, y): the knee, the end behind it that the lifting rod pulls at, and the head. */
-interface Pose {
-  knee: readonly [number, number];
-  heel: readonly [number, number];
-  head: readonly [number, number];
-}
-const FOLDED: Pose = { knee: [14.9, 26.95], heel: [12, 26.15], head: [25.5, 27.4] };
-const UP: Pose = { knee: [15.6, 31.5], heel: [13.7, 30.4], head: [25.7, 36] };
+/** Where the joints of a pantograph are when it is up, as (d, y): the knee, the end behind it that the lifting rod pulls at, and the head. And how high the end of the upper arm is when it is down. */
+const UP = { knee: [15.6, 31.5], heel: [13.7, 30.4], head: [25.7, 36] } as const;
+const FOLDED = 26.8;
 /** The shaft that its lower arm turns on, which stays where it is. */
 const SHAFT = [24, 26.55] as const;
 /** The end of a horn from where it leaves the strip, as (a, how far down). */
 const HORN = [[3.5, 0], [4.4, 0.16], [5.4, 0.75], [6, 1.5], [6.1, 2.25]];
 
 /** A pantograph with a single arm, on a frame of two beams that cross. */
-function pantograph(kit: Car, at: Place, { knee: [k, ky], heel: [h, hy], head: [t, ty] }: Pose): void {
+function pantograph(kit: Car, at: Place, way: Way): void {
+  const { knee: [k, ky], heel: [h, hy], head: [t, ty] } = UP;
   for (const d of [18.15, 27.1]) for (const a of [-5.1, 5.1]) insulator(kit, at(d, 24.02, a), 26.2);
   kit.dear(RAISED, () => {
     for (const s of [-1, 1]) {
@@ -81,17 +77,21 @@ function pantograph(kit: Car, at: Place, { knee: [k, ky], heel: [h, hy], head: [
     }
     const [d, y] = SHAFT;
     kit.add(OXIDE, box(3.4, 0.75, 1.5, ...at(23, 25.95, 0)), box(0.7, 0.6, 2.4, ...at(d, 26.25, 0)), rod(0.36, 2.8, 'z', ...at(d, y, 0), 12));
-    kit.add(ARM, ...tubes([at(d, y, 0), at(k, ky, 0)], 0.34), ...tubes([at(19.6, 25.95, 0), at(h, hy, 0)], 0.12));
-    kit.add(ARM, rod(0.24, 2.1, 'z', ...at(k, ky, 0), 10), bar(at(k, ky, 0), at(h, hy, 0), 0.32), rod(0.16, 0.5, 'z', ...at(h, hy, 0), 8));
+  });
+  const on = (d: number, y: number): [number, number] => [at(d, 0, 0)[0], y];
+  const own = { shaft: on(...SHAFT), knee: on(k, ky), tip: on(t, ty - 0.62) };
+  kit.arm(way, { ...own, down: downOf(own, 2, FOLDED), rod: { foot: at(19.6, 25.95, 0), holds: at(h, hy, 0), thick: 0.24 } }, ARM, {
+    lower: (one) => void one.add(ARM, ...tubes([at(...SHAFT, 0), at(k, ky, 0)], 0.34), rod(0.24, 2.1, 'z', ...at(k, ky, 0), 10)),
     // the two tubes of the upper arm spread towards the head
-    for (const s of [-1, 1]) {
-      kit.add(ARM, bar(at(k, ky + 0.1, s * 0.92), at(t, ty - 0.62, s * 2.45), 0.26), box(1.8, 0.16, 0.2, ...at(t, ty - 0.3, s * 2.6)), box(1.8, 0.14, 0.16, ...at(t, ty - 0.55, s * 4.95)));
-    }
-    kit.add(SHOE, rod(0.12, 5.1, 'z', ...at(t, ty - 0.6, 0), 8));
-    for (const e of [-0.78, 0.78]) {
-      kit.add(SHOE, box(0.34, 0.24, 7, ...at(t + e, ty - 0.12, 0)));
-      for (const s of [-1, 1]) kit.add(SHOE, ...pipe(HORN.map(([a, down]) => at(t + e, ty - 0.12 - down, s * a)), 0.2));
-    }
+    upper: (one) => void one.add(ARM, bar(at(k, ky, 0), at(h, hy, 0), 0.32), rod(0.16, 0.5, 'z', ...at(h, hy, 0), 8), ...[-1, 1].map((s) => bar(at(k, ky + 0.1, s * 0.92), at(t, ty - 0.62, s * 2.45), 0.26))),
+    head: (one) => {
+      for (const s of [-1, 1]) one.add(ARM, box(1.8, 0.16, 0.2, ...at(t, ty - 0.3, s * 2.6)), box(1.8, 0.14, 0.16, ...at(t, ty - 0.55, s * 4.95)));
+      one.add(SHOE, rod(0.12, 5.1, 'z', ...at(t, ty - 0.6, 0), 8));
+      for (const e of [-0.78, 0.78]) {
+        one.add(SHOE, box(0.34, 0.24, 7, ...at(t + e, ty - 0.12, 0)));
+        for (const s of [-1, 1]) one.add(SHOE, ...pipe(HORN.map(([a, down]) => at(t + e, ty - 0.12 - down, s * a)), 0.2));
+      }
+    },
   });
 }
 
@@ -116,8 +116,8 @@ function current(kit: Car, at: Place): void {
 export function roofGear(kit: Car, at: (end: 1 | -1) => Place): void {
   const whole = at(1);
   hood(kit, whole);
-  pantograph(kit, at(1), FOLDED);
-  pantograph(kit, at(-1), UP);
+  pantograph(kit, at(1), 'back');
+  pantograph(kit, at(-1), 'ahead');
   current(kit, whole);
   // the roof is lifted off by these
   for (const s of [-1, 1]) {
