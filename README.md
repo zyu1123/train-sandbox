@@ -17,13 +17,16 @@ N 比例的铁道模型沙盘：自己铺轨道、摆房子，挑几列火车放
 
 ## 下载
 
-| 电脑 | 安装文件|
+| 电脑 | 文件 |
 |---|---|
 | Windows 10、11 | **[TrainSandbox-Windows.exe](https://github.com/zyu1123/train-sandbox/releases/latest/download/TrainSandbox-Windows.exe)** |
+| Windows 10、11，免安装 | **[TrainSandbox-Windows-Portable.zip](https://github.com/zyu1123/train-sandbox/releases/latest/download/TrainSandbox-Windows-Portable.zip)** |
 | Mac，苹果芯片 | **[TrainSandbox-Mac-AppleSilicon.dmg](https://github.com/zyu1123/train-sandbox/releases/latest/download/TrainSandbox-Mac-AppleSilicon.dmg)** |
 | Mac，Intel 芯片 | **[TrainSandbox-Mac-Intel.dmg](https://github.com/zyu1123/train-sandbox/releases/latest/download/TrainSandbox-Mac-Intel.dmg)** |
 
 装好就能玩，不用注册，也不用联网。Windows 安装时可以自己选装到哪个盘、哪个文件夹；装过旧的，直接再装一次新的就行，存过的布局都还在。Mac 要 macOS 13 以上，按芯片选安装文件。
+
+**免安装版**：下载 zip，整个解压出来，再双击文件夹里的 `TrainSandbox.exe` 就能玩。不要在压缩包里直接双击，那样打不开。存过的布局和安装版是同一份，以后换新版也都还在。第一次打开时系统也会拦一下，办法和下面写的一样。
 
 这是个人做的免费程序，没有买开发者签名，所以第一次打开时系统会拦一下：
 
@@ -42,6 +45,7 @@ N 比例的铁道模型沙盘：自己铺轨道、摆房子，挑几列火车放
 - **新车**：日本的 2270系 小玉电车，由玩家制作。
 - **修正bug**：机车绕到车尾重新挂上以后，“跟车”视角会一直跟着机车，不再跳到车厢上；鳄鱼机车前后两组连杆不再反着转。
 - **已经装过 1.3 的**：上面三条是后来补进来的，重新下载再装一次就有。
+- **免安装版**：Windows 多了一个 zip，解压就能玩，不用安装。
 - **欧美列车**：新加法国、德国、英国、瑞士、美国的 17 种车，TGV、欧洲之星、ICE、飞行苏格兰人、冰川快车、大男孩、Acela 都在里面，车库里按国家分开。
 - **更多国车**：智能动车组有龙凤呈祥、瑞雪迎春、润泽江南、瑞龙智行，还有 CR300 的蓝妹妹和蓝暖男、CR200J 的新涂装和澜沧号、和谐1D、东风4D。旧车也多了蓝海豚、雅万高铁、动感号等涂装，机车后面的客车可以自己挑颜色。
 - **同桌 99 列车**：以前最多放 6 列，现在最多放 99 列。但请根据电脑配置自行安排。

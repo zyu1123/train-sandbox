@@ -17,13 +17,16 @@ If you like Train Sandbox, please give it a star ⭐ on GitHub. That helps it th
 
 ## Download
 
-| Computer | Installer |
+| Computer | File |
 |---|---|
 | Windows 10 and 11 | **[TrainSandbox-Windows.exe](https://github.com/zyu1123/train-sandbox/releases/latest/download/TrainSandbox-Windows.exe)** |
+| Windows 10 and 11, portable | **[TrainSandbox-Windows-Portable.zip](https://github.com/zyu1123/train-sandbox/releases/latest/download/TrainSandbox-Windows-Portable.zip)** |
 | Mac with Apple silicon | **[TrainSandbox-Mac-AppleSilicon.dmg](https://github.com/zyu1123/train-sandbox/releases/latest/download/TrainSandbox-Mac-AppleSilicon.dmg)** |
 | Mac with an Intel chip | **[TrainSandbox-Mac-Intel.dmg](https://github.com/zyu1123/train-sandbox/releases/latest/download/TrainSandbox-Mac-Intel.dmg)** |
 
 Just install it and play, with no account and no internet connection. On Windows you choose the drive and the folder yourself. If you have an older version, install the new one over it, and your saved layouts will still be there. A Mac needs macOS 13 or later; take the file that goes with its chip.
+
+**Portable version**: download the zip, extract all of it and double-click `TrainSandbox.exe` in the folder to play. Opening it from inside the zip does not work. It shares its saved layouts with the installed version, and they will still be there when you move on to a newer one. The first time you open it, your system stops it as well; what to do is described below.
 
 It speaks the language of your computer, English or Chinese. To change that, click “Settings” at the top right (“设置” in Chinese) and choose under “Language”.
 
@@ -44,6 +47,7 @@ This is a free program made by one person, without a paid developer signature, s
 - **A new train**: the 2270 Series Tama Densha from Japan, made by a player.
 - **Fixed**: when you couple the engine to the rear of its train, “Follow” now stays with the engine instead of jumping to a coach. The rods at the two ends of the Crocodile no longer turn in opposite directions.
 - **If you already have 1.3**: these three were added later. Download it again and install it over the one you have.
+- **Portable version**: there is now a zip for Windows as well. Extract it and play, with nothing to install.
 - **Western trains**: 17 new types from France, Germany, Britain, Switzerland and the USA, among them the TGV, Eurostar, ICE, Flying Scotsman, Glacier Express, Big Boy and Acela. The depot sorts trains by country.
 - **More Chinese trains**: the intelligent Fuxing trains as Dragon and Phoenix, Snow Greets Spring, Lush Jiangnan and Auspicious Dragon, the Blue Sister and the Blue Gentleman of the CR300 family, the new livery of the CR200J and the Lane Xang for Laos, the HXD1D and the DF4D. Older types have new liveries too, such as Blue Dolphin, Jakarta–Bandung and Vibrant Express, and you can choose the color of the coaches behind a locomotive.
 - **99 trains on one table**: it used to be 6. How many run smoothly depends on your computer.

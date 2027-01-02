@@ -110,6 +110,10 @@ for (const { name, targets } of PACKAGES) {
   if (name.endsWith('.dmg')) execFileSync('hdiutil', ['convert', '-quiet', `${WORK}/${name}`, '-format', 'ULMO', '-o', `${OUT}/${name}`]);
   else renameSync(`${WORK}/${name}`, `${OUT}/${name}`);
 }
+// The program that is in the installer for Windows once more, for whoever would rather not install anything.
+// It lies in a folder, or all its files would be strewn about where somebody unzips it.
+renameSync(`${WORK}/win-unpacked`, `${WORK}/TrainSandbox`);
+execFileSync('tar', ['-c', '--format', 'zip', '-f', `${OUT}/TrainSandbox-Windows-Portable.zip`, '-C', WORK, 'TrainSandbox']);
 // what was only made on the way
 rmSync(WORK, { recursive: true });
 rmSync('dist', { recursive: true });
