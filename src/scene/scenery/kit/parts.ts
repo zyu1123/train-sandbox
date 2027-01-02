@@ -1,4 +1,4 @@
-import { type Paint, homely, paint } from '../../drawing/ink';
+import { type Paint, atWindow, homely, paint } from '../../drawing/ink';
 import { here } from './country';
 import type { SignPen } from './pen';
 import { type Drawing, drawing } from './sheet';
@@ -11,7 +11,7 @@ export const P = {
   glass: homely('#7f9297'),
   pane: paint('#7f9297', 'bare'), // the same without a room behind it
   dim: paint('#5b696c', 'bare'), // glass with nobody behind it
-  curtain: paint('#dcd0b6', 'bare', 0.3),
+  curtain: paint('#dcd0b6', 'blind'),
   white: paint('#f1ecdf'),
   ivory: paint('#e8dfca'),
   alu: paint('#aeb0aa', 'bare'),
@@ -48,11 +48,12 @@ export interface Sash {
 /** A window with sliding leaves, its lower edge in the middle at (u, v). */
 export function sash(b: Site, u: number, v: number, width: number, height: number, { frame = P.alu, glass = P.glass, leaves = 2, inside, sill }: Sash = {}): void {
   const h = width / 2;
+  const curtain = atWindow(P.curtain, u, v);
   b.rect(frame, u - h - 0.4, u + h + 0.4, v - 0.4, v + height + 0.4, 0.15);
-  b.rect(glass, u - h, u + h, v, v + height, 0.3);
-  if (inside === 'blind') b.rect(P.curtain, u - h, u + h, v + height * 0.5, v + height, 0.4);
-  if (inside === 'one' || inside === 'both') b.rect(P.curtain, u - h, u - h + width * 0.2, v, v + height, 0.4);
-  if (inside === 'both') b.rect(P.curtain, u + h - width * 0.2, u + h, v, v + height, 0.4);
+  b.rect(atWindow(glass, u, v), u - h, u + h, v, v + height, 0.3);
+  if (inside === 'blind') b.rect(curtain, u - h, u + h, v + height * 0.5, v + height, 0.4);
+  if (inside === 'one' || inside === 'both') b.rect(curtain, u - h, u - h + width * 0.2, v, v + height, 0.4);
+  if (inside === 'both') b.rect(curtain, u + h - width * 0.2, u + h, v, v + height, 0.4);
   for (let i = 1; i < leaves; i++) {
     const x = u - h + (width * i) / leaves;
     b.rect(frame, x - 0.18, x + 0.18, v, v + height, 0.55);
@@ -62,7 +63,7 @@ export function sash(b: Site, u: number, v: number, width: number, height: numbe
 
 /** Slim frames of metal, and what is drawn down behind the glass. */
 export const FRAME = paint('#b4b5ad', 'bare', 0.6);
-const SHADE = paint('#dcd0b6', 'bare', 0.4);
+const SHADE = paint('#dcd0b6', 'blind');
 
 /**
  * A band of windows. `shades` says for every pane whether there is a blind in
@@ -70,13 +71,15 @@ const SHADE = paint('#dcd0b6', 'bare', 0.4);
  */
 export function ribbon(b: Site, u0: number, u1: number, v: number, high: number, panes: number, shades = '', { frame = FRAME, glass = P.glass, w = 0 }: { frame?: Paint; glass?: Paint; w?: number } = {}): void {
   const each = (u1 - u0) / panes;
-  b.rect(frame, u0 - 0.4, u1 + 0.4, v - 0.4, v + high + 0.4, w + 0.15).rect(glass, u0, u1, v, v + high, w + 0.3);
+  b.rect(frame, u0 - 0.4, u1 + 0.4, v - 0.4, v + high + 0.4, w + 0.15);
   for (let i = 0; i < panes; i++) {
     const [x, shade] = [u0 + i * each, shades[i % Math.max(shades.length, 1)]];
+    const blind = atWindow(SHADE, x, v);
+    b.rect(atWindow(glass, x, v), x, x + each, v, v + high, w + 0.3);
     if (i) b.rect(frame, x - 0.2, x + 0.2, v, v + high, w + 0.6);
-    if (shade === 'b') b.rect(SHADE, x, x + each, v, v + high, w + 0.45);
-    if (shade === 'h') b.rect(SHADE, x, x + each, v + high * 0.45, v + high, w + 0.45);
-    if (shade === 'c') b.rect(SHADE, x, x + each * 0.3, v, v + high, w + 0.45);
+    if (shade === 'b') b.rect(blind, x, x + each, v, v + high, w + 0.45);
+    if (shade === 'h') b.rect(blind, x, x + each, v + high * 0.45, v + high, w + 0.45);
+    if (shade === 'c') b.rect(blind, x, x + each * 0.3, v, v + high, w + 0.45);
   }
 }
 
@@ -289,6 +292,8 @@ export const cloth = (name: string, width: number, height: number, cuts: number,
     for (let i = 1; i < cuts; i++) pen.fill((width * i) / cuts - 0.09, (width * i) / cuts + 0.09, 0, height * 0.86, '#00000055');
   });
 
+/** Paper with a light in it. */
+const GLOWING = paint('#ffffff', 'lamp');
 const paperLantern = (red: boolean, text: string): Drawing =>
   drawing(`lantern:${red}:${text}`, 9, 4, (pen) => {
     const [paper, ink] = red ? ['#cf3a28', '#2a1c16'] : ['#f2e7cd', '#2a2420'];
@@ -301,7 +306,7 @@ const paperLantern = (red: boolean, text: string): Drawing =>
 /** A paper lantern just below `v`. Its string goes up to `top`, where there is a roof, or whatever it hangs from. */
 export function lantern(b: Site, u: number, v: number, w: number, text: string, red: boolean, r: number, h: number, top: number): void {
   b.rod(P.dark, [u, v - 0.4, w], [u, top, w], 0.12, { sides: 3 });
-  b.ball(P.white, u, v - h - 0.4, w, r, h, r, { on: paperLantern(red, text), round: 10, rows: 5 });
+  b.ball(GLOWING, u, v - h - 0.4, w, r, h, r, { on: paperLantern(red, text), round: 10, rows: 5 });
   b.shine([u, v - h - 0.4, w], 22, { hue: red ? [1, 0.5, 0.3] : [1, 0.8, 0.5], strong: 0.7, air: 0.25 });
   b.block(P.dark, u - r * 0.5, u + r * 0.5, v - 0.75, v - 0.3, w - r * 0.5, w + r * 0.5);
   b.block(P.dark, u - r * 0.5, u + r * 0.5, v - 2 * h - 0.5, v - 2 * h - 0.1, w - r * 0.5, w + r * 0.5);

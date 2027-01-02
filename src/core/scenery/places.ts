@@ -119,6 +119,20 @@ export function lanePose(scenery: Iterable<SceneryItem>, x: number, y: number, d
   return null;
 }
 
+/** Where a gate goes that is held over a road: across the middle of it, with its feet on either side, and its front to whoever comes along, or the other way if it is `turned`. */
+export function spanPose(scenery: Iterable<SceneryItem>, x: number, y: number, def: SceneryDef, turned = false): Pose | null {
+  if (!def.spans) return null;
+  for (const item of scenery) {
+    const under = getSceneryDef(item.kind);
+    // a bridge has nothing beside it to stand on
+    if (under.sort !== 'road' || under.feet || footprintDistance(item, x, y) > 0) continue;
+    const middle = onRoad(item, x, y);
+    if (!middle) continue;
+    return about({ ...middle, h: normAngle(middle.h - Math.PI / 2), z: 0 }, turned);
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 
 /** How near the track the cursor must be for something that belongs there to go there. */
@@ -145,7 +159,8 @@ export function placeFor(def: SceneryDef, { pieces, scenery }: Table, x: number,
     tracksidePose(pieces, x, y, def, TRACKSIDE_REACH, lean, floor, groundAt) ??
     throughPose(pieces, px, py, def, THROUGH_REACH, turned, floor, groundAt) ??
     linkedPose(scenery, px, py, def, LINK_REACH, turn, bedAt) ??
-    lanePose(scenery, px, py, def, turned)
+    lanePose(scenery, px, py, def, turned) ??
+    spanPose(scenery, px, py, def, turned)
   );
 }
 

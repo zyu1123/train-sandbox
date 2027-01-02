@@ -118,7 +118,7 @@ export function woodenStation(): Site {
     b.facing((s * Math.PI) / 2, s * HALF, 0, middle);
     wall((REAR - FRONT) / 2, [-10, 0, 10]);
     sash(b, s * 5, 9.2, 5.6, 6, { frame: BEAM });
-    b.drawn(s > 0 ? milk() : medicine(), s * -5, 10, 0.2, 7.4, s > 0 ? 3.6 : 3.7);
+    b.drawn(s > 0 ? milk() : medicine(), s * -5, 10, 0.2, 7.4, s > 0 ? 3.6 : 3.7, true);
     b.rect(BEAM, -2.2, 2.2, EAVE + 2, EAVE + 5, 0.15);
     bars(b, P.dim, -1.8, 1.8, EAVE + 2.3, EAVE + 4.7, 0.25, 6, 0.3);
   }

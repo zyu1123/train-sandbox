@@ -7,6 +7,7 @@ import { getDef } from '../../core/pieces';
 import { groundOf } from '../../core/terrain/ground';
 import { tableAt } from '../../core/turntable';
 import { pointing, useCrowd } from '../crowds';
+import { useFilm } from '../film';
 import { type Model, once } from '../drawing/build';
 import { MAT, through } from '../drawing/look';
 import { RIBBON } from '../drawing/ribbon';
@@ -57,7 +58,9 @@ function Stripes() {
   const pieces = useStore((s) => tableSeen(s).layout.pieces);
   const switches = useStore((s) => s.switches);
   const admiring = useStore((s) => s.admiring);
-  const bold = useTaste((s) => s.boldPoints);
+  const filming = useFilm((s) => s.since !== null);
+  // in a film the points look like points
+  const bold = useTaste((s) => s.boldPoints) && !filming;
   const stripes = useMemo(() => (admiring ? null : stripesOf(pieces, switches, bold)), [pieces, switches, admiring, bold]);
   useEffect(() => () => stripes?.dispose(), [stripes]);
   return stripes && <mesh geometry={stripes} material={RIBBON} frustumCulled={false} />;

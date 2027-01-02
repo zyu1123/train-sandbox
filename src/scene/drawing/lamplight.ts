@@ -195,7 +195,7 @@ void main() {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 16; i++) {
     ivec2 at = corner + ivec2(i & 3, i >> 2) * 2 + ivec2((i >> 2) & 1, i & 1);
-    float glow = floor(texelFetch(tChanges, at, 0).r * 15.9375 + 0.001) / 15.0;
+    float glow = texelFetch(tChanges, at, 0).g;
     if (glow > 0.4) sum += texelFetch(tColour, at, 0).rgb * glow;
   }
   result = vec4(sum / 16.0, 1.0);

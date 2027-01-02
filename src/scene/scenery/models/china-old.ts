@@ -4,7 +4,7 @@ import { curvedRoof, oblong, polygon } from '../kit/curved';
 import { P, bars, gable } from '../kit/parts';
 import { FOLK, figure } from '../kit/people';
 import { INKS } from '../kit/shell';
-import { type Kinds, Site, type Spot } from '../kit/site';
+import { type Floodlit, type Kinds, Site, type Spot } from '../kit/site';
 
 /** Old China: red pillars, painted beams, and roofs that turn up at the corners. */
 
@@ -52,7 +52,7 @@ function archway(): Site {
   bay(-22, 22, 41, '古城老街');
   bay(-42, -22, 30);
   bay(22, 42, 30);
-  return b;
+  return b.floodlit([{ half: [46, 3], from: 0, to: 62 }]);
 }
 
 /** Six posts and a roof: somewhere to sit when it rains, or when the plums are in flower. */
@@ -89,7 +89,7 @@ function pavilion(): Site {
   for (const [x, z] of [[5.6, 1], [-5, 2.6], [0.4, -6]]) b.rod(STONE, [x, 2.8, z], [x, 5.8, z], 1.2, { to: 1.4, sides: 9 });
   b.facing(Math.PI);
   figure(b, -5.6, -1, { ...FOLK.grandfather, holds: undefined, sits: true }, Math.PI / 2, 5.8);
-  return b;
+  return b.floodlit([{ half: [13.6, 13.6], round: true, from: 3, to: 24 }]);
 }
 
 /** Seven storeys of brick with eight sides, and a bell at every corner. */
@@ -97,6 +97,8 @@ function pagoda(): Site {
   const b = new Site();
   const n = 8;
   const [brick, trim] = [paint('#b79a78', 'bricks'), paint('#9c7f60')];
+  // a lamp burns behind every window
+  const within = paint('#c7a673', 'inner');
   const ring = (r: number, v0: number, v1: number, coat: Paint, to = r): void => {
     const [low, high] = [polygon(n, r), polygon(n, to)];
     b.facing(0).skin(coat, 1, n, (i, k) => {
@@ -111,8 +113,10 @@ function pagoda(): Site {
   lid(22, 6, PAVING);
   let v = 6;
   const storeys = 7;
+  const lit: Floodlit[] = [];
   for (let i = 0; i < storeys; i++) {
     const [r, high] = [15.4 - i * 1.25, i ? 20.5 - i * 0.9 : 26];
+    lit.push({ half: [r, r], round: true, from: v, to: v + high, lamps: { before: i ? 1.4 : 4, on: i ? v + 1.4 : v } });
     ring(r, v, v + high, brick, r - 0.5);
     ring(r - 0.2, v + high - 3.4, v + high - 2.2, trim, r + 0.8);
     ring(r + 0.8, v + high - 2.2, v + high - 1, trim, r + 1.8);
@@ -123,7 +127,8 @@ function pagoda(): Site {
       if ((side + i) % 2 === 0) b.rect(trim, -2.4, 2.4, 1, high * 0.44, 0.12).disc(trim, 0, high * 0.44, 2.4, 0.12, 12).rect(P.dark, -1.7, 1.7, 1, high * 0.44, 0.24).disc(P.dark, 0, high * 0.44, 1.7, 0.24, 12);
       else {
         b.rect(trim, -2, 2, high * 0.26, high * 0.56, 0.12);
-        bars(b, P.dark, -1.6, 1.6, high * 0.28, high * 0.54, 0.2, 4, 0.35);
+        b.rect(within, -1.6, 1.6, high * 0.28, high * 0.54, 0.17);
+        bars(b, P.dark, -1.6, 1.6, high * 0.28, high * 0.54, 0.25, 4, 0.35);
       }
     }
     v += high;
@@ -140,7 +145,7 @@ function pagoda(): Site {
   b.facing(Math.PI);
   for (let i = 0; i < 4; i++) b.block(STONE, -4, 4, i * 1.5, (i + 1) * 1.5, 20, 26.4 - i * 1.6, false);
   figure(b, 8, 21, FOLK.photographer, 2.9, 3);
-  return b;
+  return b.floodlit(lit);
 }
 
 /** The gate of a walled town: a tunnel through the brick, and a hall with two roofs on top. */
@@ -230,7 +235,11 @@ function gateTower(): Site {
     b.rod(P.timber, [s * 62, BASE, 30], [s * 62, BASE + 26, 30], 0.4, { sides: 5 });
     b.at(s * 62, BASE + 16, 30, () => b.facet(paint(RED), [[0.3, 0, 0], [8, 1.4, 1.4], [0.3, 9, 0]], false).facet(paint(RED), [[8, 1.4, 1.4], [0.3, 0, 0], [0.3, 9, 0]], false));
   }
-  return b;
+  return b.floodlit([
+    { half: [X, Z], from: 0, to: BASE + 7 },
+    { half: [HX, HZ], from: V, to: V + 20, lamps: { before: 6.4, on: V } },
+    { half: [HX - 2, HZ - 2], from: V + 24, to: E + 4 },
+  ]);
 }
 
 /** One of the two that sit before every gate of any importance: a lion of stone with curls, and a ball under its paw. */

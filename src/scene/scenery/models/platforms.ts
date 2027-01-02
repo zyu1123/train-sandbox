@@ -1,5 +1,5 @@
 import { BOARDS_TOP, HALF_LENGTH as LONG, HALF_WIDTH as WIDE, PLATFORM_TOP as TOP, columnsOf, getSceneryDef, handOf, japaneseOf, plainKind } from '../../../core/scenery';
-import { type Paint, lamplit, paint } from '../../drawing/ink';
+import { type Paint, paint } from '../../drawing/ink';
 import { cider, medicine, milk, spa } from '../kit/adverts';
 import { P, awning, bars, bicycle, posy, sash, vending } from '../kit/parts';
 import { ASPHALT, EAVE, EDGE, FRAME, SLAB, STONE, type Size, WALL, back, canopy, floor, leaf, roof, roofAt, rowsOf, stairs, stairwell } from '../kit/platform';
@@ -14,7 +14,7 @@ import { bins, clock, haltSign, kioskSign, ledSign, lineSign, nameBoard, noEntry
  * of its first track, and is much the same from the second.
  */
 
-const LAMP = lamplit('#f4e6b0');
+const LAMP = paint('#f4e6b0', 'lamp');
 const [BLUE, ORANGE] = ['#5a8f9a', '#d98a3a'];
 const SEATS = [ORANGE, BLUE, ORANGE, BLUE];
 
@@ -136,7 +136,7 @@ function kiosk(b: Site, u: number): void {
   b.block(wall, u - 8, u + 8, 0, 14.4, -3, 3).block(P.concrete, u - 8.6, u + 8.6, 14.4, 15, -3.6, 3.6);
   for (const turn of [0, Math.PI]) {
     b.at(u, 0, 0, () => {
-      b.rect(paint('#8a7a62', 'bare'), -7.1, 7.1, 4.8, 13.9, 3.1).drawn(wares(), 0, 5.1, 3.2).block(boards, -7.4, 7.4, 0, 4.8, 3, 5.2);
+      b.rect(paint('#8a7a62', 'window'), -7.1, 7.1, 4.8, 13.9, 3.1).drawn(wares(), 0, 5.1, 3.2).block(boards, -7.4, 7.4, 0, 4.8, 3, 5.2);
       b.at(0, 4.86, 4.1, () => b.drawn(papers(), 0, -1, 0), 0, Math.PI / 2).board(kioskSign(), P.steel, 0, 1.4, 5.2, 0.2);
       b.at(0, 0, 3, () => awning(b, ['#3f8a5e', INKS.cream], -8, 8, 14.4, 3.6, 1.8, 6));
     }, turn);

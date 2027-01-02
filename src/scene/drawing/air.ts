@@ -11,6 +11,8 @@ export const AIR = {
   uVeil: three(DAY.veil),
   uShade: three(DAY.shade),
   uSun: { value: DAY.sun },
+  /** How much of that is there while the light goes over from one side to the other. */
+  uTurned: { value: 1 },
   uLow: three(DAY.low),
   uHigh: three(DAY.high),
   uOwn: { value: DAY.own },

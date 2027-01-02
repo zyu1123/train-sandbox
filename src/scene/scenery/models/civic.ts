@@ -1,4 +1,4 @@
-import { type Paint, lamplit, paint } from '../../drawing/ink';
+import { type Paint, paint } from '../../drawing/ink';
 import { here } from '../kit/country';
 import { FRAME, P, airCon, bars, bicycle, bush, chillers, easel, hut, parapet, pent, ribbon, sapling, sash, vending, waterTank } from '../kit/parts';
 import { FOLK, figure, folk } from '../kit/people';
@@ -42,7 +42,7 @@ function conbini(): Site {
   bands();
   b.drawn(sign('mart', 34, 4.8, (pen) => badge(pen.ground('#efe8d4'), 6.6, 2.3, 1.6).text(here(`${TOWN}マート`, '街角便利店', 'CORNER MART'), 20.6, 2.4, 3.6, '#8c3b3f', { type: 'round', max: 25 })), 0, 16.9, 1.4);
   // glass along the whole front, papers on the rack behind it
-  b.rect(FRAME, -35, 35, 1.2, 15.2, 0.1).rect(lamplit('#d8cfb2'), -34.4, 34.4, 1.8, 14.8, 0.2);
+  b.rect(FRAME, -35, 35, 1.2, 15.2, 0.1).rect(paint('#d8cfb2', 'inner'), -34.4, 34.4, 1.8, 14.8, 0.2);
   for (let i = 0; i <= 8; i++) if (i !== 4) b.rect(FRAME, -34.6 + i * 8.65 - 0.2, -34.6 + i * 8.65 + 0.2, 1.2, 15.2, 0.4);
   const MAGAZINES = ['#b8432f', '#4c6d86', '#dcae45', '#7f9a5a', '#d98aa0', '#e8e2d1'];
   for (let i = 0; i < 24; i++) {
@@ -167,7 +167,7 @@ function school(): Site {
     }
     pen.line([[4.5, 4.5], [2.9, 5.5]], 0.5, '#3b332d').line([[4.5, 4.5], [5.6, 7.3]], 0.34, '#3b332d');
   });
-  b.drawn(clock, 0, TALL - 0.4, 0.15);
+  b.drawn(clock, 0, TALL - 0.4, 0.15, 9, 9, true);
   for (const v of [0.6 + STOREY + 5, 0.6 + 2 * STOREY + 4]) ribbon(b, -9, 9, v, 9.4, 4, 'nn');
   b.block(band, -12, 12, 15, 16.4, 0, 6, false);
   for (const u of [-11, 11]) b.block(wall, u - 0.9, u + 0.9, 0.6, 15, 4.2, 6, false);
@@ -352,7 +352,7 @@ function policeBox(): Site {
   });
   b.facing(Math.PI, 0, 0, -5);
   b.rect(FRAME, -9.4, 4, 0.6, 13.6, 0.1).rect(P.glass, -8.8, -1.2, 3.4, 13, 0.2).rect(P.glass, -0.6, 3.4, 3.4, 13, 0.2).rect(P.white, -8.8, -1.2, 1, 3, 0.2).rect(P.white, -0.6, 3.4, 1, 3, 0.2);
-  b.rect(lamplit('#d9bd84'), -7.6, -4, 6, 11.6, 0.3);
+  b.rect(paint('#d9bd84', 'inner'), -7.6, -4, 6, 11.6, 0.3);
   b.board(sign('police', 14, 2.6, (pen) => pen.ground('#3d5c78').text(here('KOBAN', 'POLICE', 'POLICE'), 4, 1.3, 1.5, cream, { type: 'latin', max: 6 }).text(here('交番', '警务室', 'POST'), 10.4, 1.3, 1.9, cream, { type: 'heavy', apart: 0.15, max: 6 })), blue, 0, 14.2, 0.1, 0.8);
   // the red lamp, a board with the numbers of the day, a white bicycle
   b.rod(P.dark, [0, 13.4, 0], [0, 13.4, 3], 0.25, { sides: 5 }).ball(paint('#c4483a', 'bare'), 0, 12.4, 3, 1.1, 1.2, 1.1);

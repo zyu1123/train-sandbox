@@ -23,6 +23,8 @@ const LOOSE = 0.92;
 /** If it is busy for this part of the time there is, it is the card that a late picture had to wait for, unless there was twice as long to the next one. */
 const FULL = 0.85;
 const HALF = 0.5;
+/** A card that is busy for less than this part of the time between two refreshes can have a new picture at each of them for a while. */
+const SWIFT = 0.8;
 /** A card that saves power may be so many times better than it has shown. */
 const SAVING = 2;
 /** Where more pictures than are enough have been too much, there are to be no more than enough with this part of what was in them either. */
@@ -58,6 +60,8 @@ const sum = (values: number[]): number => values.reduce((all, one) => all + one,
 export class Pace {
   /** Whether nobody is looking very closely, because another window is in use. There are fewer pictures then. */
   resting = false;
+  /** Until when the view is being moved by somebody. They notice every picture that there could have been, and for so short a time the computer does not get hot. */
+  lively = -Infinity;
   /** Milliseconds that the card has needed for a picture lately, or null if it does not say. */
   busy: number | null = null;
 
@@ -111,6 +115,8 @@ export class Pace {
 
   /** Milliseconds from one picture to the next, if none comes late. */
   get interval(): number {
+    const { busy, every, tick } = this;
+    if (this.lastTick < this.lively && !this.resting && every === this.fewest && busy !== null && busy < SWIFT * tick) return tick;
     return (this.resting ? Math.max(this.every, this.enoughFor(30)) : this.every) * this.tick;
   }
 
@@ -319,9 +325,9 @@ export class Pace {
     return this.enoughFor(this.step.rate);
   }
 
-  /** The finest pictures may come as often as the screen can show them. */
+  /** Sixty pictures a second, also on a screen that could show twice as many: unless somebody moves the view nobody sees the difference, but the computer gets hot. */
   private get fewest(): number {
-    return this.step.grade === 'fine' && this.step.rate === 60 ? 1 : this.enough;
+    return this.enough;
   }
 
   /** The time there is for a picture of one of the steps, and of the one it is at. */

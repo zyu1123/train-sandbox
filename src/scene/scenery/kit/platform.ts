@@ -123,7 +123,7 @@ export function back(b: Site, { level }: Size, { from = -LONG, to = LONG, first 
   b.facing(Math.PI, 0, 0, WIDE - 1);
   for (const [what, x, width] of adverts) {
     const high = (what.height * width) / what.width;
-    b.block(paint('#d3cab4'), x - width / 2 - 0.3, x + width / 2 + 0.3, top + 1.2, top + 1.8 + high, 0, 0.4, false).drawn(what, x, top + 1.5, 0.45, width, high);
+    b.block(paint('#d3cab4'), x - width / 2 - 0.3, x + width / 2 + 0.3, top + 1.2, top + 1.8 + high, 0, 0.4, false).drawn(what, x, top + 1.5, 0.45, width, high, true);
   }
   return b.facing(Math.PI, 0, top, 0);
 }
@@ -303,7 +303,7 @@ function wings(b: Site, size: Size, posts: readonly number[]): void {
 
 /** Modern: a flat white slab on slim posts, with panes in it, and light all along its underside. */
 export function canopy(b: Site, { wide, island }: Size, posts: readonly number[]): void {
-  const [white, light] = [paint('#e6e4da'), paint('#f7edc4', 'bare')];
+  const [white, light] = [paint('#e6e4da'), paint('#f7edc4', 'lamp')];
   const [near, far] = [wide / 2 + 0.4, island ? wide / 2 + 0.4 : wide / 2 - 0.8];
   const row = island ? rowsOf(wide) : -4;
   b.block(white, -LONG, LONG, EAVE + 0.8, EAVE + 2.6, -far, near);

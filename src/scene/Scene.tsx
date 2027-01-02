@@ -17,7 +17,6 @@ import { usePace } from './drawing/pacing';
 import { GRADES } from './drawing/quality';
 import { sheets } from './drawing/sheets';
 import { workshop } from './drawing/workshop';
-import { Falling } from './Falling';
 import { running } from './fleet/running';
 import { Joints } from './fleet/Joints';
 import { TagMover } from './fleet/TagMover';
@@ -104,7 +103,6 @@ export function Scene() {
           <Workshop />
           <Light />
           <AirMover />
-          <Falling />
           <Table />
           <SizeHandles />
           <Tracks />

@@ -16,6 +16,7 @@ const HEAD = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+precision highp usampler2D;
 out vec4 result;
 `;
 

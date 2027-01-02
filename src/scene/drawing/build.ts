@@ -295,8 +295,22 @@ export function drawnAgain(make: () => unknown): HTMLCanvasElement {
   return wanted.canvas!;
 }
 
+/** A number on the side of something: what it is, and which of its figures are written here if not all of them. */
+export interface Figures {
+  text: string;
+  part?: readonly [from: number, to: number];
+  /** Its middle, and whether it runs along x or the other way as one reads it. */
+  at: [x: number, y: number, z: number];
+  way: 1 | -1;
+  size: number;
+  color: string;
+  max?: number;
+}
+
 /** Puts a model together out of painted solids and drawings, so that it ends up as a single mesh. */
 export class Assembly {
+  /** The numbers on it, which are not the same on all that are made like it: see trains/kit/figures.ts. */
+  readonly figures: Figures[] = [];
   private readonly solids: Coated[] = [];
   private readonly drawings = new Map<HTMLCanvasElement, Coated[]>();
   private shown = ALWAYS;
@@ -347,6 +361,8 @@ export class Assembly {
 
   /** Everything of another assembly, moved to where `at` takes it. */
   include(other: Assembly, at: THREE.Matrix4): this {
+    const [spot, way] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (const one of other.figures) this.figures.push({ ...one, at: spot.set(...one.at).applyMatrix4(at).toArray(), way: way.set(one.way, 0, 0).transformDirection(at).x < 0 ? -1 : 1 });
     this.solids.push(...other.solids.map((solid) => moved(solid, at)));
     for (const [drawing, solids] of other.drawings) {
       const list = this.drawings.get(drawing) ?? [];

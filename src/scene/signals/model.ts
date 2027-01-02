@@ -40,7 +40,7 @@ const HOOD = paint('#4a443c', 'bare');
 const COLOURS: Record<Lamp, { dark: string; lit: string }> = {
   green: { dark: '#33473e', lit: '#1fe39a' },
   yellow: { dark: '#5a4a26', lit: '#ffc414' },
-  red: { dark: '#5b2f27', lit: '#ff2f12' },
+  red: { dark: '#4a1410', lit: '#ff2f12' },
 };
 
 /** How high above its foot the middle of the head of a signal is. */
@@ -106,15 +106,11 @@ export function signal(kind: string, stand: Stand): Assembly {
   return made;
 }
 
-/** A lamp that is lit, and the shine of it round about. It takes no light from outside. */
-const lens = (lamp: Lamp): Model => once(`lamp:${lamp}`, () => ({ geometry: disc(LENS, 0, 0), material: wash(COLOURS[lamp].lit, 1, 1) }));
-const shine = (lamp: Lamp): Model => once(`shine:${lamp}`, () => ({ geometry: disc(LENS + 1.3, 0, 0), material: wash(COLOURS[lamp].lit, 0.42) }));
+/** A lamp that is lit. It takes no light from outside. */
+const lens = (lamp: Lamp): Model => once(`lamp:${lamp}`, () => ({ geometry: disc(LENS, 0, 0), material: wash(COLOURS[lamp].lit) }));
 
-/** The lamps that a signal has lit with the shine of each, and how high up and how far out they are. */
-export function lampsLit(kind: string, aspect: Aspect): { model: Model; up: number; out: number }[] {
+/** The lamps that a signal has lit, the colour of their light, and how high up and how far out they are. */
+export function lampsLit(kind: string, aspect: Aspect): { model: Model; hue: string; up: number; out: number }[] {
   const lamps = LAMPS[kind];
-  return LIT[kind][aspect].flatMap((i) => {
-    const up = LOWEST + (lamps.length - 1 - i) * PITCH;
-    return [{ model: lens(lamps[i]), up, out: FACE + 0.12 }, { model: shine(lamps[i]), up, out: FACE + 1.35 }];
-  });
+  return LIT[kind][aspect].map((i) => ({ model: lens(lamps[i]), hue: COLOURS[lamps[i]].lit, up: LOWEST + (lamps.length - 1 - i) * PITCH, out: FACE + 0.12 }));
 }

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { jot, recall } from '../../app/memo';
 import { Card } from './card';
 import { Pace } from './pace';
-import { CHOICES, type Choice, type Step } from './quality';
+import { CHOICES, type Choice, type Grade, type Step } from './quality';
 
 /** What has been learnt about this computer is kept, and the next time starts with it. So is how whoever plays wants to have it. */
 const CARD = 'train-sandbox:pace';
@@ -26,6 +26,8 @@ interface Pacing {
   /** How the scene is drawn at the moment. */
   step: Step;
   choice: Choice;
+  /** What is behind the windows of a train is only drawn, if that can be. */
+  thrifty: boolean;
   choose(choice: Choice): void;
   /** Begin with what the name of the graphics card says, unless this computer is known already. */
   meet(gl: WebGLRenderingContext | WebGL2RenderingContext): void;
@@ -34,6 +36,9 @@ interface Pacing {
   /** There is another layout on the table. */
   renew(): void;
 }
+
+/** That begins with the coarsest grade. It does not end before the finest, as the trains have to be made anew for it each time. */
+const saves = (grade: Grade, before: boolean): boolean => grade === 'smooth' || (before && grade === 'balanced');
 
 export const usePace = create<Pacing>()((set, get) => {
   const known = Card.from(recall(CARD));
@@ -47,10 +52,11 @@ export const usePace = create<Pacing>()((set, get) => {
     pace,
     step: pace.step,
     choice,
+    thrifty: saves(pace.step.grade, false),
     choose: (wanted) => {
       jot(QUALITY, wanted);
       pace.choose(wanted);
-      set({ choice: wanted, step: pace.step });
+      set({ choice: wanted, step: pace.step, thrifty: saves(pace.step.grade, false) });
     },
     meet: (gl) => {
       const own = known ? '' : cardName(gl);
@@ -59,7 +65,7 @@ export const usePace = create<Pacing>()((set, get) => {
     },
     settle: () => {
       if (get().step === pace.step) return;
-      set({ step: pace.step });
+      set({ step: pace.step, thrifty: saves(pace.step.grade, get().thrifty) });
       remember();
     },
     renew: () => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { crowdMesh, crowdShade, solidMesh } from './build';
-import { CROWD_INK, INK, haze, wash } from './ink';
+import { CROWD_INK, INK, haze, wash, withLight } from './ink';
 import { above } from './look';
 import { RIBBON } from './ribbon';
 import { SHADE } from './sun';
@@ -24,7 +24,7 @@ export function oneOfEach(): { scenery: THREE.Group; shades: THREE.Group } {
   smoke.setColorAt(0, new THREE.Color());
 
   const scenery = new THREE.Group().add(
-    ...[INK, above('#000000'), ...washes()].map((material) => solidMesh(full, material)),
+    ...[INK, withLight(INK, { hue: '#ffffff', strength: 1, hall: { hue: '#ffffff', strength: 1 } }), above('#000000'), ...washes()].map((material) => solidMesh(full, material)),
     ...[CROWD_INK, ...washes()].map((material) => crowdMesh(full, material, 1)),
     // three.js makes another shader for what does not say which way it faces, though neither a wash nor a ribbon asks
     ...[RIBBON, ...washes()].map((material) => solidMesh(bare, material)),

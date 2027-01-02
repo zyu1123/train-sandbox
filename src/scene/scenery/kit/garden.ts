@@ -174,7 +174,7 @@ export function fruitTree(b: Site, u: number, v: number, w: number, high: number
 export function stoneLantern(b: Site, u: number, w: number): void {
   const stone = paint('#a9a08d');
   b.rod(stone, [u, 0.4, w], [u, 1.4, w], 1.5, { to: 1.1, sides: 6 }).rod(stone, [u, 1.4, w], [u, 5, w], 0.55, { sides: 6 }).rod(stone, [u, 5, w], [u, 5.8, w], 0.7, { to: 1.5, sides: 6 });
-  b.rod(paint('#d9bd84', 'bare'), [u, 5.8, w], [u, 7.5, w], 0.95, { sides: 6 }).rod(stone, [u, 7.4, w], [u, 9, w], 2.1, { to: 0.3, sides: 6 });
+  b.rod(paint('#d9bd84', 'lamp'), [u, 5.8, w], [u, 7.5, w], 0.95, { sides: 6 }).rod(stone, [u, 7.4, w], [u, 9, w], 2.1, { to: 0.3, sides: 6 });
 }
 
 /** Rows of vegetables. */

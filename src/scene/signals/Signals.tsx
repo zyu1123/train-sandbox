@@ -1,11 +1,12 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { canPick, tableSeen, useStore } from '../../app/store';
+import { canPick, isFixed, tableSeen, useStore } from '../../app/store';
 import type { State } from '../../app/store/state';
 import { type SceneryItem, isSignal } from '../../core/layout';
 import { type Block, blockOf, hasTrack } from '../../core/signals';
 import { pointing, useCrowd } from '../crowds';
+import { lightAt } from '../drawing/lights';
 import { MAT } from '../drawing/look';
 import { sceneryLook } from '../scenery/looks';
 import { useGround } from '../terrain/useGround';
@@ -16,8 +17,11 @@ import { lampsLit } from './model';
 /** A signal can be picked out by somebody who builds and has nothing else in hand, and set by hand while the trains run. */
 function active(): boolean {
   const s = useStore.getState();
-  return s.drawer !== 'size' && !s.placingTrain && s.seat !== 'cab' && (s.mode === 'run' || canPick(s));
+  return s.drawer !== 'size' && !s.placingTrain && !isFixed(s.seat) && (s.mode === 'run' || canPick(s));
 }
+
+/** The way that the lamps of a signal look. */
+const AHEAD = new THREE.Vector3(1, 0, 0);
 
 /** The lamps that are lit. They are apart from the signals, which stay as they are while the trains go by. */
 function Lamps({ signals }: { signals: readonly SceneryItem[] }) {
@@ -26,11 +30,13 @@ function Lamps({ signals }: { signals: readonly SceneryItem[] }) {
     () =>
       signals.flatMap(({ id, kind, pose }) => {
         const aspect = aspects[id];
-        return aspect ? lampsLit(kind, aspect).map(({ model, up, out }) => ({ id, model, pose, fit: new THREE.Matrix4().makeTranslation(out, up, 0), flat: true })) : [];
+        return aspect ? lampsLit(kind, aspect).map(({ model, hue, up, out }) => ({ id, model, hue, pose, fit: new THREE.Matrix4().makeTranslation(out, up, 0), flat: true })) : [];
       }),
     [signals, aspects],
   );
-  return <primitive object={useCrowd(lamps).group} />;
+  const { group } = useCrowd(lamps);
+  useLayoutEffect(() => void (group.userData.lights = lamps.map((lamp) => lightAt(lamp, lamp.hue, AHEAD))), [group, lamps]);
+  return <primitive object={group} />;
 }
 
 /** The signal whose block is to be seen: the one that the mouse is over, or else the one that is selected. */

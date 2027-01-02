@@ -173,7 +173,7 @@ function chemist(): Site {
     for (const x of [-16, -5]) sunHeater(up, x, 0, 3);
   } });
   b.drawn(packets('medicine', 26, 11, 5, ['#c5372a', '#2f6fb0', '#2c7440', '#e8a13a', '#efe9d8']), -10, 0.6, -6.7);
-  slidingDoors(b, 12, 12, 13.8, -1.6, P.alu, 2, lamplit('#b9cdc6'));
+  slidingDoors(b, 12, 12, 13.8, -1.6, P.alu, 2, paint('#b9cdc6', 'inner'));
   for (const u of [-half + 1.2, -14, -4, 5.4]) b.rect(P.alu, u - 0.3, u + 0.3, 0.6, 15, -1.2);
   b.rect(P.alu, -half + 1, 5.4, 4.2, 4.8, -1.2);
   b.drawn(sign('chemist:glass', 17, 2, (pen) => pen.ground('#c3d6c9').text('免费量血压 代客煎药', 8.5, 1, 1.35, '#2c7440', { type: 'hei', max: 16 })), -14, 2, -1.05);

@@ -15,11 +15,11 @@ type Point = readonly [x: number, up: number];
 const GLASS = paint('#6d8288', 'bare');
 const TYRE = paint('#3d3834', 'bare');
 const HUB = paint('#b4b3a8', 'bare');
-/** The lamps in front and behind of whatever is on its way, and of what is parked. */
-const [LAMP, TAIL] = [lamplit('#f3ecd6'), lamplit('#b0382a')];
-const [LAMP_OFF, TAIL_OFF] = [paint('#f3ecd6', 'bare'), paint('#b0382a', 'bare')];
-/** People sit in a bus with the light on. */
-const LIT_GLASS = lamplit('#6d8288');
+/** They are lit at night, but for those of a car that is parked. */
+const [LAMP, TAIL] = [paint('#f3ecd6', 'head'), paint('#c23a2a', 'tail')];
+const [LAMP_OFF, TAIL_OFF] = [paint('#f3ecd6', 'bare'), paint('#4e0f0c', 'bare')];
+/** The windows of a bus, in which there is light. */
+const LIT_GLASS = paint('#6d8288', 'inner');
 const PLATE = paint('#efe9d8', 'bare');
 const SMALL_PLATE = paint('#f0cf55', 'bare');
 export const UNDER = paint('#4b4641');
@@ -156,7 +156,7 @@ const TAXI_LAMP = (): Drawing => drawing('taxi:lamp', 4.6, 1.7, (pen) => pen.gro
 
 export function taxi(b: Site, colour: string): void {
   motorCar(b, colour, 'cab');
-  b.block(lamplit('#f3e7b8'), -2.4, 2.4, 11.9, 13.4, 0.4, 1.8, false).drawn(TAXI_LAMP(), 0, 11.75, 1.9);
+  b.block(paint('#f3e7b8', 'lamp'), -2.4, 2.4, 11.9, 13.4, 0.4, 1.8, false).drawn(TAXI_LAMP(), 0, 11.75, 1.9);
   flanks(b, 5.6, (side) => side.rect(paint('#efe6cf'), -13, 12.6, 4.4, 5.1, 0.1).drawn(drawing('taxi:door', 7, 1.6, (pen) => pen.ground(colour).text(here(`${TOWN}交通`, '出租汽车', 'CITY CAB'), 3.5, 0.8, 1.2, '#f4eedd', { type: 'round', max: 6.6 })), -2.8, 2.7));
 }
 

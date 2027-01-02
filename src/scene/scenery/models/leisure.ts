@@ -14,7 +14,7 @@ const LAWN = paint('#a9aa6c', 'lawn');
 const SAND = paint('#d8c79c', 'ground');
 const PAVING = paint('#c0b5a0', 'setts');
 const STONE = paint('#c3b8a2');
-const WATER = paint('#93b0b2', 'bare');
+const WATER = paint('#93b0b2', 'water');
 const SPRAY = paint('#e6ece4', 'bare');
 const WOOD = paint('#8a6340');
 const { red, cream } = INKS;
@@ -108,7 +108,7 @@ function park(): Site {
     }
     pen.line([[3, 3], [4.2, 3.9]], 0.42, '#3b332d').line([[3, 3], [2.2, 5]], 0.3, '#3b332d');
   });
-  for (const turn of [0, Math.PI]) b.at(-9.4, 29.6, 22, () => b.roundel(clock, 0, 0, 3, 1.15), turn);
+  for (const turn of [0, Math.PI]) b.at(-9.4, 29.6, 22, () => b.roundel(clock, 0, 0, 3, 1.15, 18, true), turn);
   b.block(STONE, 34, 36.4, 0.8, 6, 23, 25.4, false).rod(P.steel, [35.2, 6, 24.2], [35.2, 7.2, 24.2], 0.3, { sides: 6 });
   for (const [u, w, high, r, coat] of [[-43.6, -27, 27, 10, undefined], [42.6, -28, 24, 9, undefined], [44, 24, 22, 8.4, '#dfb0ac'], [-46, 26, 21, 8, '#dfb0ac'], [-17, -32, 19, 6, undefined], [24, -32, 21, 7, undefined]] as const) sapling(b, u, 0.6, w, high, r, coat ? paint(coat, 'leaves', 0.7) : P.leaves);
   dog(b, 9, 28, '#b98a57', 0.8, 0.6);
@@ -246,7 +246,7 @@ function camp(): Site {
     b.rod(P.white, [-3, 5.6, 0], [-3, 7, 0], 0.9, { sides: 9 }).rod(paint(red), [0, 5.6, 1], [0, 6.4, 1], 1.1, { to: 1.4, sides: 10 }).block(paint('#dcb876'), 2, 5, 5.6, 6.8, -1.4, 0.6, false);
   }, -0.3);
   b.block(paint('#4c7f94'), 34, 39, 0.5, 4, 16, 20).block(P.white, 34, 39, 4, 5, 16, 20, false);
-  b.rod(P.iron, [38, 0.5, 4], [38, 13, 4], 0.3, { sides: 5 }).rod(P.iron, [38, 13, 4], [36, 13, 4], 0.25, { sides: 4 }).ball(paint('#ecc85e', 'bare'), 36, 11.4, 4, 0.9, 1.2, 0.9);
+  b.rod(P.iron, [38, 0.5, 4], [38, 13, 4], 0.3, { sides: 5 }).rod(P.iron, [38, 13, 4], [36, 13, 4], 0.25, { sides: 4 }).ball(paint('#ecc85e', 'lamp'), 36, 11.4, 4, 0.9, 1.2, 0.9);
   // rucksacks, wood for the night, and conifers behind
   b.ball(paint('#8a4f3a'), -9, 2.8, -1, 1.8, 2.3, 1.5).ball(paint('#5f7a5a'), -5.6, 2.6, -2.4, 1.7, 2.1, 1.4);
   for (const [u, v] of [[29, 1.5], [31.4, 1.5], [33.8, 1.5], [30.2, 3.2], [32.6, 3.2]]) b.rod(paint('#8b6a4c'), [u, v, -4], [u, v, 1], 1, { sides: 7 }).rod(P.box, [u, v, -4.05], [u, v, 1.05], 0.8, { sides: 7 });

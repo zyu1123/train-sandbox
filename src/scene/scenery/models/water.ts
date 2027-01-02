@@ -10,9 +10,9 @@ import { TOWN } from '../kit/town';
 
 /** Rivers, a pond, hills, rocks, the light on the coast, and boats. */
 
-const WATER = paint('#93b0b2', 'bare', 0.8);
-const RIPPLE = paint('#b9cbc4', 'bare', 0.5);
-const DEEP = paint('#86a5a9', 'bare', 0.8);
+const WATER = paint('#93b0b2', 'water', 0.8);
+const RIPPLE = paint('#b9cbc4', 'water', 0.5);
+const DEEP = paint('#86a5a9', 'water', 0.8);
 const GRASS = paint('#a5a869', 'lawn');
 const SAND = paint('#cfbe96', 'ground');
 const STONE = paint('#a49c8c');
@@ -258,7 +258,7 @@ function lighthouse(look: 'white' | 'striped'): Site {
     b.rod(P.white, at(i, 0), at(i, 4), 0.22, { sides: 4 });
     for (const v of [2, 4]) b.rod(P.white, at(i, v), at(i + 1, v), 0.2, { sides: 4 });
   }
-  b.rod(white, [0, TOP + 3.4, 0], [0, TOP + 6, 0], 4.4, { sides: 12 }).rod(paint('#dce0c8', 'bare'), [0, TOP + 6, 0], [0, TOP + 15, 0], 3.9, { sides: 12, casts: true }).ball(paint('#ecc85e', 'bare'), 0, TOP + 10, 3, 1.7, 2.6, 1.2);
+  b.rod(white, [0, TOP + 3.4, 0], [0, TOP + 6, 0], 4.4, { sides: 12 }).rod(paint('#dce0c8', 'lamp'), [0, TOP + 6, 0], [0, TOP + 15, 0], 3.9, { sides: 12, casts: true }).ball(paint('#ecc85e', 'lamp'), 0, TOP + 10, 3, 1.7, 2.6, 1.2);
   for (let i = 0; i < 12; i++) b.rod(P.iron, [4 * Math.cos(i * 0.5236), TOP + 6, 4 * Math.sin(i * 0.5236)], [4 * Math.cos(i * 0.5236), TOP + 15, 4 * Math.sin(i * 0.5236)], 0.2, { sides: 4 });
   b.rod(red, [0, TOP + 15, 0], [0, TOP + 20, 0], 5.2, { to: 0.9, sides: 14, casts: true }).ball(red, 0, TOP + 21, 0, 1.2).rod(P.iron, [0, TOP + 22, 0], [0, TOP + 25.4, 0], 0.2, { sides: 4 });
   for (const [u, w] of [[13.4, -2], [-13.6, -1.4]]) for (let k = 0; k < 5; k++) b.rod(GRASS, [u + k * 0.4, 2.4, w], [u + (k - 1.4) * 0.8, 7 - Math.abs(k - 2) * 0.5, w + (k % 2)], 0.3, { to: 0.06, sides: 4 });
@@ -299,7 +299,7 @@ function fishingBoat(look: 'white' | 'blue'): Site {
   // masts, a row of lamps that lure squid, the flag
   for (const w of [16, -20]) b.rod(P.steel, [0, 4.4, w], [0, w > 0 ? 24 : 27, w], 0.45, { sides: 6, casts: true });
   b.rod(P.iron, [0, 22, 16], [0, 22, -20], 0.16, { sides: 4 });
-  for (let i = 0; i < 6; i++) b.rod(P.iron, [0, 22, 11 - i * 5.2], [0, 20.6, 11 - i * 5.2], 0.12, { sides: 3 }).ball(paint('#ecd9a0', 'bare'), 0, 19.4, 11 - i * 5.2, 1.05, 1.3, 1.05, { round: 8, rows: 5 });
+  for (let i = 0; i < 6; i++) b.rod(P.iron, [0, 22, 11 - i * 5.2], [0, 20.6, 11 - i * 5.2], 0.12, { sides: 3 }).ball(paint('#ecd9a0', 'lamp'), 0, 19.4, 11 - i * 5.2, 1.05, 1.3, 1.05, { round: 8, rows: 5 });
   b.rod(P.steel, [0, 27, -20], [0, 33.4, -20], 0.25, { sides: 5 });
   const flag = drawing(`boat-flag:${look}`, 9, 6, (pen) => {
     pen.ground(look === 'blue' ? '#3f6f8e' : '#c8432f').disc(2.2, 4.4, 1.1, '#e9c14e').text(here('大漁', '丰收', 'GOOD CATCH'), 5.2, 3, 3, '#f6ecd2', { type: 'brush' });

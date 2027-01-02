@@ -1,14 +1,22 @@
 import * as THREE from 'three';
+import type { Lighting } from '../../app/taste';
 import { PRINT } from '../scenery/kit/sheet';
+import type { Weather } from '../../core/air';
 import { AIR } from './air';
-import { uPage, uRatio } from './ink';
+import { Beams, LAMPLIGHT } from './beams';
+import { Fall, type Falling } from './fall';
+import { uDark, uPage, uRatio, uSketch, uSnow } from './ink';
 import { Lamplight } from './lamplight';
+import { OPENNESS } from './openness';
+import { OUTDOORS, SMOOTH, daylight, isDark, lookUp } from './outdoors';
 import { Pass } from './pass';
 import { oneOfEach } from './oneOfEach';
 import { SETTLED, isNear } from './quality';
+import { roofsNear } from './roofs';
 import { Shades } from './shades';
 import { SHRINK } from './sheets';
 import { BLOCK, SPREAD, SURVEY } from './survey';
+import { Town } from './town';
 import { View, Watched } from './view';
 
 /**
@@ -18,12 +26,15 @@ import { View, Watched } from './view';
  * Pen lines are finer than the pixels of an ordinary screen, so step one is
  * done in finer pixels than the screen has. The screen's own pixels are then
  * drawn from several spots each, but only where there are lines.
+ *
+ * The same notes will do for a picture as it would look outdoors: see
+ * outdoors.ts. Rain and snow come down in front of either: see fall.ts.
  */
 
 const DRAW = /* glsl */ `
 uniform sampler2D tColour;  // and the strokes that belong to the surface
 uniform sampler2D tSurface; // direction, light
-uniform sampler2D tChanges; // how strongly a change of colour is drawn as a line
+uniform sampler2D tChanges; // how strongly a change of colour is drawn as a line, and how much light comes out of it
 uniform sampler2D tDepth;
 uniform sampler2D tBusy;
 uniform vec2 uFine;   // pixels of step one per pixel of the canvas
@@ -53,6 +64,8 @@ uniform vec4 uFog;    // what is in the air: its colour, and how soon everything
 uniform float uLying; // and how much of that lies on the ground
 uniform float uEye;   // how high above the table the camera is
 uniform float uNight;
+uniform vec2 uSpan;   // half of what the camera sees at a distance of one
+uniform vec3 uUp;     // which way is up, as the camera sees it
 uniform sampler2D tShine; // the light of lamps, and what is left of it in the air
 uniform sampler2D tHalo;  // what glows, spread out
 
@@ -117,16 +130,15 @@ float tiny(float here) {
 
 /** How strongly a change of colour is drawn as a line here (x), and how much of a light there is (y). */
 vec2 marks(vec2 uv) {
-  float both = textureLod(tChanges, uv, 0.0).r;
-  if (uNight == 0.0) return vec2(both, 0.0);
-  both = floor(both * 255.0 + 0.5);
-  return vec2(mod(both, 16.0), floor(both / 16.0)) / 15.0;
+  return textureLod(tChanges, uv, 0.0).rg;
 }
 
 /** One over the distance. Unlike the distance itself, it changes evenly across a flat surface. */
 float nearness(vec2 uv) {
   return (uClip.y - textureLod(tDepth, uv, 0.0).x * (uClip.y - uClip.x)) / (uClip.x * uClip.y);
 }
+
+${LAMPLIGHT}
 
 /** Whatever lies well behind the subject is drawn faintly. */
 float farness(float here) {
@@ -159,7 +171,8 @@ vec3 washed(vec2 uv, float here, float far) {
   }
   vec4 seen = textureLod(tColour, uv, 0.0);
   vec3 wash = seen.rgb;
-  float light = textureLod(tSurface, uv, 0.0).a;
+  vec4 surface = textureLod(tSurface, uv, 0.0);
+  float light = surface.a;
   wash = mix(vec3(luma(wash)), wash, 0.70);          // quiet pigments
   wash = mix(wash, vec3(1.0), 0.10);                 // thin enough for the paper to show
   wash *= mix(vec3(1.0), PAPER / 0.90, 0.75);
@@ -168,13 +181,17 @@ vec3 washed(vec2 uv, float here, float far) {
   float mist = mistAt(uv, here);
   wash = mix(wash, uFog.rgb, mist);
   float lost = uOwn * smoothstep(1500.0, 12500.0, 1.0 / here); // the sheet turns into the sky somewhere out there
+  // those of the trains and signals, and by night those of everything else too
+  vec3 lamps = uBeams > 0 ? lamplight(uv, vec3((uv * 2.0 - 1.0) * uSpan, -1.0) / here, normalize(surface.xyz * 2.0 - 1.0)) : vec3(0.0);
   if (uNight > 0.0) {
     // where a lamp shines the colours come back, but they are never brighter than by day
-    vec3 shine = 1.0 - exp(-1.8 * textureLod(tShine, uv, 0.0).rgb);
-    wash = mix(atThisHour(wash), wash * vec3(1.0, 0.96, 0.86), shine);
+    vec3 shone = 1.0 - exp(-1.8 * (textureLod(tShine, uv, 0.0).rgb + lamps));
+    wash = mix(atThisHour(wash), wash * vec3(1.0, 0.96, 0.86), shone);
     wash = mix(wash, seen.rgb, marks(uv).y * (1.0 - 0.75 * mist));
   } else {
-    wash = atThisHour(wash);
+    wash = min(atThisHour(wash) + 0.13 * seen.rgb * lamps, 1.0);
+    // a lamp in a train that is brighter than the day
+    wash = mix(wash, seen.rgb, step(0.9, marks(uv).y) * 0.8);
   }
   wash = mix(wash, uLow, lost);
   return mix(wash, INK, 0.56 * seen.a * (1.0 - 0.8 * far) * (1.0 - mist) * (1.0 - lost));
@@ -256,9 +273,22 @@ void main() {
     vec3 air = textureLod(tHalo, uv, 0.0).rgb * mix(0.85, 2.4, tiny(here)) + vec3(1.0, 0.86, 0.60) * textureLod(tShine, uv, 0.0).a;
     col = 1.0 - (1.0 - min(col, 1.0)) * (1.0 - min(air, 0.85));
   }
+  if (uGlows > 0) col = 1.0 - (1.0 - min(col, 1.0)) * exp(-shine(uv, here));
   result = vec4(col, 1.0);
 }
 `;
+
+/** A picture as it is. */
+const COPY = /* glsl */ `
+uniform sampler2D tPage;
+
+void main() {
+  result = texelFetch(tPage, ivec2(gl_FragCoord.xy), 0);
+}
+`;
+
+/** Seconds that it takes for the weather to change. */
+const CHANGES = 1.6;
 
 /** Where in a pixel of the canvas the spots are, in quarters of it, from so many pixels of step one on along a side of it. */
 const SPOTS = [
@@ -280,6 +310,9 @@ function shareOut(ways: THREE.Vector2[], spots: number, reach: number): number {
   return each;
 }
 
+/** How far the edge of a shadow is blurred, in pixels of the shadows: in the sun, and by the light of the moon. */
+const [SHARP, SOFT] = [2, 4];
+
 /** So many pixels wide and high. */
 interface Page {
   width: number;
@@ -297,7 +330,7 @@ export interface Care {
 /** What step one is written down in. It takes more room than anything else there is, so there is nothing in it that nobody reads. */
 function notebook(): THREE.WebGLRenderTarget {
   const target = new THREE.WebGLRenderTarget(1, 1, { count: 3, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
-  target.textures[2].format = THREE.RedFormat;
+  target.textures[2].format = THREE.RGFormat;
   return target;
 }
 
@@ -306,17 +339,33 @@ export class InkRenderer {
   private readonly written = notebook();
   private readonly found = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, format: THREE.RGFormat });
   private readonly busy = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  private readonly open = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, format: THREE.RedFormat });
+  /** The finished picture, if its edges still have to be smoothed. */
+  private readonly page = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  /** It without what falls in front of it, for as long as anything does. */
+  private still: THREE.WebGLRenderTarget | null = null;
+  private fall: Fall | null = null;
+  private readonly falling: Falling = { rain: 0, snow: 0, clouds: 0, fog: 0 };
+  private readonly beams = new Beams();
+  private readonly town = new Town();
+  /** Whether it is drawn in washes on paper, or as it would look outdoors. */
+  light: Lighting = 'studio';
+  /** What the sky is like, as far as that is not in `AIR`. A change takes a moment: see `drift`. */
+  weather: Weather = 'fair';
   private readonly known = {
     tColour: { value: this.written.textures[0] },
     tSurface: { value: this.written.textures[1] },
     tChanges: { value: this.written.textures[2] },
     tDepth: { value: this.written.depthTexture },
     uClip: { value: new THREE.Vector2(1, 2) },
+    uSpan: { value: new THREE.Vector2(1, 1) },
   };
   private readonly lamplight = new Lamplight(this.known);
   private readonly drawing = {
     ...this.known,
     ...this.lamplight.given,
+    ...this.beams.uniforms,
+    uUp: { value: new THREE.Vector3(0, 1, 0) },
     tBusy: { value: this.busy.texture },
     uFine: { value: new THREE.Vector2(1, 1) },
     uPixel: { value: new THREE.Vector2(1, 1) },
@@ -344,9 +393,24 @@ export class InkRenderer {
     uEye: { value: 0 },
     uNight: AIR.uNight,
   };
+  /** What a picture as it looks outdoors asks for besides. */
+  private readonly outdoors = {
+    ...this.drawing,
+    ...this.town.uniforms,
+    ...daylight,
+    uWeather: { value: new THREE.Vector4() },
+    uMoon: { value: new THREE.Vector3(0, 1, 0) },
+    uLevel: { value: 1 },
+    uTable: { value: new THREE.Matrix4() },
+    tOpen: { value: this.open.texture },
+  };
   private readonly survey = new Pass(SURVEY, this.known);
   private readonly spread = new Pass(SPREAD, { tFound: { value: this.found.texture } });
   private readonly draw = new Pass(DRAW, this.drawing);
+  private readonly look = new Pass(OPENNESS, this.known);
+  private readonly lit = new Pass(OUTDOORS, this.outdoors);
+  private readonly smooth = new Pass(SMOOTH, { tPage: { value: this.page.texture } });
+  private readonly copy = new Pass(COPY, { tPage: { value: null } });
   private readonly view = new View();
   private readonly shades = new Shades();
   /** How large the notebook should be, and since when. */
@@ -371,7 +435,7 @@ export class InkRenderer {
     const { scenery, shades } = oneOfEach();
     // they depend on what sort of picture they are for
     gl.setRenderTarget(this.written);
-    const made = [scenery, shades, ...this.lamplight.parts, ...[this.survey, this.spread, this.draw, PRINT, ...Object.values(SHRINK)].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
+    const made = [scenery, shades, ...this.lamplight.parts, ...[this.survey, this.spread, this.draw, this.look, this.lit, this.smooth, PRINT, ...Object.values(SHRINK), this.town].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
     gl.setRenderTarget(null);
     await Promise.all(made);
     // Direct3D goes over them again when they are really used, and better now than later
@@ -380,11 +444,19 @@ export class InkRenderer {
 
   /** Draw a page of so many CSS pixels: on the canvas or, if there is something else to draw on, all over that. */
   render(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, page: Page, { fineness, speck }: Care, onto: THREE.WebGLRenderTarget | null = null): void {
-    this.fit(page, fineness, onto ?? gl.getDrawingBufferSize(new THREE.Vector2()), !onto);
+    const canvas = onto ?? gl.getDrawingBufferSize(new THREE.Vector2());
+    this.fit(page, fineness, canvas, !onto);
 
     this.known.uClip.value.set(camera.near, camera.far);
     uPage.value.set(page.width, page.height);
-    const spread = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const isReal = this.light === 'real';
+    const isNight = isDark();
+    uSketch.value = !isReal;
+    uDark.value = isNight;
+    uSnow.value = AIR.uSeason.value.w;
+    if (this.isFalling || uSnow.value) roofsNear(camera.getWorldPosition(new THREE.Vector3()));
+    const spread = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / camera.zoom;
+    this.known.uSpan.value.set((spread / 2) * camera.aspect, spread / 2);
     this.drawing.uFocus.value = focus;
     this.drawing.uView.value = spread * focus;
     this.drawing.uLens.value = page.height / spread;
@@ -399,7 +471,27 @@ export class InkRenderer {
     scene.matrixWorldAutoUpdate = false;
     this.view.through(camera, this.written.height, speck);
     const shaded: THREE.Mesh[] = [];
+    this.beams.clear();
+    this.town.clear();
     const light = this.lookAt(scene, shaded);
+    if (isReal) {
+      lookUp();
+      const { outdoors, falling } = this;
+      outdoors.uWeather.value.set(falling.rain, falling.snow, falling.clouds, falling.fog);
+      outdoors.uTable.value.copy(camera.matrixWorld);
+      if (isNight) {
+        this.town.draw(gl);
+        this.beams.note(this.town.roads);
+      }
+      if (light) {
+        const way = light.position.clone().sub(light.target.position).normalize();
+        outdoors.uLevel.value = way.y;
+        outdoors.uMoon.value.copy(way).transformDirection(camera.matrixWorldInverse);
+      }
+    }
+    this.beams.through(camera, page.height / spread);
+    this.drawing.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+    if (light) light.shadow.radius = isReal && (AIR.uNight.value > 0.9 || this.isFalling || this.falling.clouds) ? SOFT : SHARP;
     // three.js has a way of its own to draw shadows, which is to draw all of them every time
     gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = false;
     if (light) this.shades.draw(gl, scene, light, shaded);
@@ -417,10 +509,55 @@ export class InkRenderer {
     this.drawing.uEye.value = camera.matrixWorld.elements[13];
     const { elements: e } = camera.projectionMatrix;
     this.drawing.uLens3.value.set(e[0], e[5], e[8], e[9]);
-    if (AIR.uNight.value) this.lamplight.draw(gl, camera, this.view);
+    if (AIR.uNight.value && !isReal) this.lamplight.draw(gl, camera, this.view);
     else this.lamplight.rest();
-    this.draw.draw(gl, onto);
+    if (isReal) this.look.draw(gl, this.open);
+    // what falls comes on top of a picture that is kept: see `drip`
+    const falls = !onto && this.isFalling;
+    if (falls) (this.still ??= new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })).setSize(canvas.width, canvas.height);
+    const last = falls ? this.still : onto;
+    // where several spots are looked at for each pixel, the edges are smooth already
+    if (isReal && this.drawing.uSpots.value === 1) {
+      this.page.setSize(canvas.width, canvas.height);
+      this.lit.draw(gl, this.page);
+      this.smooth.draw(gl, last);
+    } else (isReal ? this.lit : this.draw).draw(gl, last);
+    if (falls) {
+      (this.fall ??= new Fall()).through(camera, this.written.depthTexture!, this.written.textures[2], isNight ? this.beams.heads : []);
+      this.drip(gl);
+    }
     gl.setRenderTarget(null);
+  }
+
+  get isFalling(): boolean {
+    return this.falling.rain + this.falling.snow > 0;
+  }
+
+  /** Have the weather come closer to what it is to be. Returns whether it is still on its way. */
+  drift(dt: number): boolean {
+    const { falling, weather } = this;
+    let isOnItsWay = false;
+    for (const kind of ['rain', 'snow', 'clouds', 'fog'] as const) {
+      const wanted = weather === kind || (kind === 'clouds' && (weather === 'cloudy' || weather === 'fog')) ? 1 : 0;
+      if (falling[kind] === wanted) continue;
+      const step = dt / CHANGES;
+      falling[kind] = wanted ? Math.min(falling[kind] + step, 1) : Math.max(falling[kind] - step, 0);
+      isOnItsWay = true;
+    }
+    if (!isOnItsWay && !this.isFalling && this.still) {
+      this.still.dispose();
+      this.fall?.dispose();
+      this.still = this.fall = null;
+    }
+    return isOnItsWay;
+  }
+
+  /** The last picture once more, with what has come down since. That is hardly any work. */
+  drip(gl: THREE.WebGLRenderer): void {
+    if (!this.still || !this.fall || !this.isFalling) return;
+    this.copy.mesh.material.uniforms.tPage.value = this.still.texture;
+    this.copy.draw(gl, null);
+    this.fall.draw(gl, this.falling, AIR.uNight.value > 0.6, performance.now() / 1000);
   }
 
   /** The pixels that are worked out for a picture. */
@@ -435,6 +572,8 @@ export class InkRenderer {
     if (thing instanceof Watched) thing.look(this.view);
     let light = thing instanceof THREE.DirectionalLight ? thing : null;
     if (thing.castShadow && thing instanceof THREE.Mesh) shaded.push(thing);
+    this.beams.note(thing);
+    this.town.note(thing);
     for (const part of thing.children) light = this.lookAt(part, shaded) ?? light;
     return light;
   }
@@ -456,6 +595,7 @@ export class InkRenderer {
       written.setSize(across, up);
       this.found.setSize(Math.ceil(across / BLOCK), Math.ceil(up / BLOCK));
       this.busy.setSize(Math.ceil(across / BLOCK), Math.ceil(up / BLOCK));
+      this.open.setSize(Math.ceil(across / 2), Math.ceil(up / 2));
     }
     drawing.uFine.value.set(fineX, fineY);
     drawing.uPixel.value.set(1 / written.width, 1 / written.height);
@@ -473,8 +613,15 @@ export class InkRenderer {
     this.written.depthTexture?.dispose();
     this.found.dispose();
     this.busy.dispose();
+    this.open.dispose();
+    this.page.dispose();
+    this.still?.dispose();
+    this.fall?.dispose();
+    this.still = this.fall = null;
     this.lamplight.dispose();
-    for (const pass of [this.survey, this.spread, this.draw]) pass.dispose();
+    this.beams.dispose();
+    this.town.dispose();
+    for (const pass of [this.survey, this.spread, this.draw, this.look, this.lit, this.smooth, this.copy]) pass.dispose();
     this.shades.dispose();
   }
 }

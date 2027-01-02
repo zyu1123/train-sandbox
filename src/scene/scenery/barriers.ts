@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import type { LevelCrossing } from '../../core/crossings';
 import type { Pose } from '../../core/math';
 import type { Gate } from '../../core/roads/over';
+import type { Light } from '../drawing/beams';
 import { Crowd, type Placed } from '../drawing/crowd';
+import { lightAt } from '../drawing/lights';
 import { atHome, tracksOf } from './looks';
-import { type Foot, armAt, armsAt, armsOf, barrier, lampsOf, lens, mastAlone, mastAt, mastsOf, shine, worksAlone } from './models/crossing';
+import { type Foot, LIT, armAt, armsAt, armsOf, barrier, lampsOf, lens, mastAlone, mastAt, mastsOf, worksAlone } from './models/crossing';
 
 /**
  * What moves on the level crossings. First the lamps blink and the bell rings
@@ -49,6 +51,9 @@ const partsOf = ({ item: { kind, pose }, gates }: LevelCrossing): Part[] =>
 /** An arm starts gently, and is caught before it hits its rest. */
 const eased = (down: number): number => down * down * (3 - 2 * down);
 
+/** The way that the lamps look. */
+const AHEAD = new THREE.Vector3(0, 0, 1);
+
 export class Barriers {
   readonly crowd = new Crowd();
   private readonly working = new Map<string, Working>();
@@ -58,6 +63,7 @@ export class Barriers {
     let moving = false;
     for (const id of this.working.keys()) if (!crossings.some(({ item }) => item.id === id)) this.working.delete(id);
     const things: Placed[] = [];
+    const lights: Light[] = [];
     for (const crossing of crossings) {
       const { id, kind } = crossing.item;
       const shut = closed.includes(id);
@@ -81,11 +87,16 @@ export class Barriers {
         things.push(...standingAt(crossing));
         for (const { pose, arms, masts } of partsOf(crossing)) {
           for (const arm of arms) things.push({ id, model: barrier(), pose, fit: armAt(arm, eased(arm.entry ? entry : exit)) });
-          if (shut) for (const fit of lampsOf(masts, others)) things.push({ id, model: lens(), pose, fit, flat: true }, { id, model: shine(), pose, fit, flat: true });
+          if (!shut) continue;
+          for (const fit of lampsOf(masts, others)) {
+            things.push({ id, model: lens(), pose, fit, flat: true });
+            lights.push(lightAt({ pose, fit }, LIT, AHEAD));
+          }
         }
       });
     }
     this.crowd.show(things);
+    this.crowd.group.userData.lights = lights;
     return moving;
   }
 }

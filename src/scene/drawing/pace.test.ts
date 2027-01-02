@@ -118,8 +118,9 @@ describe('the pace of drawing', () => {
     const pace = new Pace();
     expect(play(pace, { each: 1.1, hertz: 144 })).toMatchObject({ pictures: 72, late: 0 });
     expect(pace.step).toEqual(fine);
+    // nor more than an eye needs where it could have them: they would only heat the computer
     const swift = new Pace();
-    expect(play(swift, { each: 0.5, hertz: 144 })).toMatchObject({ pictures: 144, late: 0 });
+    expect(play(swift, { each: 0.5, hertz: 144 })).toMatchObject({ pictures: 72, late: 0 });
   });
 
   it('does something about it even where a picture takes half a second', () => {
@@ -385,5 +386,18 @@ describe('what there is to choose from', () => {
     expect(at(2, 'auto').slice(0, 4)).toEqual([2, 1.6, 1.5, 1.2]);
     expect(at(3)[0]).toBe(1.7999999999999998);
     expect(at(1, 'smooth')).toEqual([1, 0.8, 0.6]);
+  });
+
+  it('has a picture at every refresh while somebody moves the view, if the card is quick enough', () => {
+    const quick = { each: 0.5, hertz: 120 };
+    const pace = new Pace();
+    expect(play(pace, quick).pictures).toBe(60);
+    pace.lively = Infinity;
+    expect(play(pace, quick, 20).pictures).toBe(120);
+    pace.lively = -Infinity;
+    expect(play(pace, quick, 20).pictures).toBe(60);
+    const slow = new Pace();
+    slow.lively = Infinity;
+    expect(play(slow, { each: 4, hertz: 120 }).pictures).toBeLessThanOrEqual(60);
   });
 });

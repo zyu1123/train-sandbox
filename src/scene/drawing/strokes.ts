@@ -1,6 +1,6 @@
 /**
  * The strokes of the pen that belong to a surface, in the language of the
- * graphics card: hatching in the shade, tiles, stones, grass. It counts on the
+ * graphics card: tiles, stones, grass. Shade is left to the wash. It counts on the
  * names of the marks being defined, and on `inkLook` being called first.
  *
  * How fast something changes from one pixel to the next is worked out by hand,
@@ -87,12 +87,6 @@ float inkStrokes(float x, float change, float gap, float width) {
   float every = abs(fract(u + 0.5) - 0.5) * pitch / mm;
   float between = abs(fract(u) - 0.5) * pitch / mm;
   return max(inkLine(every, width), inkLine(between, width) * (1.0 - smoothstep(0.25, 0.85, fract(level))));
-}
-
-/** Slanting strokes, ruled, that stick to the object whichever way its faces turn. */
-float inkHatch(vec3 p) {
-  const vec3 SLANT = vec3(0.9, 0.8, 0.9);
-  return inkStrokes(dot(p, SLANT), inkChange(SLANT), 4.6, 0.8) * smoothstep(0.12, 0.30, inkNoise(p * 0.10 + 3.0));
 }
 
 float inkSegment(vec2 p, vec2 a, vec2 b) {
@@ -318,46 +312,38 @@ float inkBricks(vec3 p) {
 /** The strokes that belong to a kind of surface, at p on the model. */
 float inkMark(float mark, vec3 p, float light) {
   float drawn = 0.0;
-  if (mark != BARE) {
-    float shade = 1.0 - smoothstep(0.05, 0.28, light);
-    float hatch = 0.0;
-    // most of what there is to see lies in the light
-    if (shade > 0.0 && mark != NEEDLES && mark != PLANKS) hatch = shade * inkHatch(p);
-    if (mark == PLAIN) {
-      drawn = hatch;
-    } else if (mark == TURF) {
+  if (mark != BARE && mark != PLAIN && mark != PAPER && mark < WINDOW) {
+    if (mark == TURF) {
       if (inkDeep > -0.5) {
-        drawn = max(0.5 * hatch, 0.55 * inkRipples(p.xz, inkMm));
+        drawn = 0.55 * inkRipples(p.xz, inkMm);
       } else {
-        drawn = max(0.8 * hatch, inkTufts(p.xz, inkMm) * smoothstep(0.78, 0.92, inkLevel));
+        drawn = inkTufts(p.xz, inkMm) * smoothstep(0.78, 0.92, inkLevel);
         if (inkLevel < 0.76) drawn = max(drawn, 0.5 * inkLedges(p) * (1.0 - smoothstep(0.60, 0.76, inkLevel)));
       }
     } else if (mark == GROUND) {
       // tufts are laid out on the map, and would be drawn out long on the flanks of a hill
       float level = abs(normalize(cross(inkRight, inkUp)).y);
-      drawn = max(0.8 * hatch, inkTufts(p.xz, inkMm) * smoothstep(0.62, 0.80, level));
+      drawn = inkTufts(p.xz, inkMm) * smoothstep(0.62, 0.80, level);
     } else if (mark == LAWN) {
-      drawn = max(0.7 * hatch, 0.8 * max(inkTufts(p.xz * 4.5, inkMm * 4.5), inkTufts(p.zx * 5.5 + 11.0, inkMm * 5.5)));
-    } else if (mark == PAPER) {
-      drawn = 0.75 * hatch;
+      drawn = 0.8 * max(inkTufts(p.xz * 4.5, inkMm * 4.5), inkTufts(p.zx * 5.5 + 11.0, inkMm * 5.5));
     } else if (mark == STONES) {
-      drawn = max(0.8 * hatch, inkStones(vec2(p.x, p.z + p.y)));
+      drawn = inkStones(vec2(p.x, p.z + p.y));
     } else if (mark == LEAVES) {
-      drawn = max(0.7 * hatch, inkScribble(p) * (0.35 + 0.65 * (1.0 - smoothstep(0.1, 0.75, light))));
+      drawn = inkScribble(p) * (0.35 + 0.65 * (1.0 - smoothstep(0.1, 0.75, light)));
     } else if (mark == NEEDLES) {
-      drawn = inkNeedles(p, shade);
+      drawn = inkNeedles(p, 1.0 - smoothstep(0.05, 0.28, light));
     } else if (mark == TILES || mark == PANTILES) {
-      drawn = max(inkRoof(p, mark == PANTILES), 0.8 * hatch);
+      drawn = inkRoof(p, mark == PANTILES);
     } else if (mark == PLANKS) {
       drawn = inkGrain(p);
     } else if (mark == BOARDS) {
-      drawn = max(0.45 * inkRuled(p.y, 1.7), hatch);
+      drawn = 0.45 * inkRuled(p.y, 1.7);
     } else if (mark == RIBS) {
-      drawn = max(0.45 * inkRuled(dot(p, inkAlong()), 1.3), hatch);
+      drawn = 0.45 * inkRuled(dot(p, inkAlong()), 1.3);
     } else if (mark == BRICKS) {
-      drawn = max(0.38 * inkBricks(p), hatch);
+      drawn = 0.38 * inkBricks(p);
     } else if (mark == SETTS) {
-      drawn = max(0.45 * inkSetts(p.xz), hatch);
+      drawn = 0.45 * inkSetts(p.xz);
     }
   }
   return drawn;

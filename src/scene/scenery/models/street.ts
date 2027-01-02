@@ -71,7 +71,7 @@ function vendingMachines(): Site {
 /** Hardly anybody goes in any more. */
 function phoneBox(): Site {
   const b = begin();
-  const [frame, pane] = [paint('#b9bab0'), paint('#a9bcb9', 'bare', 0.6)];
+  const [frame, pane] = [paint('#b9bab0'), paint('#a9bcb9', 'window')];
   b.block(P.concrete, -3.5, 3.5, 0, 0.6, -3.5, 3.5, false).block(paint('#b5402f'), -3.4, 3.4, 15.4, 17, -3.4, 3.4);
   for (const [u, w] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) b.block(frame, u - 0.3, u + 0.3, 0.6, 15.4, w - 0.3, w + 0.3, false);
   b.rect(pane, -2.7, 2.7, 1, 15.4, -2.95);

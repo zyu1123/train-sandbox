@@ -3,6 +3,7 @@ import { type Model, crowdMesh, crowdShade } from './build';
 import { FOR_MANY } from './ink';
 import { type Levels, levelFor, levelsOf } from './levels';
 import { Sheet } from './sheets';
+import { type Lit, litBy } from './town';
 import type { View } from './view';
 
 /** One mesh more is as much work as so many triangles, more or less. */
@@ -104,6 +105,9 @@ export class Copies {
     }
     round.set(middle, reach);
     this.all.boundingSphere = round;
+    // whoever draws the night finds there what shines
+    const lit = litBy(this.model.geometry, this.all);
+    if (lit) ((this.group.userData.lit ??= new Map()) as Map<Copies, Lit>).set(this, lit);
   }
 
   /** Draw those that are to be seen from there, and each as finely as it has to be. */
@@ -192,6 +196,7 @@ export class Copies {
   /** The model is shared, and may stay. Only the lists of places go. */
   dispose(): void {
     this.model.letGo?.();
+    (this.group.userData.lit as Map<Copies, Lit> | undefined)?.delete(this);
     for (const mesh of [this.all, ...[...this.alike.values()].map((alike) => alike.mesh)]) {
       mesh.removeFromParent();
       mesh.dispose();

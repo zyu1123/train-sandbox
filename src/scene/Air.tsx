@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { useAir } from '../app/air';
 import { LIGHT, type Look, between, lookOf } from '../core/air';
-import { wear } from './drawing/air';
+import { AIR, wear } from './drawing/air';
 import { useDaylight } from './daylight';
 
 /** Seconds that it takes for one hour to turn into another, or for the weather to change. Where the day goes by by itself, so many go into it, and it lasts so long at each hour. */
@@ -40,6 +40,7 @@ export function AirMover() {
     const look = going.gone < 1 ? between(going.from, going.to, part) : going.to;
     // shadows cannot turn from one side to the other: they fade, and come back on the other side
     if (going.turns && going.gone < 1) look.sun = part < 0.5 ? going.from.sun * (1 - 2 * part) : going.to.sun * (2 * part - 1);
+    AIR.uTurned.value = going.turns && going.gone < 1 ? Math.abs(1 - 2 * part) : 1;
     if (part >= 0.5 && useDaylight.getState().from !== going.light) useDaylight.setState({ from: going.light });
     now.current = look;
     wear(look);

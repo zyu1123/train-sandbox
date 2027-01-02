@@ -1,4 +1,4 @@
-import { type Paint, lamplit, paint } from '../../drawing/ink';
+import { type Paint, paint } from '../../drawing/ink';
 import { P, airCon, awning, gable, pent, posy, sapling, sash, vending } from '../kit/parts';
 import type { SignPen } from '../kit/pen';
 import { type Drawing, drawing } from '../kit/sheet';
@@ -98,13 +98,13 @@ export function station(): Site {
   // to the left the ticket machines with the fares above them, and the kiosk
   for (const u of [-27, -21.8]) b.board(ticketMachine(), P.steel, u, 0.6, 0, 1);
   b.board(fares(), P.steel, -24.4, 10.2, 0, 0.4);
-  b.rect(paint('#8a7a62', 'bare'), -46.4, -32.4, 5.4, 14.6, 0.2).drawn(wares(), -39.4, 5.7, 0.3);
+  b.rect(paint('#8a7a62', 'window'), -46.4, -32.4, 5.4, 14.6, 0.2).drawn(wares(), -39.4, 5.7, 0.3);
   b.block(boards, -46.8, -32, 0.6, 5.4, 0, 2.6).at(-39.4, 5.45, 1.6, () => b.drawn(papers(), 0, -1, 0), 0, Math.PI / 2);
   awning(b, ['#3f8a5e', cream], -47, -31.8, 15.6, 4.6, 2.6, 7);
   b.board(kioskSign(), P.steel, -39.4, 1.8, 2.6, 0.3);
 
   // to the right the waiting room, posters of other places, and a machine with drinks
-  b.rect(beam, 17, 31, 0.6, 14.6, 0.1).rect(lamplit('#d9c087'), 17.8, 30.2, 3.6, 13.8, 0.25);
+  b.rect(beam, 17, 31, 0.6, 14.6, 0.1).rect(paint('#d9c087', 'inner'), 17.8, 30.2, 3.6, 13.8, 0.25);
   for (const u of [20.9, 24, 27.1]) b.rect(beam, u - 0.35, u + 0.35, 0.6, 14.6, 0.4);
   b.rect(beam, 17.8, 30.2, 8.4, 8.9, 0.4);
   (['fuji', 'fireworks'] as const).forEach((which, i) => b.block(P.steel, 31.6 + i * 4.4, 35.7 + i * 4.4, 5.6, 11.6, 0, 0.3, false).drawn(poster(which), 33.65 + i * 4.4, 5.7, 0.4, 3.9, 5.8));

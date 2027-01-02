@@ -32,8 +32,8 @@ const BLACK = paint('#38332e', 'bare');
 /** The two colours that warn of a train: they take turns along the arms and up the masts. */
 const bright = (): Paint => here(paint('#e2b238', 'bare'), paint('#efe8d8', 'bare'), paint('#efe8d8', 'bare'));
 const dark = (): Paint => here(BLACK, paint('#b8392b', 'bare'), paint('#b8392b', 'bare'));
-const UNLIT = paint('#6f3a30', 'bare');
-const LIT = '#ff2f12';
+const UNLIT = paint('#4a1410', 'bare');
+export const LIT = '#ff2f12';
 
 type Way = 1 | -1;
 const BOTH: readonly Way[] = [1, -1];
@@ -110,9 +110,8 @@ export const lampsOf = (masts: readonly Foot[], others: boolean): THREE.Matrix4[
     BOTH.map((to) => new THREE.Matrix4().makeRotationY((to * Math.PI) / 2).setPosition(x + to * (LAMP_OUT + 0.06), floor + LAMP_UP, z + (others ? LAMP_OFF : -LAMP_OFF))),
   );
 
-/** A lamp that is lit, and the shine of it round about. Both look along +z. */
-export const lens = (): Model => once('crossing:lens', () => ({ geometry: new THREE.CircleGeometry(LAMP, 16), material: wash(LIT, 1, 1) }));
-export const shine = (): Model => once('crossing:shine', () => ({ geometry: new THREE.CircleGeometry(LAMP + 1.2, 18).translate(0, 0, 0.7), material: wash(LIT, 0.42) }));
+/** A lamp that is lit. It looks along +z. */
+export const lens = (): Model => once('crossing:lens', () => ({ geometry: new THREE.CircleGeometry(LAMP, 16), material: wash(LIT) }));
 
 const cross = (): Drawing =>
   drawing('crossing:sign', 7, 3, (pen) => pen.ground(here('#e2b238', '#b8392b', '#efe8d8')).text(here('ふみきり', '小心火车', 'CROSSING'), 3.5, 1.5, 1.55, here('#38332e', '#f6efdf', '#38332e'), { type: 'heavy', max: 6.4 }));

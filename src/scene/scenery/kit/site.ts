@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Assembly, Model } from '../../drawing/build';
 import { facings, isDrawnOn, spots } from '../../drawing/corners';
 import { ALWAYS, type Shown, Solid, between, both } from '../../drawing/fewer';
-import { type Paint, crop, homeAt, paint } from '../../drawing/ink';
+import { LAMPS_APART, type Paint, atWindow, crop, flooded, openAt, paint } from '../../drawing/ink';
+import { lightsUp, shiningOf } from '../../drawing/town';
 import { arrange, levelled } from '../../drawing/levels';
 import { type Net, type Ring, cells, grid, ringFrom } from '../../drawing/makeup';
 import { type Drawing, STREET, street } from './sheet';
@@ -84,10 +85,10 @@ class Faces {
   }
 
   /** A flat patch with three corners or more, anticlockwise as seen from in front. */
-  patch(corners: readonly Spot[], coat: Paint, on?: Drawing): void {
+  patch(corners: readonly Spot[], paint: Paint, on?: Drawing): void {
     const normal = facingOf(corners);
+    const coat = openAt(atWindow(paint, corners[0][0] + corners[0][2], corners[0][1]), this.open);
     const first = this.position.length / 3;
-    coat = homeAt(coat, ...corners[0], this.open);
     corners.forEach((at, i) => {
       if (!on) this.corner(at, normal, coat);
       else {
@@ -116,6 +117,22 @@ const GROWN = crop('#ffffff');
 type Hue = readonly [r: number, g: number, b: number];
 /** The light of a lamp in the street. */
 const WARM: Hue = [1, 0.82, 0.5];
+/** What a drawing is on that has a lamp behind it, or over it. */
+const BRIGHT = paint('#ffffff', 'lamp');
+const [FLOODLIGHT, HOUSING] = [paint('#ffe3ae', 'lamp'), paint('#4a4641')];
+
+/** The walls of a storey, seen from above as a rectangle with its middle at (x, z), or as large round if it is `round`, with lamps at the foot of them that shine up as far as the eaves. */
+export interface Floodlit {
+  x?: number;
+  z?: number;
+  /** Half as wide and as deep as the walls are. */
+  half: readonly [x: number, z: number];
+  round?: boolean;
+  from: number;
+  to: number;
+  /** How far before the walls the lamps stand, and on what. Without that none of them are to be seen. */
+  lamps?: { before: number; on: number };
+}
 
 interface Rod {
   /** Radius at the far end, when it tapers. */
@@ -276,10 +293,10 @@ export class Site {
     }), w);
   }
 
-  /** A drawing on the wall, its lower edge in the middle at (u, v). */
-  drawn(what: Drawing, u: number, v: number, w = 0.15, width = what.width, height = what.height): this {
+  /** A drawing on the wall, its lower edge in the middle at (u, v). If it is `bright`, a lamp lights it at night. */
+  drawn(what: Drawing, u: number, v: number, w = 0.15, width = what.width, height = what.height, bright = false): this {
     const h = width / 2;
-    this.trim.another().patch([this.spot(u - h, v, w), this.spot(u + h, v, w), this.spot(u + h, v + height, w), this.spot(u - h, v + height, w)], WHITE, what);
+    this.trim.another().patch([this.spot(u - h, v, w), this.spot(u + h, v, w), this.spot(u + h, v + height, w), this.spot(u - h, v + height, w)], bright ? BRIGHT : WHITE, what);
     return this;
   }
 
@@ -291,13 +308,13 @@ export class Site {
   }
 
   /** A drawing cut out round, its middle at (u, v). */
-  roundel(what: Drawing, u: number, v: number, r: number, w = 0.15, sides = 18): this {
+  roundel(what: Drawing, u: number, v: number, r: number, w = 0.15, sides = 18, bright = false): this {
     const [s, t, ds, dt] = what.at;
     const first = this.trim.position.length / 3;
     this.trim.another().last.rings.push(ringFrom(first, sides));
     for (let i = 0; i < sides; i++) {
       const [x, y] = [Math.cos((i / sides) * Math.PI * 2), Math.sin((i / sides) * Math.PI * 2)];
-      this.trim.corner(this.spot(u + x * r, v + y * r, w), this.out, WHITE, s + ds * (0.5 + x / 2), t + dt * (0.5 + y / 2));
+      this.trim.corner(this.spot(u + x * r, v + y * r, w), this.out, bright ? BRIGHT : WHITE, s + ds * (0.5 + x / 2), t + dt * (0.5 + y / 2));
       if (i > 1) this.trim.index.push(first, first + i - 1, first + i);
     }
     return this;
@@ -413,6 +430,51 @@ export class Site {
     return this;
   }
 
+  /** Light up what has been built so far from below, as is done with old buildings. To be called last. */
+  floodlit(storeys: readonly Floodlit[]): this {
+    const REACH = 5;
+    for (const { position, normal, paint: coats } of [this.mass, this.trim]) {
+      for (let i = 0; i < position.length / 3; i++) {
+        const [px, y, pz, ny] = [position[3 * i], position[3 * i + 1], position[3 * i + 2], normal[3 * i + 1]];
+        // what looks up gets nothing of it
+        if (ny > 0.35) continue;
+        let light = 0;
+        for (const { x = 0, z = 0, half: [hx, hz], round, from, to } of storeys) {
+          const [dx, dz] = [Math.abs(px - x), Math.abs(pz - z)];
+          const off = round ? Math.hypot(dx, dz) - hx : Math.max(dx - hx, dz - hz);
+          const up = (y - from) / (to - from);
+          if (up < -0.03 || up > 1.15) continue;
+          // the eaves are lit from below, and least at their edge
+          if (ny < -0.35) light = Math.max(light, off < 11 ? 0.5 - 0.03 * Math.max(off, 0) : 0);
+          else if (off < REACH) light = Math.max(light, 1 - 0.78 * Math.min(Math.max(up, 0), 1) ** 0.7);
+        }
+        const at = 4 * i;
+        const coat = flooded([coats[at], coats[at + 1], coats[at + 2], coats[at + 3]], light);
+        coats[at + 3] = coat[3];
+      }
+    }
+    for (const { x = 0, z = 0, half: [hx, hz], round, lamps } of storeys) {
+      if (!lamps) continue;
+      const { before, on } = lamps;
+      for (const [turn, wide, deep] of round ? [] : ([[0, hx, hz], [Math.PI, hx, hz], [Math.PI / 2, hz, hx], [-Math.PI / 2, hz, hx]] as const)) {
+        this.facing(turn, x + Math.sin(turn) * (deep + before), on, z + Math.cos(turn) * (deep + before));
+        // where the shader takes them to be, which counts from the middle of the model
+        const middle = turn === 0 ? x : turn === Math.PI ? -x : turn > 0 ? -z : z;
+        for (let k = Math.ceil((middle - wide) / LAMPS_APART); k * LAMPS_APART - middle <= wide; k++) this.floodlight(k * LAMPS_APART - middle);
+      }
+      if (round) for (let side = 0; side < 8; side++) {
+        const turn = (side * Math.PI) / 4;
+        const out = hx * Math.cos(Math.PI / 8) + before;
+        this.facing(turn, x + Math.sin(turn) * out, on, z + Math.cos(turn) * out).floodlight(0);
+      }
+    }
+    return this;
+  }
+
+  private floodlight(u: number): void {
+    this.block(HOUSING, u - 0.75, u + 0.75, 0, 0.5, -0.5, 0.5, false).block(FLOODLIGHT, u - 0.6, u + 0.6, 0.5, 0.62, -0.35, 0.35, false);
+  }
+
   /** The finished building. */
   model(): Model {
     const { mass, trim } = this;
@@ -446,6 +508,8 @@ export class Site {
     const corners = before + trim.position.length / 3;
     geometry.setIndex(new THREE.BufferAttribute(new (corners > 65535 ? Uint32Array : Uint16Array)(arranged.faces), 1));
     if (this.lamps.length) geometry.userData.lamps = this.lamps;
-    return { geometry: levelled(geometry, arranged), material: isDrawn ? street() : STREET };
+    const finished = levelled(geometry, arranged);
+    lightsUp(finished, [mass, trim].flatMap(shiningOf));
+    return { geometry: finished, material: isDrawn ? street() : STREET };
   }
 }

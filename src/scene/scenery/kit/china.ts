@@ -22,7 +22,7 @@ export const GILT = paint('#d9b04a');
 
 export const sign = (name: string, width: number, height: number, draw: (pen: SignPen) => void, px = 14): Drawing => drawing(`china:${name}`, width, height, draw, px);
 
-const silk = [...paint(RED, 'plain', 0.4)] as unknown as Paint;
+const silk = paint(RED, 'lamp', 0.4);
 
 /** A lantern of red silk. Its string goes up to `top`, which has to be something: if there is nothing, `arm` puts an arm there that comes out of the wall. */
 export function lantern(b: Site, u: number, v: number, w: number, r = 1.7, top = v + r * 1.7, arm = false): void {
@@ -43,10 +43,11 @@ export function couplets(b: Site, u: number, v: number, half: number, high: numb
 }
 export const luck = (): Drawing => sign('luck', 2.6, 2.6, (pen) => pen.ground(RED).text('福', 1.3, 1.3, 1.9, INKS.gold, { type: 'kai' }), 18);
 
+const PAPERED = paint('#e6dcc3', 'window');
 /** A window with bars of wood in it, as they were before there was glass. */
 export function lattice(b: Site, u: number, v: number, width: number, height: number, wood: Paint): void {
   const h = width / 2;
-  b.rect(wood, u - h - 0.5, u + h + 0.5, v - 0.5, v + height + 0.5, 0.1).rect(CREAM, u - h, u + h, v, v + height, 0.2);
+  b.rect(wood, u - h - 0.5, u + h + 0.5, v - 0.5, v + height + 0.5, 0.1).rect(PAPERED, u - h, u + h, v, v + height, 0.2);
   bars(b, wood, u - h, u + h, v, v + height, 0.3, Math.round(width / 1.2), 0.28);
   for (const k of [1, 2]) b.rect(wood, u - h, u + h, v + (k * height) / 3 - 0.14, v + (k * height) / 3 + 0.14, 0.4);
 }

@@ -2,10 +2,17 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import type * as THREE from 'three';
 import { gauges } from '../../app/gauges';
+import { useAir } from '../../app/air';
+import { useTaste } from '../../app/taste';
 import { InkRenderer } from './draughtsman';
 import { cardName, usePace } from './pacing';
 import { GRADES, SETTLED, type Step } from './quality';
 import { Stopwatch } from './stopwatch';
+import { weather as sky } from './fall';
+import { AIR } from './air';
+import { roofs } from './roofs';
+import { useStore } from '../../app/store';
+import { roofsOf } from '../../core/terrain/roofed';
 
 /** Draws the scene in pen and wash, as finely as the pace has it. `onDrawn` is called after the first picture. */
 export function InkPass({ onDrawn }: { onDrawn: () => void }) {
@@ -49,14 +56,27 @@ export function InkPass({ onDrawn }: { onDrawn: () => void }) {
     };
   }, [gl, ink]);
 
+  const lighting = useTaste((s) => s.lighting);
+  const weather = useAir((s) => s.weather);
+  useEffect(() => {
+    ink.light = lighting;
+    ink.weather = weather;
+    get().invalidate();
+  }, [get, ink, lighting, weather]);
+  // between two pictures only what falls goes on
+  useEffect(() => () => void (sky.drip = null), []);
+
   const settling = useRef(0);
   useEffect(() => () => window.clearTimeout(settling.current), []);
 
   // a frame callback with a priority takes over the drawing from React Three Fiber
-  useFrame(({ scene, camera, controls, size, invalidate }) => {
+  useFrame(({ scene, camera, controls, size, invalidate }, dt) => {
     if (stage.current !== 'drawn') pace.excuse();
     if (stage.current === 'preparing') return;
     const { step } = pace;
+    if (ink.drift(dt)) invalidate();
+    if (ink.isFalling || AIR.uSeason.value.w) roofs.list = roofsOf(useStore.getState().layout);
+    sky.drip = ink.isFalling ? () => ink.drip(gl) : null;
     for (const [time, before] of watch.read()) if (before === step) pace.took(time);
     const target = (controls as unknown as { target: THREE.Vector3 } | null)?.target;
     const focus = target ? camera.position.distanceTo(target) : 1500;

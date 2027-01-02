@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 
+/** Where the light comes from, seen from the middle of the table: over the left shoulder, as a draughtsman has it. */
+export const FROM = new THREE.Vector3(-1250, 2100, 1500);
+
 /**
- * The one light that a scene has. It only decides what is hatched. Every scene
+ * The one light that a scene has. It only decides what lies in the sun and what in the shade. Every scene
  * needs one just like it: with another kind of light, all the shaders would
  * have to be compiled again.
  */

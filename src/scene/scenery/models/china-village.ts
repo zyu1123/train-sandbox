@@ -142,7 +142,7 @@ function brickFarm(): Site {
 /** Built when there was money at last: three floors of white tiles and blue glass, and water that the sun warms on the roof. */
 function tiled(): Site {
   const b = plot(CONCRETE);
-  const [wall, blue, glaze] = [paint('#e9e7dd', 'bricks', 0.5), paint('#6b9bb2', 'bare'), paint('#bf8a3a', 'pantiles')];
+  const [wall, blue, glaze] = [paint('#e9e7dd', 'bricks', 0.5), paint('#6b9bb2', 'window'), paint('#bf8a3a', 'pantiles')];
   const [HX, FRONT, BACK, GROUND, FLOOR] = [19, -7, 18, 18, 15.5];
   const TALL = GROUND + 2 * FLOOR;
   const middle = (FRONT + BACK) / 2;

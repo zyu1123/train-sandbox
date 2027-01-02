@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { AIR } from './air';
 import { NOWHERE } from './corners';
+import { SEATS } from './seats';
 import { STROKES } from './strokes';
+import { ROOFED, uRoofAt, uRoofOf, uRoofs } from './roofs';
 
 /**
  * Everything is drawn in pen and wash, like an old engineering plate: brown
@@ -10,7 +12,7 @@ import { STROKES } from './strokes';
  * It takes two steps. First every material, instead of a lit colour, writes
  * down what a draughtsman would need to know about each point: its own colour,
  * which way it faces and how much light falls on it, and any strokes that
- * belong to the surface itself (hatching in the shade, tiles, stones, grass).
+ * belong to the surface itself (tiles, stones, grass).
  * That is in here. Then the outlines are inked wherever depth, direction or
  * colour jumps, the washes laid, and the paper put underneath: see draughtsman.ts.
  *
@@ -20,7 +22,7 @@ import { STROKES } from './strokes';
  */
 
 const MARKS = [
-  'plain', // hatching where no light falls
+  'plain', // nothing but its colour
   'bare', // nothing: glass, lamps, dark gear
   'leaves',
   'needles',
@@ -36,6 +38,17 @@ const MARKS = [
   'setts', // blocks of stone, laid in a street
   'lawn', // grass that is kept short
   'turf', // the ground of the table, which is of more than one colour
+  'window', // glass with a room behind it, where there may be light at night
+  'blind', // and what is drawn in front of that
+  'lamp', // what shines whenever it is dark
+  'inner', // the window of a temple or a bus, behind which there is always light at night, or a wall that lamps shine on: `changes` says how much of it
+  'head', // the headlamp of something on the road, which lights what is in front of it
+  'tail', // and its red lamps, which are only there to be seen
+  'water', // it does not stay snow, and there are rings on it in the rain
+  'flood', // a wall with lamps at its foot that shine up it at night: `changes` of each corner says how much of their light there is
+  'floodbricks', // and one of bricks
+  'cloth', // curtains in a room that one can look into: woven with a small pattern, and darker on one side of every fold
+  'crop', // a drawing of what grows on a field, which goes by the seasons
 ] as const;
 
 /** What is drawn on a surface besides its colour. */
@@ -44,105 +57,168 @@ export type Mark = (typeof MARKS)[number];
 /** The marks whose colours run into one another without a line between them. */
 const SOFT: ReadonlySet<Mark> = new Set(['ground', 'stones', 'paper', 'lawn', 'turf']);
 
+/** Those that say which window of a house they belong to, where others say how strong their lines are. */
+const PANES: readonly number[] = [MARKS.indexOf('window'), MARKS.indexOf('blind')];
+
 /** A colour and what the pen does with it, as the four bytes that every corner of a solid carries. */
 export type Paint = readonly [r: number, g: number, b: number, pen: number];
 
 /** `changes` is how strongly a change of colour within the surface is drawn as a line, 0 to 1. */
 export function paint(color: string, mark: Mark = 'plain', changes = SOFT.has(mark) ? 0 : 1): Paint {
   const hex = new THREE.Color(color).getHex();
-  return [hex >> 16, (hex >> 8) & 255, hex & 255, MARKS.indexOf(mark) + 16 * Math.round(changes * 15)];
+  const pen = MARKS.indexOf(mark);
+  return [hex >> 16, (hex >> 8) & 255, hex & 255, pen + 32 * (PANES.includes(pen) ? 0 : Math.round(changes * 7))];
 }
 
-/** The fourth byte of glass with a room behind it, in which there may be a lamp at night: which of four sorts of people live there. */
-export const HOMES = [14, 13, 10, 7].map((code) => MARKS.indexOf('bare') + 16 * code);
+/** So many groups of windows there are in a house. Those of one group are lit together or not at all. */
+const GROUPS = 7;
 
-/** The same for what is always lit. */
-const LIT = MARKS.indexOf('bare') + 16 * 3;
+/** The same paint for the window at this place on a wall. Anything else, and a window that knows its group already, stays as it is. */
+export function atWindow(coat: Paint, u: number, v: number): Paint {
+  const [r, g, b, pen] = coat;
+  if (!PANES.includes(pen)) return coat;
+  return [r, g, b, pen + 32 * (1 + (Math.abs(Math.round(u * 1.7) * 5 + Math.round(v * 0.9) * 3) % GROUPS))];
+}
 
-/** Glass that is lit at night. */
-export const homely = (color: string): Paint => [...paint(color).slice(0, 3), HOMES[0]] as unknown as Paint;
+/** So many of those as there are sorts of people who live behind them: the fourth byte of their glass, for houses that somebody has brought along. */
+export const HOMES = [1, 2, 3, 4].map((group) => MARKS.indexOf('window') + 32 * group);
 
-/** A lamp that is lit as soon as it is dark, or glass with a light behind it that nobody puts out. A strong colour stays what it is, as with neon. */
-export const lamplit = (color: string): Paint => [...paint(color).slice(0, 3), LIT] as unknown as Paint;
+/** Glass that is lit at night, if somebody is at home. */
+export const homely = (color: string): Paint => paint(color, 'window');
 
-/** A drawing of what grows on a field, which goes by the seasons. The pen draws its colours as faintly as at a quarter. */
-export const grown = (color: string): Paint => [...paint(color).slice(0, 3), MARKS.indexOf('plain') + 16] as unknown as Paint;
+/** A lamp that is lit as soon as it is dark, or glass with a light behind it that nobody puts out. A white lamp and a strong colour stay what they are, as with neon. */
+export function lamplit(color: string): Paint {
+  const [r, g, b] = paint(color);
+  return paint(color, r > 229 || Math.max(r, g, b) - Math.min(r, g, b) > 61 ? 'lamp' : 'inner');
+}
+
+/** The same paint where a house is `open` all night: there is always a light on. */
+export const openAt = (coat: Paint, open: boolean): Paint => (open && coat[3] % 32 === MARKS.indexOf('window') ? [coat[0], coat[1], coat[2], MARKS.indexOf('inner') + 32 * 7] : coat);
+
+/** A drawing of what grows on a field. The pen draws its colours as faintly as at a quarter. */
+export const grown = (color: string): Paint => paint(color, 'crop', 0.25);
 
 /** The same for one that the pen draws as strongly as anything else. */
-export const crop = (color: string): Paint => [...paint(color).slice(0, 3), CROP] as unknown as Paint;
-const CROP = MARKS.indexOf('bare') + 16;
+export const crop = (color: string): Paint => paint(color, 'crop');
 
-/** Up to here a house is one shop or one flat, with the light on in all of it or in none. */
-const UPSTAIRS = 17;
+/** Those that are lit whenever it is dark. */
+const ALWAYS = ['lamp', 'inner', 'head', 'tail'] as const;
+export type Always = (typeof ALWAYS)[number];
 
-/** Not everybody goes to bed at the same time: which of the four it is depends on where the window is. Where a house is `open` all night there is always a light on. */
-export function homeAt(coat: Paint, x: number, y: number, z: number, open = false): Paint {
-  if (coat[3] !== HOMES[0]) return coat;
-  if (open) return [coat[0], coat[1], coat[2], LIT];
-  if (y < UPSTAIRS) return coat;
-  const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
-  return [coat[0], coat[1], coat[2], HOMES[Math.floor((v - Math.floor(v)) * 4)]];
+/** The same paint for a place where so much light falls on it from below, from 0 to 1. Only plain walls and those of bricks show it. */
+export function flooded(coat: Paint, light: number): Paint {
+  const [r, g, b, pen] = coat;
+  const mark = MARKS[pen % 32];
+  const much = Math.round(Math.min(Math.max(light, 0), 1) * 7);
+  if (!much || (mark !== 'plain' && mark !== 'bricks')) return coat;
+  return [r, g, b, MARKS.indexOf(mark === 'plain' ? 'flood' : 'floodbricks') + 32 * much];
 }
+
+/** What shines at night of something with this paint: a window of a group, something that always does, or nothing. */
+export function shinesOf(pen: number): { window: number } | Always | null {
+  const mark = pen % 32;
+  if (PANES.includes(mark)) return { window: pen >> 5 };
+  return ALWAYS.find((one) => MARKS.indexOf(one) === mark) ?? null;
+}
+
+/** A number for the place where a house stands, and whether there is light in one of its groups of windows then, as a part of the brightest. The card works it out in the same way. */
+export const homeAt = (x: number, z: number): number => (Math.floor(x + 0.5) * 7 + Math.floor(z + 0.5) * 13) & 63;
+export function brightnessOf(group: number, home: number): number {
+  const n = (group * 27 + home * 11 + group * home * 5) & 63;
+  return n < LIT ? 0.5 + ((n * 5) & 7) / 14 : 0;
+}
+/** How far the lamps stand apart that shine up a wall, in millimetres. One is always opposite the middle of the model. */
+export const LAMPS_APART = 8;
+/** What water writes down as the light that comes from it. It is three parts of 255, and less than anything that shines. */
+const WET = 0.012;
+/** In so many of 64 windows somebody is at home. */
+const LIT = 42;
 
 /** Rendered pixels per CSS pixel. Strokes are measured in CSS pixels. Whoever draws sets it. */
 export const uRatio = { value: 2 };
+/** Is it night? Whoever draws says so. What has light of its own looks different then. */
+export const uDark = { value: false };
+/** Is it drawn in pen and wash, and not as it would look outdoors? Whoever draws says that too: what shines is painted another way then. */
+export const uSketch = { value: false };
+/** No snow lies on what is less high than that above the floor of a tunnel. The ground over it is higher up. */
+const UNDER = 36;
+/** How much snow lies on everything, from 0 to 1. */
+export const uSnow = { value: 0 };
 /** How many CSS pixels wide and high the picture is, for what must not get too small to be seen. So is that. */
 export const uPage = { value: new THREE.Vector2(1, 1) };
 
-const HOMES_GLSL = [14, 13, 10, 7].map((code, i) => `floor(pen / 16.0) == ${code}.0 ? ${i}.0`).join(' : ') + ' : -1.0';
+/** So many lamps there can be in a room that one can look into. */
+export const LAMPS = 40;
+
+const NAMES = MARKS.map((mark, i) => `#define ${mark.toUpperCase()} ${i}.0`).join('\n');
 
 const VERTEX = /* glsl */ `
+${NAMES}
 #include <common>
 #include <shadowmap_pars_vertex>
-attribute vec4 paint; // colour, then mark + 16 * changes
+attribute vec4 paint; // colour, then mark + 32 * changes
 uniform float uFull;  // the length of a sheet with all the drawings on it, measured in the one that there is
+uniform bool uDark;
+uniform vec4 uSeason;
 uniform vec3 uGone;   // how far a table has gone the other way while everything on it is moved
 varying vec3 vAt;     // where on the model, so that what is drawn on it stays put
 varying vec3 vFacing;
+varying vec3 vOwnWay; // the same for the model itself
+varying vec3 vPlace;  // where on the table
 varying vec2 vSheet;
 flat varying vec3 vColour;
 flat varying vec2 vPen;
-flat varying vec2 vHome; // who lives behind this window, and what sort of lamp there is; -1: nobody; -2: it is a field
-flat varying float vOwn;  // a number that each copy of a model has for itself
-uniform vec4 uSeason;
+flat varying float vShines; // how much light comes from it at night
+varying float vFlood; // how much falls on it from the lamps at its foot
+flat varying vec2 vHome; // who lives behind this window, and what sort of lamp there is; 4: it is a lamp itself; -1: nobody
+flat varying float vOwn; // a number that each copy of a model has for itself
 
+#if defined(HALL) || defined(SEATS)
+varying vec3 vEye;
+#endif
 void main() {
   vAt = position + uGone;
   vSheet = vec2(uv.x, 1.0 - uFull * (1.0 - uv.y));
   vColour = paint.rgb;
   float pen = floor(paint.a * 255.0 + 0.5);
-  vPen = vec2(mod(pen, 16.0), floor(pen / 16.0) / 15.0);
-  vHome = vec2(-1.0);
-  if (pen == 16.0) {
-    vHome.x = -2.0;
-    vPen.y = 4.0 / 15.0;
-  } else if (pen == ${CROP}.0) {
-    vHome.x = -2.0;
-    vPen = vec2(0.0, 1.0);
+  float mark = mod(pen, 32.0);
+  float rest = floor(pen / 32.0);
+  vFlood = 0.0;
+  if (mark == FLOOD || mark == FLOODBRICKS) {
+    vFlood = uDark ? rest / 7.0 : 0.0;
+    mark = mark == FLOOD ? PLAIN : BRICKS;
+    rest = 7.0;
   }
-  vOwn = 0.0;
-  if (uSeason.x + uSeason.y > 0.0) {
-    vec4 stands = modelMatrix[3];
+  vPen = vec2(mark, rest / 7.0);
+  vShines = mark == LAMP || mark == HEAD || mark == TAIL ? 1.0 : mark == INNER ? 0.9 * vPen.y : 0.0;
+  if (mark == INNER) vPen.y = 1.0;
+  // the red lamps of a car are dark by day
+  if (mark == TAIL && !uDark) vColour *= 0.4;
+  #ifdef DEAD
+  vShines = 0.0;
+  if (mark == LAMP) vColour *= 0.3;
+  #endif
+  if (mark == WINDOW || mark == BLIND) {
+    vec4 home = modelMatrix[3];
     #ifdef USE_INSTANCING
-    stands = instanceMatrix[3];
+    home = modelMatrix * instanceMatrix[3];
     #endif
-    vOwn = fract(sin(dot(stands.xz, vec2(39.3467, 11.1351))) * 24634.6345);
+    int house = (int(floor(home.x + 0.5)) * 7 + int(floor(home.z + 0.5)) * 13) & 63;
+    int group = int(rest);
+    int n = (group * 27 + house * 11 + group * house * 5) & 63;
+    vShines = n < ${LIT} ? 0.85 * (0.5 + float((n * 5) & 7) / 14.0) : 0.0;
+    vPen.y = mark == WINDOW ? 1.0 : 0.35;
   }
-  if (vPen.x == 1.0) {
-    float home = ${HOMES_GLSL};
-    if (home >= 0.0) {
-      vec4 place = modelMatrix[3];
-      #ifdef USE_INSTANCING
-      place = instanceMatrix[3];
-      #endif
-      float chance = fract(sin(dot(place.xz, vec2(12.9898, 78.233))) * 43758.5453);
-      vHome = vec2(mod(home + floor(chance * 4.0), 4.0), fract(chance * 7.0 + home * 0.37));
-      vPen.y = 1.0;
-    } else if (floor(pen / 16.0) == 3.0) {
-      vHome.x = 4.0;
-      vPen.y = 1.0;
-    }
+  vHome = vec2(vShines > 0.0 && mark != WINDOW && mark != BLIND ? 4.0 : -1.0, 0.0);
+  vec4 stands = modelMatrix[3];
+  #ifdef USE_INSTANCING
+  stands = instanceMatrix[3];
+  #endif
+  if (mark == WINDOW || mark == BLIND) {
+    float chance = fract(sin(dot(stands.xz, vec2(12.9898, 78.233))) * 43758.5453);
+    vHome = vec2(mod(rest + floor(chance * 4.0), 4.0), fract(chance * 7.0 + rest * 0.37));
   }
+  vOwn = uSeason.x + uSeason.y > 0.0 ? fract(sin(dot(stands.xz, vec2(39.3467, 11.1351))) * 24634.6345) : 0.0;
   #include <beginnormal_vertex>
   #include <defaultnormal_vertex>
   #ifdef USE_INSTANCING
@@ -152,8 +228,17 @@ void main() {
   transformedNormal = normalMatrix * (mat3(side, cross(own[2], own[0]), cross(own[0], own[1])) * objectNormal) * sign(dot(own[0], side));
   #endif
   vFacing = transformedNormal;
+  vOwnWay = objectNormal;
   #include <begin_vertex>
   #include <project_vertex>
+  vec4 place = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  place = instanceMatrix * place;
+  #endif
+  vPlace = (modelMatrix * place).xyz;
+  #if defined(HALL) || defined(SEATS)
+  vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+  #endif
   #include <worldpos_vertex>
   #include <shadowmap_vertex>
 }
@@ -162,7 +247,7 @@ void main() {
 /** The other two things that every material writes, besides the colour with the strokes as its fourth part. */
 export const WRITES = /* glsl */ `
 layout(location = 1) out highp vec4 inkSurface; // direction, light
-layout(location = 2) out highp vec4 inkChanges; // how strongly a change of colour is drawn as a line; only the first part of it is kept
+layout(location = 2) out highp vec4 inkChanges; // how strongly a change of colour is drawn as a line, and how much light of its own it has in the dark: up to 0.9 that of a lamp behind a window, and above that its own colour, which it has by day as well if it is 0.94. The rest is not kept
 `;
 
 /** The five places round a spot where three.js looks for a shadow, before they are turned: on a spiral, a golden angle apart. */
@@ -206,10 +291,12 @@ const FRAGMENT = /* glsl */ `
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 ${WRITES}
-${MARKS.map((mark, i) => `#define ${mark.toUpperCase()} ${i}.0`).join('\n')}
+${NAMES}
 ${STROKES}
 ${SHADOW}
 uniform sampler2D uSheet;
+uniform bool uDark;
+uniform bool uSketch;
 uniform float uNight;
 uniform float uAwake;
 uniform float uSigns; // is there a lamp behind what is written here, or in front of it?
@@ -217,11 +304,29 @@ uniform float uSun;
 uniform float uWet;
 uniform vec4 uSeason; // spring, autumn, winter, and snow
 uniform float uOpen;  // does it stand in the open all year round?
+uniform float uSnow; // how much of it lies on everything that is level, from 0 to 1
+uniform float uRoof; // and from which height on
+${ROOFED}
+varying vec3 vPlace;
+uniform vec4 uCabin; // the light behind the windows that are drawn on it, and how strong that is
+uniform vec2 uSpan;  // from where to where along the vehicle it reaches
+uniform float uEnds; // if that is so at either end, at which of them it is lit: 1 or -1
+#ifdef ROOM
+#define LAMPS ${LAMPS}
+uniform int uLamps;          // how many lamps there are in this room
+uniform vec4 uLampAt[LAMPS]; // where the bulb of each is, and how strong it is: one with less than 1 has no shade
+uniform vec3 uLampHue;       // the colour of their light
+uniform float uLit;          // 0 if they are out
+uniform bool uDials;         // the lamps in the instruments are on by themselves
+#endif
 varying vec3 vAt;
 varying vec3 vFacing;
+varying vec3 vOwnWay;
 varying vec2 vSheet;
 flat varying vec3 vColour;
 flat varying vec2 vPen;
+flat varying float vShines;
+varying float vFlood;
 flat varying vec2 vHome;
 flat varying float vOwn;
 
@@ -262,21 +367,6 @@ vec3 inkCrop(vec3 colour) {
   return mix(colour, grey * vec3(1.14, 0.99, 0.76), uSeason.z * 0.85);
 }
 
-/** How much of the snow stays on a surface like this one. */
-float inkSnow() {
-  float bed = 0.0;
-  if (vPen.x == TURF) bed = inkDeep < -0.5 ? 1.0 : 0.0;
-  else if (vPen.x == LAWN || vPen.x == GROUND || vPen.x == LEAVES || vPen.x == NEEDLES || vPen.x == TILES || vPen.x == PANTILES || vPen.x == RIBS) bed = 1.0;
-  else if (vPen.x == STONES) bed = 0.62;
-  else if (vPen.x != PAPER && vPen.x != BARE) bed = smoothstep(12.5, 14.0, vAt.y);
-  if (vHome.x == -2.0) return 0.88;
-  if (bed == 0.0) return 0.0;
-  float uneven = inkNoise(vAt * 0.16) - 0.5;
-  float lies = smoothstep(0.34, 0.50, inkLevel + 0.34 * uneven);
-  if (vPen.x == STONES) lies *= smoothstep(-0.12, 0.10, uneven);
-  return bed * lies;
-}
-
 /** What the glass of a coach looks like, dark at the bottom and pale at the top: how much of a colour is that? */
 float inkGlass(vec3 colour) {
   const vec3 LOW = vec3(0.275, 0.318, 0.306);
@@ -285,16 +375,147 @@ float inkGlass(vec3 colour) {
   return 1.0 - smoothstep(0.05, 0.13, length(from - WAY * clamp(dot(from, WAY) / dot(WAY, WAY), 0.0, 1.0)));
 }
 
+#ifdef HALL
+uniform vec4 uHall; // the light in there
+varying vec3 vEye;  // where one looks from
+
+/** A passage behind the glass, as deep as it would be: the side of the machines with their doors and pipes, and tubes under the ceiling. Nothing of it is there but in the eye. */
+vec3 inkHall() {
+  vec3 way = normalize(vAt - vEye);
+  float side = sign(vAt.z);
+  float toWall = 4.2 / max(-way.z * side, 0.03);
+  float toTop = way.y > 1e-3 ? max(24.2 - vAt.y, 0.1) / way.y : 1e4;
+  float toFloor = way.y < -1e-3 ? (vAt.y - 9.8) / -way.y : 1e4;
+  float off = min(toWall, min(toTop, toFloor));
+  vec3 at = vAt + way * off;
+  float along = abs(fract(at.x / 13.0) - 0.5) * 13.0;
+  vec3 own = vec3(0.30, 0.31, 0.29);
+  if (off == toTop) {
+    own = vec3(0.74, 0.76, 0.70);
+    float tube = (1.0 - smoothstep(2.2, 2.5, along)) * (1.0 - smoothstep(0.3, 0.5, abs(abs(at.z) - 7.6)));
+    if (tube > 0.5) return vec3(1.0, 0.98, 0.90);
+  } else if (off == toWall) {
+    float bay = floor(at.x / 7.0);
+    float x = (fract(at.x / 7.0) - 0.5) * 7.0;
+    float y = at.y - 19.0;
+    float kind = inkHash(vec3(bay, side, 3.0));
+    float soft = clamp(inkMm, 0.04, 0.6);
+    #define IN(d) (1.0 - smoothstep(-soft, soft, d))
+    if (kind < 0.45) {
+      // the diesel itself: a row of round covers, each with its rim, and the pipe that feeds them
+      own = vec3(0.36, 0.47, 0.42);
+      float cover = length(vec2((fract(at.x / 2.333) - 0.5) * 2.333, y + 0.3));
+      own = mix(own, vec3(0.16, 0.19, 0.18), IN(cover - 0.95));
+      own = mix(own, vec3(0.62, 0.66, 0.60), IN(cover - 0.78));
+      own = mix(own, vec3(0.20, 0.22, 0.21), IN(cover - 0.2));
+      own = mix(own, vec3(0.72, 0.36, 0.20), IN(abs(y - 1.0) - 0.16));
+    } else if (kind < 0.75) {
+      // a cupboard with two doors and slits to let the heat out
+      own = vec3(0.62, 0.63, 0.55);
+      float slit = IN(abs(fract(at.y / 0.55) - 0.5) * 0.55 - 0.09) * IN(abs(abs(x) - 1.6) - 1.0) * IN(abs(y + 0.2) - 1.0);
+      own *= 1.0 - 0.6 * slit;
+      own = mix(own, vec3(0.20, 0.20, 0.19), max(IN(abs(x) - 0.06), IN(abs(abs(x) - 0.3) - 0.07) * IN(abs(y) - 0.4)));
+    } else {
+      // a board with gauges, and a red wheel to shut something off
+      own = vec3(0.33, 0.36, 0.38);
+      float dial = length(vec2(abs(abs(x + 0.9) - 0.75), y - 0.6));
+      own = mix(own, vec3(0.10), IN(dial - 0.55));
+      own = mix(own, vec3(0.93, 0.92, 0.84), IN(dial - 0.42));
+      float wheel = length(vec2(x - 1.9, y + 0.4));
+      own = mix(own, vec3(0.78, 0.16, 0.10), max(IN(abs(wheel - 0.72) - 0.13), IN(wheel - 0.2)));
+    }
+    own *= 1.0 - 0.6 * IN(3.38 - abs(x));
+    // pipes along the top
+    own = mix(own, abs(x) < 0.5 ? vec3(0.84, 0.68, 0.20) : vec3(0.70, 0.70, 0.66), IN(abs(y - 2.05) - 0.24));
+    own = mix(own, vec3(0.55, 0.25, 0.19), IN(abs(y - 1.5) - 0.14));
+    // a lamp on the wall, in its cage
+    if (length(max(abs(vec2(along, y - 1.7)) - vec2(0.55, 0.0), 0.0)) < 0.42) return vec3(1.0, 0.97, 0.86);
+  }
+  // the rail to hold on to runs just behind the glass
+  float toRail = 0.9 / max(-way.z * side, 0.03);
+  if (toRail < off) {
+    float rail = vAt.y + way.y * toRail - 18.3;
+    if (abs(rail) < 0.15) own = vec3(0.86, 0.74, 0.40) * (rail > 0.0 ? 1.0 : 0.6);
+  }
+  vec2 from = vec2(along, at.y - 20.0);
+  float near = 1.0 / (1.0 + dot(from, from) / 34.0);
+  return min(own * uHall.rgb * uHall.a * (0.42 + 1.05 * near), vec3(1.0));
+}
+#endif
+
+#ifdef SEATS
+uniform bool uFolk;
+varying vec3 vEye;
+${SEATS}
+#endif
+
+#ifdef ROOM
+/** What a lamp with a shade does: a pool of light under it, a smaller one on the ceiling, and a glimmer through the cloth. */
+vec3 inkRoom(vec3 own, vec3 facing) {
+  vec3 sum = 0.085 * uLampHue;
+  for (int i = 0; i < uLamps; i++) {
+    vec3 to = uLampAt[i].xyz - vAt;
+    float off = length(to);
+    if (off > 24.0) continue;
+    to /= max(off, 1e-3);
+    float through = uLampAt[i].w < 1.0 ? uLampAt[i].w : 0.22 + 0.78 * smoothstep(0.45, 0.8, abs(to.y));
+    float square = 0.3 + 0.7 * max(dot(facing, to), 0.0);
+    sum += uLampHue * 1.5 * through * square / (1.0 + off * off / 7.0);
+  }
+  return pow(min(pow(own, vec3(2.2)) * sum * 1.5, vec3(1.0)), vec3(1.0 / 2.2));
+}
+
+/** What is woven into a curtain: rows of small lozenges, and the threads from very near. The folds are in the way its corners face. None of it takes another face or a picture. */
+vec3 inkCloth(vec3 own, vec3 facing) {
+  vec2 at = vec2(vAt.x / 0.46 + 0.5 * floor(vAt.y / 0.62), vAt.y / 0.62);
+  vec2 off = abs(fract(at) - 0.5);
+  float lozenge = off.x + off.y;
+  float soft = clamp(inkMm * 2.5, 0.03, 0.3);
+  float some = 1.0 - smoothstep(0.06, 0.2, inkMm);
+  float woven = (1.0 - smoothstep(0.30 - soft, 0.30 + soft, lozenge)) * smoothstep(0.13 - soft, 0.13 + soft, lozenge);
+  float threads = sin(vAt.y * 110.0) * sin(vAt.x * 110.0) * (1.0 - smoothstep(0.008, 0.02, inkMm));
+  return own * (1.0 + some * (0.34 * woven - 0.06) + 0.06 * threads) * (0.80 + 0.34 * facing.x);
+}
+
+/** The cloth of a shade with the light behind it: brightest next to the bulb, and darker on one side of every pleat. */
+vec3 inkShade(vec3 own, vec3 facing) {
+  float near = 1e6;
+  vec3 from = vec3(0.0);
+  for (int i = 0; i < uLamps; i++) {
+    vec3 to = vAt - uLampAt[i].xyz;
+    if (dot(to, to) < near) {
+      near = dot(to, to);
+      from = to;
+    }
+  }
+  if (near > 9.0) return own;
+  vec2 out2 = normalize(from.xz + vec2(1e-4));
+  float fold = smoothstep(-0.25, 0.25, facing.x * out2.y - facing.z * out2.x);
+  return own * vec3(1.0, 0.97 - 0.10 * abs(from.y), 0.95 - 0.22 * abs(from.y)) * (1.0 - 0.16 * fold - 0.10 * abs(from.y));
+}
+#endif
+
 void main() {
   // the drawing pasted on here, or plain paint where there is none
   vec4 sheet = mix(texture2D(uSheet, vSheet), vec4(1.0), step(vSheet.x, -0.5));
   // letter() leaves its lettering slightly see-through, which asks the pen to stay off it
-  float lettering = 1.0 - smoothstep(0.84, 0.97, sheet.a);
-  vec3 facing = normalize(vFacing);
-  #ifdef DOUBLE_SIDED
+  float lettering = (1.0 - smoothstep(0.84, 0.97, sheet.a)) * smoothstep(0.30, 0.35, sheet.a);
+  // where such places lie over each other there is still a good third of it left, and of the glass of a window less than that: see pen.ts
+  float glass = 1.0 - smoothstep(0.30, 0.35, sheet.a);
+  #if defined(DOUBLE_SIDED) && !defined(OPEN)
   // made elsewhere: where a picture is see-through there is nothing, and thin things are to be seen from behind as well
   if (sheet.a < 0.45) discard;
-  lettering = 0.0;
+  lettering = glass = 0.0;
+  #endif
+  #ifdef OPEN
+  float along = uEnds == 0.0 ? vAt.x : abs(vAt.x);
+  bool isInside = along > uSpan.x && along < uSpan.y;
+  // one sees the back of its walls from within, but not that of a plough or of a fan on the roof, which would flicker through the front of it
+  if (isInside && glass > 0.5) discard;
+  if (!gl_FrontFacing && (!isInside || vAt.y < 8.5 || vAt.y > 26.5)) discard;
+  #endif
+  vec3 facing = normalize(vFacing);
+  #if defined(DOUBLE_SIDED) && !defined(OPEN)
   if (!gl_FrontFacing) facing = -facing;
   #endif
   float light = dot(facing, directionalLights[0].direction);
@@ -304,48 +525,124 @@ void main() {
   inkLevel = dot(facing, viewMatrix[1].xyz);
   inkDeep = vSheet.y * 16.0;
   // under clouds it comes from all over the sky
-  if (uSun < 1.0) light = mix(0.31 + 0.14 * inkLevel, light, uSun);
+  if (uSketch && uSun < 1.0) light = mix(0.31 + 0.14 * inkLevel, light, uSun);
   float strokes = inkMark(vPen.x, vAt, light);
   vec3 colour = vColour;
   if (vPen.x == TURF) {
     if (inkLevel > 0.995 && vAt.y > -1.0) colour = inkTurf(vAt.xz);
     else colour = inkLand(vAt);
   }
-  if (uOpen > 0.0) {
-    if (uSeason.x + uSeason.y + uSeason.z > 0.0) colour = inkSeason(colour);
-    if (uWet > 0.0 && vPen.x != LEAVES && vPen.x != BARE) colour *= 1.0 - uWet * smoothstep(0.80, 0.95, inkLevel) * vec3(0.17, 0.145, 0.10);
-    if (uSeason.w > 0.0 && vHome.x != -2.0) {
-      float snow = uSeason.w * inkSnow();
-      colour = mix(colour, vec3(0.985, 0.985, 0.975), snow);
-      strokes *= 1.0 - 0.8 * snow;
-      sheet.rgb = mix(sheet.rgb, vec3(1.0), snow);
-    }
+  bool isChanged = uOpen > 0.0 && uSeason.x + uSeason.y + uSeason.z > 0.0;
+  if (isChanged && vPen.x != CROP) colour = inkSeason(colour);
+  if (uSketch && uOpen > 0.0 && uWet > 0.0 && vPen.x != LEAVES && vPen.x != BARE) colour *= 1.0 - uWet * smoothstep(0.80, 0.95, inkLevel) * vec3(0.17, 0.145, 0.10);
+  colour *= pow(sheet.rgb, vec3(1.0 / 2.2));
+  if (isChanged && vPen.x == CROP) colour = inkCrop(colour);
+  #ifndef ROOM
+  // on glass, water, rails and the gear of the trains it does not stay
+  bool isBare = vPen.x == BARE || vPen.x == WINDOW || vPen.x == BLIND || vPen.x == LAMP || vPen.x == INNER || vPen.x == HEAD || vPen.x == TAIL || vPen.x == PAPER || vPen.x == WATER || (vPen.x == TURF && inkDeep > -0.5 && vAt.y < -1.0);
+  if (uSnow > 0.0 && vAt.y > uRoof && (!isBare || uRoof > 0.0)) {
+    bool isGreen = vPen.x == LEAVES || vPen.x == NEEDLES;
+    float uneven = inkField(vAt.xz / 17.0);
+    // tiles, thatch and sheets of iron hold it on a roof so steep that it would slide off anything smooth
+    bool isRough = vPen.x == TILES || vPen.x == PANTILES || vPen.x == RIBS || vPen.x == BOARDS;
+    float lies = (isGreen ? smoothstep(0.05, 0.75, inkLevel) : isRough ? smoothstep(0.2, 0.55, inkLevel) : smoothstep(0.5, 0.85, inkLevel)) * (0.84 + 0.16 * smoothstep(0.25, 0.6, uneven));
+    lies *= smoothstep(0.0, 0.5, uSnow * 1.5 - uneven);
+    // none of it has come into a tunnel
+    if (lies > 0.01 && roofed(vPlace, ${UNDER}.0)) lies = 0.0;
+    colour = mix(colour, vec3(0.925, 0.945, 0.975) - 0.035 * uneven, lies);
+    strokes *= 1.0 - 0.9 * lies;
   }
-  vec3 seen = colour * pow(sheet.rgb, vec3(1.0 / 2.2));
-  if (vHome.x == -2.0 && uOpen > 0.0) seen = mix(inkCrop(seen), vec3(0.985, 0.985, 0.975), uSeason.w * inkSnow());
-  float glow = 0.0;
-  if (uNight > 0.0) {
-    if (vHome.x >= 0.0) {
-      bool isLamp = vHome.x == 4.0;
-      float strong = max(vColour.r, max(vColour.g, vColour.b)) - min(vColour.r, min(vColour.g, vColour.b));
-      vec3 lamp = vColour.r > 0.90 ? vec3(1.0, 0.945, 0.760) : strong > 0.24 ? min(vColour * 1.25 + 0.10, 1.0) : vec3(1.0, 0.885, 0.625);
-      glow = uNight * (isLamp ? 1.0 : step(vHome.x + 0.5, uAwake));
-      seen = mix(seen, isLamp ? lamp : vHome.y < 0.62 ? vec3(1.0, 0.835, 0.480) : vHome.y < 0.86 ? vec3(1.0, 0.740, 0.370) : vec3(0.930, 0.930, 0.800), glow);
-    } else if (vSheet.x > -0.5) {
-      float clear = 1.0 - sheet.a;
-      float pane = clamp(clear * 64.0, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.05, clear)) * inkGlass(pow(sheet.rgb, vec3(1.0 / 2.2)));
-      glow = uNight * pane;
-      seen = mix(seen, vec3(1.0, 0.870, 0.560), glow);
-      // nobody puts a lamp behind what lies on a roof
-      float sign = uSigns * step(0.74, sheet.a) * (1.0 - smoothstep(0.82, 0.86, sheet.a)) * (1.0 - smoothstep(0.3, 0.5, inkLevel));
-      glow = max(glow, 0.62 * uNight * sign);
-    }
+  #endif
+  float shines = vShines;
+  #ifndef ROOM
+  // whoever draws the rain looks for this, and nobody else can tell it from nothing
+  if (vPen.x == WATER || (vPen.x == TURF && inkDeep > -0.5 && vAt.y < -1.0)) shines = ${WET};
+  if (vFlood > 0.0) {
+    // one lamp stands beside the next, and the light of each goes up the wall in a cone that gets wider and weaker
+    vec3 wall = normalize(vOwnWay);
+    float along = dot(vAt, vec3(wall.z, 0.0, -wall.x)) / ${LAMPS_APART}.0;
+    float cone = mix(1.0, 0.55 + 0.45 * cos(6.2832 * along), 0.7 * smoothstep(0.45, 1.0, vFlood) * step(abs(wall.y), 0.3));
+    colour = min(colour * (0.15 + 1.05 * vFlood * cone * vec3(1.0, 0.80, 0.52)), vec3(1.0));
+    shines = 1.0;
   }
-  gl_FragColor = vec4(seen, strokes * (1.0 - 0.75 * lettering));
+  #endif
+  #ifdef SEATS
+  if (glass > 0.5 && vAt.x > SEAT_END && vAt.x < SEAT_START && abs(vAt.z) > 9.0) {
+    vec3 seats = inkSeats();
+    if (uCabin.a > 0.0) colour = uDark ? seats : mix(colour, seats, 0.82);
+    else colour = mix(colour, seats, 0.7);
+    // without a lamp it is as dark in there as anywhere else at night
+    shines = uCabin.a > 0.0 ? (uDark ? 1.0 : 0.94) : 0.0;
+  } else
+  #endif
+  if (glass > 0.5 && uCabin.a > 0.0 && vAt.x > uSpan.x && vAt.x < uSpan.y) {
+    // the lamps are under the ceiling, and it is brighter towards that
+    vec3 room = uCabin.rgb * uCabin.a * (0.55 + 0.45 * clamp(2.0 - 5.0 * sheet.a, 0.0, 1.0)) * (0.72 + 0.5 * colour.g);
+    colour = uDark ? min(room, vec3(1.0)) : mix(colour, min(room, vec3(1.0)), 0.7);
+    // by day too it is brighter in there than the sun would make it
+    shines = uDark ? 1.0 : 0.94;
+  }
+  #ifdef HALL
+  else if (glass > 0.5) {
+    colour = uDark ? inkHall() : mix(colour, inkHall(), 0.75);
+    shines = uDark ? 1.0 : 0.94;
+  }
+  #endif
+  #ifdef OPEN
+  if (!gl_FrontFacing) {
+    bool isLit = uCabin.a > 0.0 && vAt.x * uEnds >= 0.0;
+    colour = vec3(0.79, 0.80, 0.74) * (isLit ? uCabin.rgb * (uDark ? 0.62 : 0.8) : vec3(0.5));
+    strokes = 0.0;
+    shines = isLit ? 1.0 : 0.0;
+  }
+  #endif
+  #ifdef ROOM
+  shines = 0.0;
+  if (vPen.x == CLOTH) colour = min(inkCloth(colour, normalize(vOwnWay)), vec3(1.0));
+  if (uLit > 0.0) {
+    bool isShade = vPen.x == LAMP;
+    vec3 lit = isShade ? inkShade(colour, normalize(vOwnWay)) : inkRoom(colour, normalize(vOwnWay));
+    colour = uDark || isShade ? lit : min(colour * 0.8 + lit * 0.6, vec3(1.0));
+    shines = isShade ? 0.94 : 1.0;
+    if (vPen.x == INNER) {
+      // what is read on a board has a lamp of its own
+      colour = vColour * (uDark ? 0.92 : 1.0);
+      shines = 0.94;
+    }
+  } else if (vPen.x == INNER) {
+    if (uDials) shines = 0.94;
+    else colour *= 0.28;
+  } else if (vPen.x == LAMP) colour *= vec3(0.80, 0.78, 0.74);
+  #endif
+  if (uSketch) {
+    // by day only the lamps in a train that are brighter than the day
+    float glow = uNight > 0.0 ? uNight * shines : shines > 0.9 && shines < 0.96 ? 0.94 : 0.0;
+    #ifndef ROOM
+    if (uNight > 0.0 && vFlood == 0.0) {
+      if (vHome.x >= 0.0) {
+        bool isLamp = vHome.x == 4.0;
+        float strong = max(vColour.r, max(vColour.g, vColour.b)) - min(vColour.r, min(vColour.g, vColour.b));
+        vec3 lamp = vColour.r > 0.90 ? vec3(1.0, 0.945, 0.760) : strong > 0.24 ? min(vColour * 1.25 + 0.10, 1.0) : vec3(1.0, 0.885, 0.625);
+        // what is painted on a lantern or a board is still there
+        if (vSheet.x > -0.5) lamp *= pow(sheet.rgb, vec3(1.0 / 2.2));
+        glow = uNight * (isLamp ? 1.0 : step(vHome.x + 0.5, uAwake)) * (vPen.x == BLIND ? 0.6 : 1.0);
+        colour = mix(colour, isLamp ? lamp : vHome.y < 0.62 ? vec3(1.0, 0.835, 0.480) : vHome.y < 0.86 ? vec3(1.0, 0.740, 0.370) : vec3(0.930, 0.930, 0.800), glow);
+      } else if (vSheet.x > -0.5 && shines < 0.1) {
+        float clear = 1.0 - sheet.a;
+        float pane = clamp(clear * 64.0, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.05, clear)) * inkGlass(pow(sheet.rgb, vec3(1.0 / 2.2)));
+        colour = mix(colour, vec3(1.0, 0.870, 0.560), uNight * pane);
+        // nobody puts a lamp behind what lies on a roof
+        float sign = uSigns * step(0.74, sheet.a) * (1.0 - smoothstep(0.82, 0.86, sheet.a)) * (1.0 - smoothstep(0.3, 0.5, inkLevel));
+        glow = max(uNight * pane, 0.62 * uNight * sign);
+      }
+    }
+    #endif
+    // where there is water there are rings in the rain, however it is drawn
+    shines = shines == ${WET} ? shines : glow;
+  }
+  gl_FragColor = vec4(colour, strokes * (1.0 - 0.75 * lettering));
   inkSurface = vec4(facing * 0.5 + 0.5, light);
-  // at night both have to share one byte
-  float changes = vPen.y * (1.0 - lettering);
-  inkChanges = vec4(uNight > 0.0 ? (floor(changes * 15.0 + 0.5) + 16.0 * floor(glow * 15.0 + 0.5)) / 255.0 : changes);
+  inkChanges = vec4(vPen.y * (1.0 - lettering), shines, 0.0, 0.0);
 }
 `;
 
@@ -361,7 +658,7 @@ export function inked(sheet: THREE.Texture = BLANK, uFull = { value: 1 }, isStre
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uRatio, uNight: AIR.uNight, uAwake: AIR.uAwake, uSheet: { value: sheet }, uFull, uSigns: { value: isStreet ? 1 : 0 }, uOpen: { value: isStreet ? 1 : 0 }, uSun: AIR.uSun, uWet: AIR.uWet, uSeason: AIR.uSeason, uGone: { value: new THREE.Vector3() } },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uRatio, uDark, uSketch, uNight: AIR.uNight, uAwake: AIR.uAwake, uSun: AIR.uSun, uWet: AIR.uWet, uSeason: AIR.uSeason, uSigns: { value: isStreet ? 1 : 0 }, uOpen: { value: isStreet ? 1 : 0 }, uSnow, uRoofs, uRoofAt, uRoofOf, uRoof: { value: -1e4 }, uCabin: { value: new THREE.Vector4() }, uSpan: { value: new THREE.Vector2(-1e4, 1e4) }, uSheet: { value: sheet }, uFull, uGone: { value: new THREE.Vector3() } },
     lights: true,
   });
   // what every corner has of a model that says nothing about that
@@ -371,6 +668,62 @@ export function inked(sheet: THREE.Texture = BLANK, uFull = { value: 1 }, isStre
 
 /** The same for what players have brought along, of which nobody knows how it has been made. `isOpen` if it stands in the open all year round. */
 export const ownInked = (isOpen = false): THREE.ShaderMaterial => Object.assign(inked(undefined, undefined, isOpen), { side: THREE.DoubleSide });
+
+/** The light in a train: its colour as the screen has it, and how strong it is. */
+export interface CabinLight {
+  hue: string;
+  strength: number;
+  /** From where to where along the vehicle there is any, if not in all of it. */
+  span?: readonly [from: number, to: number];
+  /** What there is in the rest of it: lamps in a passage beside the machines, into which one can look. */
+  hall?: { hue: string; strength: number };
+  /** One looks into a saloon with seats, and there may be people on them. */
+  seats?: true;
+  folk?: boolean;
+  /** There is something to be seen behind those windows, and no glass is drawn. */
+  open?: boolean;
+  /** There is the same at the other end as well, and this is the one where the light is. */
+  ends?: 1 | -1;
+}
+
+/** The same material with the light on behind its windows. All else of it is shared, so that it changes with the other one. */
+export function withLight({ vertexShader, fragmentShader, uniforms, defaultAttributeValues }: THREE.ShaderMaterial, { hue, strength, span = [-1e4, 1e4], hall, seats, folk, open, ends }: CabinLight): THREE.ShaderMaterial {
+  const [r, g, b] = paint(hue);
+  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, lights: true });
+  material.uniforms = { ...uniforms, uCabin: { value: new THREE.Vector4(r / 255, g / 255, b / 255, strength) }, uSpan: { value: new THREE.Vector2(...span) }, uEnds: { value: ends ?? 0 } };
+  if (hall) {
+    const [x, y, z] = paint(hall.hue);
+    material.defines = { ...material.defines, HALL: '' };
+    material.uniforms.uHall = { value: new THREE.Vector4(x / 255, y / 255, z / 255, hall.strength) };
+  }
+  if (open) {
+    material.defines = { ...material.defines, OPEN: '' };
+    // the walls of the cab are the inside of those of the engine
+    material.side = THREE.DoubleSide;
+  }
+  if (seats) {
+    material.defines = { ...material.defines, SEATS: '' };
+    material.uniforms.uFolk = { value: !!folk };
+  }
+  material.defaultAttributeValues = defaultAttributeValues;
+  return material;
+}
+
+/** For the inside of a coach that can be looked into. Its lamps light nothing but that, and so there may be as many as there really are. */
+export function roomInk(lamps: readonly (readonly [x: number, y: number, z: number, strength?: number])[], isLit: boolean, hue?: string, dials = false): THREE.ShaderMaterial {
+  const material = inked();
+  material.defines = { ...material.defines, ROOM: '' };
+  const at = Array.from({ length: LAMPS }, (_, i) => {
+    const [x, y, z, strength = 1] = lamps[i] ?? [0, 0, 0];
+    return new THREE.Vector4(x, y, z, strength);
+  });
+  Object.assign(material.uniforms, { uOpen: { value: 0 }, uLamps: { value: Math.min(lamps.length, LAMPS) }, uLampAt: { value: at }, uLampHue: { value: hue ? new THREE.Vector3().fromArray(paint(hue)).divideScalar(255) : new THREE.Vector3(1, 0.66, 0.34) }, uDials: { value: dials }, uLit: { value: isLit ? 1 : 0 } });
+  return material;
+}
+
+/** The same as INK for what has lamps of its own in it, like a desk, while these are out. */
+export const DEAD_INK = inked();
+DEAD_INK.defines = { ...DEAD_INK.defines, DEAD: '' };
 
 /** For every model with nothing pasted on it. */
 export const INK = inked();
@@ -392,8 +745,11 @@ GROUND_INK.depthFunc = THREE.LessDepth;
 /** What is see-through mixes its colour with the one that is there. All else that has been written down stays as it is. */
 const TINTS = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
 
-/** A flat colour that takes no light, like a lamp. If it is see-through, it tints what is under it and leaves the lines alone. */
-export function wash(color: string, opacity = 1, glow = 0): THREE.ShaderMaterial {
+/** The same for a lamp that is out: at night it is as dark as anything else. */
+export const unlit = (color: string): THREE.ShaderMaterial => wash(color, 1, 0);
+
+/** A flat colour that takes no light, like a lamp, and is there at night as well if it `shines`. If it is see-through, it tints what is under it and leaves the lines alone. */
+export function wash(color: string, opacity = 1, shines = 1): THREE.ShaderMaterial {
   const [r, g, b] = paint(color);
   const sheer = opacity < 1;
   return new THREE.ShaderMaterial({
@@ -407,14 +763,39 @@ void main() {
 }`,
     fragmentShader: `${WRITES}
 uniform vec4 uColour;
-uniform float uNight;
+uniform float uShines;
 void main() {
   gl_FragColor = ${sheer ? 'uColour' : 'vec4(uColour.rgb, 0.0)'};
   inkSurface = ${sheer ? 'vec4(0.0)' : 'vec4(0.5, 0.5, 1.0, 1.0)'};
-  inkChanges = vec4(${sheer ? '0.0' : `uNight > 0.0 ? ${((15 + 16 * glow * 15) / 255).toFixed(6)} : 1.0`});
+  inkChanges = ${sheer ? 'vec4(0.0)' : 'vec4(1.0, uShines, 0.0, 0.0)'};
 }`,
-    uniforms: { uColour: { value: new THREE.Vector4(r / 255, g / 255, b / 255, opacity) }, uNight: AIR.uNight },
+    uniforms: { uColour: { value: new THREE.Vector4(r / 255, g / 255, b / 255, opacity) }, uShines: { value: shines } },
     ...(sheer && TINTS),
+  });
+}
+
+/** White glass as it is in a washroom: it is ground, and one sees no more than light and shade through it. */
+export function frosted(color: string, shines: number): THREE.ShaderMaterial {
+  const [r, g, b] = paint(color);
+  return new THREE.ShaderMaterial({
+    vertexShader: `
+varying vec3 vAt;
+void main() {
+  vAt = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `${WRITES}
+uniform vec3 uColour;
+uniform float uShines;
+varying vec3 vAt;
+void main() {
+  // the lamp is above it, and what stands behind it is a soft shadow
+  float shade = 0.90 + 0.09 * sin(vAt.x * 1.1 + vAt.z) * sin(vAt.y * 0.8 + vAt.x * 0.37) + 0.05 * smoothstep(14.0, 20.0, vAt.y);
+  gl_FragColor = vec4(uColour * shade, 0.0);
+  inkSurface = vec4(0.5, 0.5, 1.0, 1.0);
+  inkChanges = vec4(1.0, uShines, 0.0, 0.0);
+}`,
+    uniforms: { uColour: { value: new THREE.Vector3(r / 255, g / 255, b / 255) }, uShines: { value: shines } },
   });
 }
 

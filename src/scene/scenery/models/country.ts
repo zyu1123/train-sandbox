@@ -48,7 +48,7 @@ function rice(crop: (typeof CROPS)[number]): Assembly {
       ctx.fillRect(1.6 + i * 2.1 + luck * 0.5, 1.6 + row * 4.2, 0.45, 1.5 + luck * 1.1);
     }
   }
-  const kit = new Assembly().paste(canvas, new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(0, 0.6, 0), grown('#ffffff'));
+  const kit = new Assembly().paste(canvas, new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(0, 0.6, 0), crop === CROPS[3] ? paint('#ffffff', 'water', 0.25) : grown('#ffffff'));
   for (const z of [-1, 1]) kit.add(BANK, box(w, 1.5, bank, 0, 0.75, (z * (d - bank)) / 2));
   for (const x of [-1, 1]) kit.add(BANK, box(bank, 1.5, d - bank * 2, (x * (w - bank)) / 2, 0.75, 0));
   return kit;
@@ -330,7 +330,7 @@ function greenhouse(): Site {
 function thatchedHouse(): Site {
   const b = new Site();
   const [X, Z, EAVE, TOP] = [27, 25, 14, 62];
-  const [wood, wall, paper, frame] = [paint('#6d5340', 'ribs'), paint('#e6dcc4'), paint('#efe6cf', 'bare'), P.brown];
+  const [wood, wall, paper, frame] = [paint('#6d5340', 'ribs'), paint('#e6dcc4'), paint('#efe6cf', 'window'), P.brown];
   b.facing(0).block(paint('#b5a988', 'ground'), -38, 38, 0, 0.4, -28, 28, false).block(P.concrete, -X - 1, X + 1, 0.4, 1.6, -Z - 1, Z + 1, false);
   b.block(wood, -X, X, 1.6, EAVE + 2, -Z, Z);
   // the roof: two thick slopes that meet far above, and the gable between them full of windows
@@ -496,7 +496,7 @@ export function cow(b: Site, u: number, w: number, turn = 0): void {
 /** The stream turns the wheel, and the wheel pounds the rice. */
 function waterMill(): Site {
   const b = new Site();
-  const [boards, wood, wet, water] = [paint('#8f7355', 'boards'), paint('#7a5d44'), paint('#6a5340'), paint('#9fb8b3', 'bare')];
+  const [boards, wood, wet, water] = [paint('#8f7355', 'boards'), paint('#7a5d44'), paint('#6a5340'), paint('#9fb8b3', 'water')];
   b.facing(0).block(GRASS, -30, 30, 0, 0.5, -24, 24, false).block(P.concrete, -26, 7, 0.5, 2, -12, 16, false).block(boards, -25, 6, 2, 20, -11, 15);
   b.at(-9.5, 0, 2, () => {
     // straw on a frame of wood, with crossed poles on the ridge

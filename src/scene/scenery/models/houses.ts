@@ -14,8 +14,8 @@ import { TOWN } from '../kit/town';
 /** Colours of roofs: glazed tiles and slates of a blue grey, brown tiles, red tiles and iron, dark slates. */
 const [BLUE, BROWN, RED, DARK] = ['#5f707d', '#84604a', '#9c5140', '#55585a'];
 
-const PAPER = homely('#ead9ae');
-const LAMPLIT = homely('#dcc084');
+const PAPER = paint('#ead9ae', 'window');
+const LAMPLIT = paint('#dcc084', 'window');
 
 const front = (b: Site, z: number): Site => b.facing(Math.PI, 0, 0, z);
 /** The side to the left (-1) or right (1) of somebody in front of the house, its foot at x (as the house has it) and z. */

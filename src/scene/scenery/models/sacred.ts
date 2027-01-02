@@ -3,7 +3,7 @@ import { P, bars, bush, gable, hip, hippedGable, sapling } from '../kit/parts';
 import { stoneLantern } from '../kit/garden';
 import type { SignPen } from '../kit/pen';
 import { drawing } from '../kit/sheet';
-import { type Kinds, type Looks, Site, type Spot } from '../kit/site';
+import { type Kinds, type Floodlit, type Looks, Site, type Spot } from '../kit/site';
 import { TOWN } from '../kit/town';
 
 /** Shrines and temples. */
@@ -15,6 +15,8 @@ const PAVING = paint('#c4baa4', 'setts');
 const GRAVEL = paint('#d3c8ab', 'ground');
 const WOOD = paint('#7a5b42');
 const DARK_WOOD = paint('#5f4632');
+/** What is seen between the bars of a window: dark by day, and at night the light of the lamps in there. */
+const WITHIN = paint('#c7a673', 'inner');
 const PLASTER = paint('#ece3ce');
 const TILES = paint('#6a7074', 'pantiles');
 const COPPER = paint('#7fa08c', 'planks');
@@ -49,7 +51,7 @@ function torii(coat: Paint, foot: Paint): Site {
   const b = new Site();
   b.facing(Math.PI);
   gateway(b, 0, 0, 20, 49, coat, foot, 1.9, `${TOWN}宮`);
-  return b;
+  return b.floodlit([{ half: [29, 2], from: 0, to: 54 }]);
 }
 
 const TORII: Looks = { red: () => torii(VERMILION, BLACK), stone: () => torii(STONE, STONE) };
@@ -92,7 +94,7 @@ function shrine(): Site {
   b.rect(DARK_WOOD, -5.6, 5.6, FLOOR, EAVE - 4, 0.1);
   for (const u of [-2.8, 2.8]) b.rect(paint('#8f6d4c', 'ribs'), u - 2.5, u + 2.5, FLOOR + 0.4, EAVE - 4.6, 0.2);
   for (const u of [-10.6, 10.6]) {
-    b.rect(DARK_WOOD, u - 3.6, u + 3.6, FLOOR + 4, EAVE - 5, 0.1);
+    b.rect(WITHIN, u - 3.6, u + 3.6, FLOOR + 4, EAVE - 5, 0.1);
     bars(b, VERMILION, u - 3.2, u + 3.2, FLOOR + 4.4, EAVE - 5.4, 0.2, 7, 0.35);
   }
   // a twisted rope with paper lightning hangs across the front
@@ -130,14 +132,14 @@ function shrine(): Site {
   }
   bush(b, 29, 0.4, 21, 2.6);
   sapling(b, 28, 0.4, -20, 14, 6);
-  return b;
+  return b.floodlit([{ z: 13, half: [HX, 11], from: FLOOR, to: EAVE + 4, lamps: { before: 3.4, on: 3 } }, { z: -27.6, half: [15, 1], from: 0, to: 30 }]);
 }
 
 /** A wall between posts, with doors or with windows of thin bars. */
 function bay(b: Site, u: number, wide: number, v0: number, v1: number, kind: 'door' | 'window' | 'wall'): void {
   const h = wide / 2 - 0.8;
   if (kind === 'wall') return void b.rect(PLASTER, u - h, u + h, v0, v1, 0.08);
-  b.rect(DARK_WOOD, u - h, u + h, v0, v1, 0.08);
+  b.rect(kind === 'window' ? WITHIN : DARK_WOOD, u - h, u + h, v0, v1, 0.08);
   if (kind === 'window') {
     b.rect(PLASTER, u - h, u + h, v0, v0 + (v1 - v0) * 0.32, 0.12);
     bars(b, paint('#6f8568'), u - h + 0.5, u + h - 0.5, v0 + (v1 - v0) * 0.36, v1 - 0.6, 0.2, Math.round(h * 1.6), 0.4);
@@ -205,13 +207,14 @@ function temple(): Site {
   bush(b, -36, 0.4, 37, 2.2);
   sapling(b, 40, 0.4, 30, 17, 7.4, paint('#b3502f', 'leaves'));
   sapling(b, 30, 0.4, 36, 12, 5, paint('#c06a34', 'leaves'));
-  return b;
+  return b.floodlit([{ z: middle, half: [HX, 19], from: FLOOR, to: UNDER + 6, lamps: { before: 5, on: 5 } }, { x: 36, z: -29, half: [7, 7], from: 5, to: 24 }]);
 }
 
 /** Five roofs one above the other round a single great post. */
 function pagoda(): Site {
   const b = new Site();
   b.facing(0).block(GRAVEL, -28, 28, 0, 0.4, -28, 28, false).block(STONE, -21, 21, 0.4, 5, -21, 21).block(STONE, -19, 19, 5, 6, -19, 19, false);
+  const storeys: Floodlit[] = [];
   let v = 6;
   for (let floor = 0; floor < 5; floor++) {
     const half = 13.4 - floor * 1.25;
@@ -219,6 +222,7 @@ function pagoda(): Site {
     const [rise, over] = [floor === 4 ? 12 : 7, 8.4 - floor * 0.35];
     const under = high - (over * rise) / half; // the eaves, seen from below
     b.facing(0).block(PLASTER, -half, half, v, v + high + 1.4, -half, half);
+    storeys.push({ half: [half, half], from: v, to: v + high, lamps: floor ? { before: 1.6, on: v + 0.6 } : { before: 3.6, on: 6 } });
     if (floor) b.block(VERMILION, -half - 2.4, half + 2.4, v - 0.2, v + 0.6, -half - 2.4, half + 2.4, false);
     for (let side = 0; side < 4; side++) {
       b.facing((side * Math.PI) / 2, [0, half, 0, -half][side], v, [half, 0, -half, 0][side]);
@@ -228,9 +232,16 @@ function pagoda(): Site {
       for (const i of [0, 1, 2]) {
         const u = -half + (i + 0.5) * wide;
         if (i === 1) b.rect(DARK_WOOD, u - wide / 2 + 1, u + wide / 2 - 1, 1.6, under - 3.4, 0.15).rect(paint('#a5532f', 'ribs'), u - wide / 2 + 1.5, u - 0.2, 1.8, under - 3.8, 0.25).rect(paint('#a5532f', 'ribs'), u + 0.2, u + wide / 2 - 1.5, 1.8, under - 3.8, 0.25);
+        // the upper half of each leaf is a lattice
+        if (i === 1) for (const s of [-1, 1]) {
+          const [a, c] = [0.5, wide / 2 - 1.9].map((x) => u + s * x).sort((p, q) => p - q);
+          const [low, high] = [1.8 + (under - 5.6) * 0.5, under - 4.2];
+          b.rect(WITHIN, a, c, low, high, 0.3);
+          bars(b, DARK_WOOD, a, c, low, high, 0.36, 3, 0.25);
+        }
         else {
-          b.rect(DARK_WOOD, u - 1.9, u + 1.9, under * 0.36, under - 3.9, 0.15);
-          bars(b, paint('#6f8568'), u - 1.6, u + 1.6, under * 0.36 + 0.3, under - 4.2, 0.25, 4, 0.4);
+          b.rect(DARK_WOOD, u - 2.3, u + 2.3, under * 0.3, under - 3.7, 0.15).rect(WITHIN, u - 2, u + 2, under * 0.3 + 0.3, under - 4, 0.2);
+          bars(b, paint('#6f8568'), u - 2, u + 2, under * 0.3 + 0.3, under - 4, 0.25, 5, 0.28);
         }
       }
       for (let i = 0; i <= 6; i++) {
@@ -255,7 +266,7 @@ function pagoda(): Site {
   b.facing(Math.PI);
   for (let i = 0; i < 4; i++) b.block(STONE, -5, 5, 0.4 + i * 1.35, 0.4 + (i + 1) * 1.35, 18, 27 - i * 2, false);
   for (const [u, w] of [[-24, 24], [24, 24], [-24, -24], [24, -24]]) bush(b, u, 0.4, w, 2.4);
-  return b;
+  return b.floodlit(storeys);
 }
 
 export const SACRED: Kinds = {

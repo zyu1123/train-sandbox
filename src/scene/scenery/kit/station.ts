@@ -36,7 +36,7 @@ const face = (): Drawing =>
   });
 
 /** A clock in a ring of iron, its face so far in front of the wall. */
-export const clock = (b: Site, u: number, v: number, w: number, r: number): Site => b.rod(P.dark, [u, v, w - 1.2], [u, v, w], r, { sides: 18, open: true }).roundel(face(), u, v, r, w);
+export const clock = (b: Site, u: number, v: number, w: number, r: number): Site => b.rod(P.dark, [u, v, w - 1.2], [u, v, w], r, { sides: 18, open: true }).roundel(face(), u, v, r, w, 18, true);
 
 /** Four seats of moulded plastic on a rail, facing the viewer. */
 export function seats(b: Site, u: number, v: number, w: number, colours: readonly string[]): void {

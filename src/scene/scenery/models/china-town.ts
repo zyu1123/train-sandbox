@@ -51,7 +51,7 @@ function station(): Site {
         pen.line([[4.8 + Math.sin(a) * 3.6, 4.8 + Math.cos(a) * 3.6], [4.8 + Math.sin(a) * 4.2, 4.8 + Math.cos(a) * 4.2]], i % 3 ? 0.25 : 0.5, '#3b332d');
       }
       pen.line([[4.8, 4.8], [6.6, 6.4]], 0.55, '#3b332d').line([[4.8, 4.8], [3.1, 7.8]], 0.36, '#3b332d');
-    }), 0, 6.4, 4.8, 0.2);
+    }), 0, 6.4, 4.8, 0.2, 18, true);
   });
   b.board(sign('name', 42, 10.4, (pen) => pen.ground('#eadfc6').text('火车站', 21, 5.2, 9.4, RED, { type: 'kai', apart: 0.42, max: 40 }), 12), P.steel, 0, HALL + 4, 0.6, 0.9);
   for (const u of [-17, -12, 12, 17]) b.rod(P.steel, [u, HALL + 2, 0.3], [u, HALL + 4.6, 0.3], 0.4, { sides: 5 });
@@ -364,7 +364,7 @@ function newsStand(): Site {
   b.facing(0).block(P.pavement, -12, 12, 0, 0.5, -8, 8, false).block(green, -9, 9, 0.5, 14.6, -2, 6.4);
   b.block(roof, -11, 11, 14.6, 16, -7, 7.6).block(green, -9.6, 9.6, 16, 16.8, -4, 6.8, false);
   b.facing(Math.PI, 0, 0, -2);
-  b.rect(paint('#efe4c8', 'bare'), -8, 8, 6, 14, 0.1).rect(P.dark, -3, 3, 8, 13.4, 0.2);
+  b.rect(paint('#efe4c8', 'window'), -8, 8, 6, 14, 0.1).rect(P.dark, -3, 3, 8, 13.4, 0.2);
   b.board(sign('papers', 19, 3, (pen) => pen.ground('#3f6456').text('书 报 亭', 9.5, 1.5, 2.2, cream, { type: 'hei' })), roof, 0, 16, 4, 0.5);
   const COVERS = [RED, '#4c6d86', '#dcae45', '#7f9a5a', '#d98aa0', '#efe6d2', '#8a6f9a', '#c8743c'];
   for (const s of [-1, 1]) for (let row = 0; row < 3; row++) for (let i = 0; i < 3; i++) b.rect(paint(COVERS[(row * 3 + i + (s > 0 ? 4 : 0)) % 8], 'bare'), s * 5.6 - 2.1 + i * 1.5, s * 5.6 - 0.8 + i * 1.5, 6.6 + row * 2.4, 8.6 + row * 2.4, 0.22);

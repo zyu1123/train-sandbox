@@ -74,6 +74,8 @@ export interface SceneryDef {
   top?: number;
   /** Which side of the road it keeps to, looking the way it goes. */
   drives?: 'left' | 'right';
+  /** A gate for a road to run through: held over one, it stands across that. */
+  spans?: boolean;
   /** A platform that trains call at on both sides. */
   island?: boolean;
   /** One that goes at either end of a row of others. */
@@ -225,7 +227,7 @@ const JAPAN: readonly SceneryDef[] = [
   plot('park', 'hall', 110, 80, 37),
   plot('fountain', 'hall', 44, 44, 18),
   plot('shrine', 'hall', 72, 66, 53),
-  { ...plot('torii', 'hall', 56, 10, 50), feet: legs(34, 21, 7, 10) },
+  { ...plot('torii', 'hall', 56, 10, 50), feet: legs(34, 21, 7, 10), spans: true, on: ['road'] },
   plot('temple', 'hall', 100, 84, 62),
   plot('five-storey-pagoda', 'tower', 56, 56, 159),
 
@@ -314,10 +316,10 @@ const CHINA: readonly SceneryDef[] = [
   plot('shops-cn', 'shop', 100, 44, 52),
   plot('news-stand-cn', 'shop', 24, 16, 19),
   { id: 'stone-lion-cn', sort: 'hall', footprint: round(6.5), height: 21, on: ['road'] },
-  { ...plot('archway-cn', 'hall', 96, 14, 64), feet: { under: 34, on: [22, 42, -22, -42].map((x) => ({ x, y: 0, w: 7, d: 14 })) } },
+  { ...plot('archway-cn', 'hall', 96, 14, 64), feet: { under: 34, on: [22, 42, -22, -42].map((x) => ({ x, y: 0, w: 7, d: 14 })) }, spans: true, on: ['road'] },
   { id: 'pavilion-cn', sort: 'hall', footprint: round(20), height: 40 },
   { id: 'pagoda-cn', sort: 'tower', footprint: round(27), height: 170 },
-  { ...plot('gate-tower-cn', 'tower', 150, 76, 112), feet: legs(34, 47, 56, 76) },
+  { ...plot('gate-tower-cn', 'tower', 150, 76, 112), feet: legs(34, 47, 56, 76), spans: true },
   { id: 'water-tower-cn', sort: 'works', footprint: round(15), height: 152 },
 ];
 

@@ -179,7 +179,7 @@ function roadBridge(): Site {
         b.shape(dark, [at(p, 0), at(p, 1.7), at(q, 1.7), at(q, 0)], 0.12);
       }
     }
-    for (const u of [-62, 62]) b.block(dark, u - 1.8, u + 1.8, 0, 8.6, -3, 0.6).shine([u, 11.2, -1.2], 50).rod(lamplit('#f3e7b8'), [u, 9.8, -1.2], [u, 12.6, -1.2], 1.1, { sides: 8 }).rod(P.iron, [u, 8.6, -1.2], [u, 9.8, -1.2], 0.4, { sides: 6 }).rod(P.iron, [u, 12.6, -1.2], [u, 13.6, -1.2], 1.4, { to: 0.3, sides: 8 });
+    for (const u of [-62, 62]) b.block(dark, u - 1.8, u + 1.8, 0, 8.6, -3, 0.6).shine([u, 11.2, -1.2], 50).rod(paint('#f3e7b8', 'lamp'), [u, 9.8, -1.2], [u, 12.6, -1.2], 1.1, { sides: 8 }).rod(P.iron, [u, 8.6, -1.2], [u, 9.8, -1.2], 0.4, { sides: 6 }).rod(P.iron, [u, 12.6, -1.2], [u, 13.6, -1.2], 1.4, { to: 0.3, sides: 8 });
     b.at(-62, 1.4, 0.65, () => b.drawn(drawing('bridge:name', 2.6, 6, (pen) => pen.ground('#5b5348').down(here(`${TOWN}橋`, '平安桥', '1887'), 1.3, 5.6, 1.6, cream, { type: 'clerk', max: 5.2 })), 0, 0, 0));
   }
   // the pier between the arches, with a cutwater at either end
@@ -351,7 +351,7 @@ function streetLamp(): Site {
     b.rod(P.concrete, [0, 0, 0], [0, 1.2, 0], 1, { sides: 8 }).rod(steel, [0, 1.2, 0], [0, 41, 0], 0.55, { to: 0.4, sides: 7 });
     for (let i = 0; i < 3; i++) b.rod(steel, curve[i], curve[i + 1], 0.38, { sides: 6, open: true });
   }, () => b.block(steel, -0.9, 0.9, 0, 43, -0.9, 0.9, false).dear(2, () => b.rod(steel, [0, 42.6, 0], [0, 44.8, 7], 0.8, { sides: 4, open: true })));
-  b.block(steel, -1.1, 1.1, 44.4, 45.6, 6.6, 11.4, false).block(lamplit('#f4e6b0'), -0.8, 0.8, 43.9, 44.4, 7.2, 11, false);
+  b.block(steel, -1.1, 1.1, 44.4, 45.6, 6.6, 11.4, false).block(paint('#f4e6b0', 'lamp'), -0.8, 0.8, 43.9, 44.4, 7.2, 11, false);
   b.shine([0, 43, 9.1], 92);
   return b;
 }
@@ -404,9 +404,9 @@ function billboard(which: Hoarding): Site {
   for (const u of [-16, 0, 16]) {
     b.block(P.concrete, u - 1.4, u + 1.4, 0, 1, -3.8, 2, false).block(P.steel, u - 0.7, u + 0.7, 1, foot + high, -1.4, -0.2).rod(P.steel, [u, 1, -3.4], [u, foot + high * 0.6, -0.8], 0.4, { sides: 5 });
   }
-  b.block(paint('#cfc6b0', 'ribs'), -half - 0.8, half + 0.8, foot - 0.8, foot + high + 0.8, -0.2, 0.9).drawn(picture, 0, foot, 1, 2 * half, high);
+  b.block(paint('#cfc6b0', 'ribs'), -half - 0.8, half + 0.8, foot - 0.8, foot + high + 0.8, -0.2, 0.9).drawn(picture, 0, foot, 1, 2 * half, high, true);
   b.shine([-13, foot + high + 1.4, 5], 34, { to: [13, foot + high + 1.4, 5], strong: 0.9, air: 0.12 });
-  for (const u of [-14, 0, 14]) b.rod(P.iron, [u, foot + high + 0.8, 0.4], [u, foot + high + 2, 2.8], 0.22, { sides: 4 }).block(P.iron, u - 1.6, u + 1.6, foot + high + 1.4, foot + high + 2.2, 2.4, 3.5, false);
+  for (const u of [-14, 0, 14]) b.rod(P.iron, [u, foot + high + 0.8, 0.4], [u, foot + high + 2, 2.8], 0.22, { sides: 4 }).block(P.iron, u - 1.6, u + 1.6, foot + high + 1.4, foot + high + 2.2, 2.4, 3.5, false).block(paint('#f4e6b0', 'lamp'), u - 1.3, u + 1.3, foot + high + 1.25, foot + high + 1.4, 2.6, 3.3, false);
   bush(b, -19, 0, 1.4, 2);
   bush(b, 9, 0, 1.6, 1.6);
   return b;
@@ -422,9 +422,9 @@ function busStop(): Site {
   for (const u of [-13, 9]) for (const w of [-5, 2.6]) b.block(steel, u - 0.4, u + 0.4, 0, 16.4, w - 0.4, w + 0.4, false);
   b.shine([-9, 15.4, -1], 32, { to: [5, 15.4, -1], strong: 0.8, air: 0.1 });
   b.block(steel, -14.4, 10.4, 16.4, 17, -5.8, 4.8, false).block(roof, -14.8, 10.8, 17, 18, -6.2, 5.2);
-  b.rect(paint('#b9c9c4', 'bare'), -12.6, 8.6, 3.4, 15.4, -4.9).rect(steel, -12.6, 8.6, 9.2, 9.5, -4.8);
-  b.at(0, 0, 0, () => b.rect(paint('#b9c9c4', 'bare'), -8.6, 12.6, 3.4, 15.4, 5.1), Math.PI);
-  for (const s of [-13, 9]) b.block(paint('#b9c9c4', 'bare'), s - 0.12, s + 0.12, 3.4, 15.4, -4.6, 0.8, false);
+  b.rect(paint('#b9c9c4', 'window'), -12.6, 8.6, 3.4, 15.4, -4.9).rect(steel, -12.6, 8.6, 9.2, 9.5, -4.8);
+  b.at(0, 0, 0, () => b.rect(paint('#b9c9c4', 'window'), -8.6, 12.6, 3.4, 15.4, 5.1), Math.PI);
+  for (const s of [-13, 9]) b.block(paint('#b9c9c4', 'window'), s - 0.12, s + 0.12, 3.4, 15.4, -4.6, 0.8, false);
   // a bench, and what goes where
   b.block(P.timber, -11, 1, 2.8, 3.4, -3.8, -0.8, false).block(P.timber, -11, 1, 5, 7.2, -4.3, -3.9, false);
   for (const u of [-9.6, -0.4]) b.block(steel, u - 0.25, u + 0.25, 0, 2.8, -3.6, -1, false).block(steel, u - 0.25, u + 0.25, 2.8, 6.8, -4.6, -3.7, false);

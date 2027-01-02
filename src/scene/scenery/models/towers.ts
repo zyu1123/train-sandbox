@@ -1,4 +1,4 @@
-import { type Paint, lamplit, paint } from '../../drawing/ink';
+import { type Paint, paint } from '../../drawing/ink';
 import { cider, spa } from '../kit/adverts';
 import { here } from '../kit/country';
 import { FRAME, P, aerial, airCon, awning, bedding, bicycle, chillers, cloth, hut, lantern, noren, parapet, potted, ribbon, sapling, sash, vending, washing, waterTank } from '../kit/parts';
@@ -23,7 +23,7 @@ const rear = (b: Site): Site => b.facing(0, 0, 0, FRONT + DEPTH);
 /** The side to the left (-1) or the right (1) of somebody who looks at the front. */
 const flank = (b: Site, s: number, u: number): Site => b.facing((-s * Math.PI) / 2, -u, 0, MIDDLE);
 
-const LOBBY = lamplit('#d9bd84');
+const LOBBY = paint('#d9bd84', 'inner');
 
 const plot = (): Site => {
   const b = new Site();
@@ -100,7 +100,7 @@ function onTop(b: Site, what: Drawing, u: number, v: number, w: number): void {
 /** A hoarding on a steel frame, standing on a roof and facing the street. */
 function hoarding(b: Site, what: Drawing, u: number, v: number, w: number, legs = 5): void {
   const h = what.width / 2;
-  b.block(P.alu, u - h - 0.5, u + h + 0.5, v + legs - 0.5, v + legs + what.height + 0.5, w - 1.2, w).drawn(what, u, v + legs, w + 0.05);
+  b.block(P.alu, u - h - 0.5, u + h + 0.5, v + legs - 0.5, v + legs + what.height + 0.5, w - 1.2, w).drawn(what, u, v + legs, w + 0.05, what.width, what.height, true);
   for (const x of [-h + 1.5, -h / 3, h / 3, h - 1.5]) {
     b.block(P.iron, u + x - 0.35, u + x + 0.35, v, v + legs + what.height, w - 2, w - 1.3);
     b.rod(P.iron, [u + x, v, w - 9], [u + x, v + legs + what.height * 0.8, w - 1.6], 0.3, { sides: 4, open: true });
@@ -308,7 +308,7 @@ export function hotel(): Site {
 
   // the way in, under a roof that keeps the guests dry, and a restaurant
   slidingDoors(b, -4, 15, 14.6, -3.8, P.bronze, 4, LOBBY);
-  b.block(paint('#4d6480'), -15.6, 7.6, 15.6, 17.8, -0.4, 10.4).rect(lamplit('#e8cf9a'), -14.6, 6.6, 15.8, 16.6, 10.5);
+  b.block(paint('#4d6480'), -15.6, 7.6, 15.6, 17.8, -0.4, 10.4).rect(paint('#e8cf9a', 'inner'), -14.6, 6.6, 15.8, 16.6, 10.5);
   b.drawn(drawing('canopy:hotel', 20, 1.9, (pen) => pen.ground('#4d6480').text(here(`ホテル ${TOWN}`, '站前宾馆', 'GRAND HOTEL'), 10, 0.95, 1.3, '#f3e3b4', { type: 'mincho', apart: 0.2, max: 18 })), -4, 15.75, 10.6);
   for (const u of [-14.4, 6.2]) b.block(P.bronze, u - 0.5, u + 0.5, 0.6, 15.6, 9, 10);
   for (const u of [-12, 4]) potted(b, u, 1.4, 2.1, P.white, 0.6);
@@ -336,7 +336,7 @@ export function hotel(): Site {
 
 export function offices(): Site {
   const b = plot();
-  const [stone, glass] = [paint('#cbbfa2'), paint('#86a09d', 'bare')];
+  const [stone, glass] = [paint('#cbbfa2'), paint('#86a09d', 'window')];
   const [storey, floors] = [17, 9];
   const height = GROUND + (floors - 1) * storey;
   b.facing(0).block(stone, -29, 29, 0, height, FRONT, FRONT + DEPTH);
@@ -589,13 +589,13 @@ export function whiteFlats(): Site {
   // open day and night
   b.facing(Math.PI, 0, 0, FRONT + 1);
   b.block(wall, -29, 29, GROUND - 2.4, GROUND - 0.9, -4, 0);
-  ribbon(b, -27, -4, 2, 12.6, 4, '', { glass: lamplit('#dfcf9f'), w: -3.9 });
+  ribbon(b, -27, -4, 2, 12.6, 4, '', { glass: paint('#dfcf9f', 'inner'), w: -3.9 });
   b.drawn(drawing('shelves:mart', 22, 6.4, (pen) => {
     const colours = ['#c5372a', '#2f6fb0', '#e9c33c', '#3f8a4e', '#efe6cf', '#d9692b'];
     pen.ground('#dfcf9f');
     for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) pen.fill(0.2 + i, 0.95 + i, r * 2.1 + 0.3, r * 2.1 + 1.3 + ((i * 7) % 3) * 0.2, colours[(i * 5 + r * 2) % 6]);
   }, 11), -15.5, 2.2, -3.45);
-  slidingDoors(b, 3, 11, 14.4, -3.4, P.alu, 2, lamplit('#e6d9ae'));
+  slidingDoors(b, 3, 11, 14.4, -3.4, P.alu, 2, paint('#e6d9ae', 'inner'));
   b.board(fascia('mart', 42, 6, (pen) => {
     pen.ground('#efe7d0').fill(0, 42, 4.3, 6, '#3f8a5e').fill(0, 42, 3.8, 4.3, '#e58a3a').fill(0, 42, 0, 0.9, '#3f8a5e');
     pen.round(2, 6.6, 0.4, 5.6, 0.6, '#e58a3a').text('24', 4.3, 3, 3, cream, { type: 'latin' }).text(here(`${TOWN}マート`, '便利超市', 'CORNER MART'), 22, 2.4, 2.7, '#2c6a45', { type: 'round', apart: 0.06, max: 26 });

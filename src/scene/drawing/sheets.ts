@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { gauges } from '../../app/gauges';
-import { inked, ownInked } from './ink';
+import { type CabinLight, inked, ownInked, withLight } from './ink';
 import { Pass } from './pass';
 import { type Print, textureOf } from './print';
 
@@ -89,6 +89,8 @@ let isWorthIt = true;
 export class Sheet {
   readonly material: THREE.ShaderMaterial;
   private many: THREE.ShaderMaterial | null = null;
+  /** The same with the light on behind the windows, by what light that is. */
+  private readonly lit = new Map<string, THREE.ShaderMaterial>();
   private again: Again | null = null;
   /** All of it, or half of it along a side. */
   private near: (Held & { by: 1 | 2 }) | null = null;
@@ -119,6 +121,17 @@ export class Sheet {
       this.size = { width: drawing.width, height: drawing.height };
       this.fill(drawing);
     }
+  }
+
+  /** What to wear with the light on. */
+  withLight(light: CabinLight): THREE.ShaderMaterial {
+    const key = `${light.hue}:${light.strength}:${light.span?.join()}:${light.hall?.strength}:${light.seats}:${light.folk}:${light.open}:${light.ends}`;
+    let material = this.lit.get(key);
+    if (!material) {
+      this.lit.set(key, (material = withLight(this.material, light)));
+      known.set(material, this);
+    }
+    return material;
   }
 
   static of(material: THREE.Material): Sheet | null {
@@ -252,6 +265,7 @@ export class Sheet {
     this.small?.dispose();
     this.material.dispose();
     this.many?.dispose();
+    for (const material of this.lit.values()) material.dispose();
   }
 }
 
