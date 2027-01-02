@@ -11,7 +11,7 @@ import type { Conflicts, End, Meeting, Motion, Part, Rest, Rides } from '../../c
 import { type Region, type SceneryConflict, regionAt } from '../../core/scenery';
 import type { Brush, Size, Spot } from '../../core/terrain/brush';
 import type { TrainState, TurnoutThrow } from '../../core/train';
-import { type Country, type Extra, type Word, countryOf, isCabBuilt, trainType } from '../../data/trains';
+import { type Country, type Extra, type Word, countryOf, trainType } from '../../data/trains';
 import { type Rake, type Train, type TrainSpec, isLoose, unitsOf } from '../fleet';
 import type { Place } from './folder';
 import type { Kept } from './kept';
@@ -182,7 +182,7 @@ export function seatsIn(s: Pick<State, 'trains' | 'chosen'>): readonly Seat[] {
   const type = trainType(train.spec.type);
   const { saloons, works } = type;
   const isOpen = !!saloons && unitsOf(train.spec).some(({ model }) => saloons.includes(model));
-  return SEATS.filter((seat) => (isLoose(train.id) ? !['cab', 'drive', 'works'].includes(seat) : (seat !== 'works' || works) && (seat !== 'drive' || isCabBuilt(type))) && (seat !== 'saloon' || isOpen));
+  return SEATS.filter((seat) => (isLoose(train.id) ? !['cab', 'drive', 'works'].includes(seat) : seat !== 'works' || works) && (seat !== 'saloon' || isOpen));
 }
 
 /**

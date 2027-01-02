@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { type Pose, clamp, compose, pose } from '../../core/math';
 import type { Ride } from '../../core/motion';
 import type { CarPose } from '../../core/train';
-import { type Extra, type TrainType, type Unit, CAB_LIGHT, HALL_LIGHT, SINGLE_CABS, cabinLight, hasCab, hasHall, isCabOpen, isEngine, isHauled, plainModel } from '../../data/trains';
+import { type Extra, type TrainType, type Unit, CAB_LIGHT, HALL_LIGHT, SINGLE_CABS, cabinLight, hasCab, hasColdLamps, hasHall, isCabOpen, isEngine, isHauled, plainModel } from '../../data/trains';
 import type { Figures } from '../drawing/build';
 import { Copies } from '../drawing/copies';
 import { type Level, levelFor, levelsOf } from '../drawing/levels';
@@ -240,10 +240,11 @@ export class TrainModel {
     const last = vehicles.length - 1;
     const use = this.pulls && !dark.includes('lamps');
     const { lanterns, dots } = this.type;
+    const cold = hasColdLamps(this.type);
     vehicles.forEach(({ body }, i) => {
       const [ahead, behind] = this.isTurned(i) ? (['rear-', ''] as const) : (['', 'rear-'] as const);
-      setLamps(body, use && i === 0 ? direction > 0 : null, ahead, lanterns, dots);
-      setLamps(body, use && i === last ? direction < 0 : null, behind, lanterns, dots);
+      setLamps(body, use && i === 0 ? direction > 0 : null, ahead, lanterns, dots, cold);
+      setLamps(body, use && i === last ? direction < 0 : null, behind, lanterns, dots, cold);
     });
     // it is driven from the cab that comes first
     const cabs = vehicles.flatMap(({ cab }, i) => (cab ? [i] : []));

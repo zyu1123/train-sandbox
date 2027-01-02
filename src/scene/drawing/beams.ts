@@ -26,6 +26,8 @@ export interface Light {
   long?: number;
   /** It is seen from everywhere, unless something is in front of it, however little. It throws no light: what it lights knows that by itself. */
   bare?: boolean;
+  /** The least thing in front of it hides its shine, such as the skirt that it hangs behind. */
+  sunk?: boolean;
   /** It throws no light either, but is seen only from in front of it, like any other lamp: that of a car, whose light is on the map of the town. */
   mute?: boolean;
   /** It only throws light, and has no shine of its own. */
@@ -52,7 +54,9 @@ const [BROAD, SMALL, WIDE] = [1.15, 1.05, 1.7];
 const HIDDEN = 0.38;
 
 /** What the light of the trains is like: as red, green and blue, and not as a screen has it. */
-const HEADLIGHT = new THREE.Vector3(1, 0.91, 0.76);
+const HEADLIGHT = new THREE.Vector3(1, 0.84, 0.6);
+/** That of a newer one with light-emitting diodes, which is a little blue. */
+const COLD = new THREE.Vector3(0.84, 0.88, 1.2);
 const TAILLIGHT = new THREE.Vector3(1, 0.07, 0.04);
 /** So much brighter than any other lamp of its size a tail light is, which is there to be seen from afar: its shine, and what it throws on the track. */
 const [WARNS, REDDENS] = [2.2, 2.8];
@@ -101,6 +105,7 @@ interface Thrown {
   floor?: number;
   hangs?: boolean;
   bare?: boolean;
+  sunk?: boolean;
   mute?: boolean;
   spare?: boolean;
   along?: THREE.Vector3;
@@ -172,9 +177,9 @@ export class Beams {
     for (const thing of this.lit) {
       const seen = (at: THREE.Vector3): THREE.Vector3 => at.applyMatrix4(thing.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
       const turned = (way: THREE.Vector3): THREE.Vector3 => way.transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse);
-      for (const { at, way, hue, strength = 1, reach, floor, hangs, bare, mute, unseen, spare, long, size = WIDE } of (thing.userData.lights ?? []) as Light[]) {
+      for (const { at, way, hue, strength = 1, reach, floor, hangs, bare, sunk, mute, unseen, spare, long, size = WIDE } of (thing.userData.lights ?? []) as Light[]) {
         if (strength <= 0) continue;
-        const one = { at: seen(at.clone()), way: turned(way.clone()), hue: hueOf(hue), head: false, size, reach, floor, hangs, bare, mute, spare, along: long ? new THREE.Vector3(long, 0, 0).transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse).multiplyScalar(long) : undefined };
+        const one = { at: seen(at.clone()), way: turned(way.clone()), hue: hueOf(hue), head: false, size, reach, floor, hangs, bare, sunk, mute, spare, along: long ? new THREE.Vector3(long, 0, 0).transformDirection(thing.matrixWorld).transformDirection(camera.matrixWorldInverse).multiplyScalar(long) : undefined };
         if (!long && !unseen) shine({ ...one, hue: one.hue.clone().multiplyScalar(mute ? strength : Math.min(strength, 1)) });
         if (bare || mute) continue;
         one.hue = one.hue.clone().multiplyScalar(strength);
@@ -189,7 +194,7 @@ export class Beams {
         ends.push({ of: thing.parent, name: thing.name });
       }
       const way = turned(new THREE.Vector3(thing.name.startsWith('rear-') ? -1 : 1, head ? -DIP : -RED_DIP, 0));
-      const hue = head ? HEADLIGHT : TAILLIGHT;
+      const hue = head ? (thing.userData.cold ? COLD : HEADLIGHT) : TAILLIGHT;
       // a lantern with a flame in it is there to be seen, and not to see by
       const thrown = thing.userData.lantern && head ? LANTERN : hue;
       const flush = !head && thing.userData.dots;
@@ -231,8 +236,8 @@ export class Beams {
       uBeamHue.value[i].copy(hue);
     });
     uGlows.value = shining.length;
-    shining.forEach(({ at, hue, size, facing, hangs, bare }, i) => {
-      uGlowAt.value[i].set(at.x, at.y, at.z, bare ? -size : size);
+    shining.forEach(({ at, hue, size, facing, hangs, bare, sunk }, i) => {
+      uGlowAt.value[i].set(at.x, at.y, at.z, bare || sunk ? -size : size);
       uGlowHue.value[i].set(hue.x, hue.y, hue.z, hangs ? -facing : facing);
     });
 

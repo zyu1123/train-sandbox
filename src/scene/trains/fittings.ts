@@ -27,13 +27,13 @@ function facesOf(body: THREE.Object3D): { at: ArrayLike<number>; index: ArrayLik
   return { at: position.array, index: array, from: start, to: Math.min(start + count, array.length) };
 }
 
-/** Where a line along one axis (0 is x, 1 is y) goes through the faces of a body, if it has these places on the two others. */
-function hits({ at, index, from, to }: NonNullable<ReturnType<typeof facesOf>>, axis: 0 | 1, u: number, z: number): number[] {
+/** Where a line along one axis (0 is x, 1 is y, 2 is z) goes through the faces of a body, if it has these places on the two others. */
+function hits({ at, index, from, to }: NonNullable<ReturnType<typeof facesOf>>, axis: 0 | 1 | 2, u: number, v: number): number[] {
   const found: number[] = [];
-  const other = 1 - axis;
+  const [one, two] = axis === 2 ? [0, 1] : [1 - axis, 2];
   for (let i = from; i < to; i += 3) {
     const [a, b, c] = [3 * index[i], 3 * index[i + 1], 3 * index[i + 2]];
-    const [au, az, bu, bz, cu, cz] = [at[a + other] - u, at[a + 2] - z, at[b + other] - u, at[b + 2] - z, at[c + other] - u, at[c + 2] - z];
+    const [au, az, bu, bz, cu, cz] = [at[a + one] - u, at[a + two] - v, at[b + one] - u, at[b + two] - v, at[c + one] - u, at[c + two] - v];
     if ((au > 0 && bu > 0 && cu > 0) || (au < 0 && bu < 0 && cu < 0) || (az > 0 && bz > 0 && cz > 0) || (az < 0 && bz < 0 && cz < 0)) continue;
     const all = (bu - au) * (cz - az) - (bz - az) * (cu - au);
     if (Math.abs(all) < 1e-9) continue;
@@ -169,7 +169,9 @@ function* wipersOf(id: OpenCab, liveryId: string, body: THREE.Object3D): Generat
 /** How thick a bulb is, and how long. */
 const [THICK, LONG] = [0.3, 0.62];
 /** How far out they may be, the best place first, and how far to either side of the middle of a bogie. */
-const OUT = [8.5, 8.1, 8.9, 7.7, 7.3, 6.8];
+const OUT = [8.5, 8.1, 8.9, 7.7, 7.3, 6.8, 6.3];
+/** Behind a skirt one hangs at least so far, or its shine would come through that. */
+const BEHIND = 1.9;
 const BESIDE = 6.5;
 
 /** A small white bulb under the frame, on both sides wherever there are wheels. */
@@ -186,12 +188,13 @@ function gearOf(type: TrainType, kind: string, body: THREE.Object3D, axles?: rea
   const [low, high] = axles?.length ? [9.2, 16] : [4.6, 12];
   const bulbs: THREE.BufferGeometry[] = [];
   for (const x of places) for (const s of [-1, 1]) {
-    for (const z of OUT) {
-      const foot = Math.min(...hits(faces, 1, x, s * z).filter((y) => y > low - 1));
-      if (foot < low || foot > high) continue;
+    const spots = OUT.map((z) => ({ z, foot: Math.min(...hits(faces, 1, x, s * z).filter((y) => y > low - 1)) })).filter(({ foot }) => foot >= low && foot <= high);
+    const isFree = ({ z, foot }: (typeof spots)[number]): boolean => !hits(faces, 2, x, foot - LONG / 2).some((wall) => s * wall > z && s * wall < z + BEHIND);
+    const spot = spots.find(isFree) ?? spots[spots.length - 1];
+    if (spot) {
+      const { z, foot } = spot;
       const end = Array.from({ length: 6 }, (_, i): [number, number] => [THICK * Math.sin((i * Math.PI) / 10), foot - LONG + THICK * (1 - Math.cos((i * Math.PI) / 10))]);
       bulbs.push(lathed([...end, [THICK, foot + 0.1]], x, s * z, 14));
-      break;
     }
   }
   if (!bulbs.length) return null;

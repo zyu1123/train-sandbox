@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Livery } from '../../../data/trains';
 import { Assembly, bar, box, rod, skin } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { Car, type FacePen, M, type SidePen, bothSides, coupler, dome, prism, slab, slabUp, tapered } from '../kit';
+import { Car, type FacePen, M, type SidePen, bothSides, cast, coupler, dome, opening, prism, slab, slabUp, spun, tapered } from '../kit';
 import { type Gear, USUAL, driven } from '../rods';
 import { TSUBAME_BLUE, hang } from './signs';
 
@@ -19,13 +19,12 @@ const { back: RETURN, trail: TRAIL, union: UNION, out: OUT } = USUAL;
 function driver({ wheel: r, crank, holes: [openings, wide, long] }: Gear, side: 1 | -1, main: boolean): THREE.Mesh {
   const kit = new Assembly();
   const face = side * 0.55;
-  kit.add(IRON, rod(r, 0.9, 'z', 0, 0, 0, 40));
-  kit.add(M.bright, rod(r * 1.005, 0.35, 'z', 0, 0, side * 0.3, 40)); // the polished tyre
-  kit.add(IRON, rod(r * 0.88, 0.5, 'z', 0, 0, face * 0.9, 40));
-  for (let i = 0; i < openings; i++) {
-    const a = ((i + 0.5) * Math.PI * 2) / openings;
-    kit.add(M.grille, rod(0.5, 0.12, 'z', 0, 0, 0, 16).scale(long, wide, 1).translate(r * 0.58, 0, face * 1.36).rotateZ(a));
-  }
+  const round = (...line: [number, number][]): THREE.BufferGeometry => spun(line.map(([at, out]) => new THREE.Vector2(at, out)), 44).rotateX((side * Math.PI) / 2);
+  kit.add(IRON, round([r * 0.87, 0.12], [r * 0.87, -0.45], [r, -0.45], [r, 0.12]));
+  kit.add(M.bright, round([r * 1.005, 0.12], [r * 1.005, 0.48], [r * 0.9, 0.48], [r * 0.9, 0.2])); // the polished tyre
+  // one looks through the openings in the disc
+  const holes = Array.from({ length: openings }, (_, i) => opening({ angle: ((i + 0.5) * 360) / openings, at: r * 0.58, long, wide }));
+  kit.add(IRON, cast(0.9, r * 0.91, holes, side, (at) => 0.74 - 0.36 * Math.min(at / r, 1)));
   kit.add(IRON, rod(1.15, 1.1, 'z', 0, 0, face, 18));
   const weight = new THREE.Shape();
   weight.absarc(0, 0, r * 0.84, Math.PI * 0.72, Math.PI * 1.28, false);

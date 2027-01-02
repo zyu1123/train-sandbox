@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Assembly, box, rod } from '../../../drawing/build';
 import { type Paint, paint } from '../../../drawing/ink';
 import { SIDES, type Point, type Side, type Spot, belt, pierced, strip } from '../../china/engines';
-import type { BogieStyle } from '../../kit';
+import { type BogieStyle, spun } from '../../kit';
 import type { Stock } from '../../stock';
 import type { Coat } from './croc-coat';
 
@@ -43,17 +43,19 @@ const disc = (side: Side, r: number, from: number, to: number, [x, y]: readonly 
 
 /** A driven wheel with its pin at angle 0. Opposite that its rim is filled with a weight, as far as a straight edge. */
 function driver({ tyre, spoke, gap, rod: steel }: Coat, side: Side): Assembly {
-  const kit = new Assembly().add(tyre, disc(side, WHEEL, 4.5, OUT.tyre, [0, 0], 36));
-  kit.add(spoke, disc(side, 3.86, 5.1, OUT.tyre + 0.04, [0, 0], 32));
-  kit.add(gap, disc(side, 3.42, 5.1, OUT.tyre + 0.07, [0, 0], 26));
-  for (let i = 0; i < SPOKES; i++) kit.add(spoke, box(2.8, 0.26, 0.14, 2.1, 0, side * (OUT.tyre + 0.12)).rotateZ(((i + 0.5) * 2 * Math.PI) / SPOKES));
+  const kit = new Assembly();
+  // a section of something round: how far from the axle and how far out, upwards on the outside
+  const ring = (...line: Point[]): THREE.BufferGeometry => spun(line.map(([at, out]) => new THREE.Vector2(at, out)), 40).rotateX((side * Math.PI) / 2);
+  kit.add(tyre, ring([3.86, 5.2], [3.86, 4.5], [WHEEL, 4.5], [WHEEL, OUT.tyre], [3.86, OUT.tyre]));
+  kit.add(spoke, ring([3.42, OUT.tyre + 0.04], [3.42, 4.6], [3.9, 4.6], [3.9, OUT.tyre + 0.04], [3.42, OUT.tyre + 0.04]));
+  for (let i = 0; i < SPOKES; i++) kit.add(spoke, box(2.8, 0.3, 0.62, 2.1, 0, side * (OUT.tyre - 0.24)).rotateZ(((i + 0.5) * 2 * Math.PI) / SPOKES));
   const [edge, rim] = [2.2, 3.5];
   const spread = Math.acos(edge / rim);
   const weight = Array.from({ length: 11 }, (_, i): Point => {
     const angle = Math.PI - spread + (i * spread) / 5;
     return [rim * Math.cos(angle), rim * Math.sin(angle)];
   });
-  kit.add(spoke, pierced(weight, [], 0.09, side * (OUT.tyre + 0.17)), disc(side, 1, 5.2, OUT.tyre + 0.36, [0, 0], 16));
+  kit.add(spoke, pierced(weight, [], 0.35, side * (OUT.tyre - 0.08)), disc(side, 1, 4.6, OUT.tyre + 0.36, [0, 0], 16));
   kit.add(gap, disc(side, 0.62, 5.2, OUT.tyre + 0.4, [0, 0], 12));
   kit.add(spoke, disc(side, 0.72, 5.2, OUT.arm, [CRANK, 0], 12));
   return kit.add(steel, disc(side, 0.36, 5.3, OUT.nut, [CRANK, 0], 10));

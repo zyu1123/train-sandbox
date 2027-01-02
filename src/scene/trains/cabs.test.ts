@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { TRAINS, isCabBuilt, trainType } from '../../data/trains';
+import { TRAINS, trainType } from '../../data/trains';
 import { cabOf, saloonOf } from './cabs';
 
 describe('the places inside a train', () => {
-  it('has a cab for every type that one was built for, inside its front vehicle', () => {
-    for (const type of TRAINS.filter(isCabBuilt)) {
-      const [unit] = type.units(type.cars.usual);
-      const { seats, inside, hand } = cabOf(type, unit);
+  it('has a cab for every type, inside the vehicle that it says', () => {
+    for (const type of TRAINS) {
+      const units = type.units(type.cars.usual);
+      const { seats, inside, hand, vehicle = 0 } = cabOf(type, units[0]);
+      const unit = units[vehicle];
       for (const [x, y, z] of seats) {
         expect(Math.abs(x), type.id).toBeLessThan(unit.length / 2);
         expect(y, type.id).toBeGreaterThan(15);
-        expect(y, type.id).toBeLessThan(26);
+        expect(y, type.id).toBeLessThan(27);
         expect(Math.abs(z), type.id).toBeLessThan(9);
       }
       // steam engines have no speedometer that moves

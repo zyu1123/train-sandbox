@@ -3,7 +3,7 @@
  * style sheet is laid out for Chinese; this is what gives way for the others: rows go on in
  * another one, and a column is as wide as the longest word in it.
  */
-:root:not(:lang(zh), :lang(ja), :lang(ko)) {
+:root:not(:lang(zh), :lang(ko)) {
   /* the bar along the top may take two rows, and what hangs below begins where it ends */
   .topbar {
     anchor-name: --bar;
@@ -55,6 +55,15 @@
 
   .train-setup {
     row-gap: 7px;
+  }
+
+  /* the name of a vehicle has a row of its own if it must, and is not cut off */
+  .aboard .which {
+    flex: 2.4 1 auto;
+  }
+
+  .aboard .which .btn:nth-child(2) {
+    flex: 1 0 auto;
   }
 
   .train-name {

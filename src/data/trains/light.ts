@@ -11,9 +11,9 @@ export type OpenCab = (typeof OPEN_CABS)[number];
 export const SINGLE_CABS: readonly string[] = ['hxd1', 'df11g'];
 export const isCabOpen = ({ id }: TrainType): boolean => OPEN_CABS.some((one) => one === id);
 
-/** Engines whose cabs nobody has built, so that there is neither a seat in them nor a light. */
-const NO_CABS: readonly string[] = ['a3', 'a4', 'j3a', 'gs4', 'bigboy'];
-export const isCabBuilt = ({ id }: TrainType): boolean => !NO_CABS.includes(id);
+/** From this year on headlights have light-emitting diodes, or look as if they had. Those of older trains have bulbs, whose light is warmer. */
+const DIODES = 2010;
+export const hasColdLamps = ({ since }: TrainType): boolean => since >= DIODES;
 
 /** Whether there is anything under its frame to hang a lamp on. The wheels of the crocodile are all behind its rods. */
 export const hasGearLamps = (type: TrainType, model: string): boolean => type.id !== 'croc' && hasCab(type, model);
@@ -46,6 +46,6 @@ export function cabinLight({ since, goods }: TrainType, model: string, drawn = f
 export const extrasOf = (type: TrainType): readonly Extra[] => {
   const { extras = [], saloons, cars: { usual } } = type;
   const units = type.units(usual);
-  const has: Partial<Record<Extra, boolean>> = { lamps: true, gear: units.some(({ model }) => hasGearLamps(type, model)), cab: isCabBuilt(type) && units.some(({ model }) => hasCab(type, model)), hall: units.some(({ model }) => hasHall(type, model)), saloon: units.some(({ model }) => cabinLight(type, model)), folk: isCabOpen(type) || units.some(({ model }) => saloons?.includes(model)) };
+  const has: Partial<Record<Extra, boolean>> = { lamps: true, gear: units.some(({ model }) => hasGearLamps(type, model)), cab: units.some(({ model }) => hasCab(type, model)), hall: units.some(({ model }) => hasHall(type, model)), saloon: units.some(({ model }) => cabinLight(type, model)), folk: isCabOpen(type) || units.some(({ model }) => saloons?.includes(model)) };
   return EXTRAS.filter((one) => has[one] || extras.includes(one));
 };

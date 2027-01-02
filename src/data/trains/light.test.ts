@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cabinLight, extrasOf, isCabBuilt, trainType, TRAINS } from '.';
+import { cabinLight, extrasOf, hasColdLamps, trainType, TRAINS } from '.';
 
 describe('the light of the passengers', () => {
   it('is in coaches, and not in engines or goods wagons', () => {
@@ -11,7 +11,7 @@ describe('the light of the passengers', () => {
   });
 
   it('can be lit in the cab of every engine that has one', () => {
-    for (const type of TRAINS.filter(({ family }) => /机车|蒸汽/.test(family))) expect(extrasOf(type).includes('cab'), type.id).toBe(isCabBuilt(type));
+    for (const type of TRAINS.filter(({ family }) => /机车|蒸汽/.test(family))) expect(extrasOf(type).includes('cab'), type.id).toBe(true);
     expect(extrasOf(trainType('e5'))).not.toContain('cab');
   });
 
@@ -22,5 +22,10 @@ describe('the light of the passengers', () => {
 
   it('is white in newer trains and yellow in older ones', () => {
     expect(cabinLight(trainType('115'), 'x')!.hue).not.toBe(cabinLight(trainType('n700s'), 'x')!.hue);
+  });
+
+  it('has headlights with a warm light on old trains, and with a cold one on new ones', () => {
+    for (const id of ['ivh', 'd51', 'bigboy', 'ss9', 'df11g', 'br103', 'hst']) expect(hasColdLamps(trainType(id)), id).toBe(false);
+    for (const id of ['cr400af', 'cr400afz', 'cr300af', 'e8', 'n700s', 'hxd3d']) expect(hasColdLamps(trainType(id)), id).toBe(true);
   });
 });

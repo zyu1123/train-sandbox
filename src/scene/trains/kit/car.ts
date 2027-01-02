@@ -9,7 +9,9 @@ import { RAISED } from './gear';
 import type { Joints, Way } from './moving';
 import { FacePen } from './pen';
 
-const HEAD_LIT = wash('#fff7dc');
+const HEAD_LIT = wash('#fff3d0');
+/** The same with light-emitting diodes. */
+const COLD_LIT = wash('#f2f8ff');
 /** Glass with nothing behind it that shines. */
 const HEAD_DARK = unlit('#6c7172');
 const TAIL_LIT = wash('#ff4534');
@@ -23,9 +25,9 @@ type LampName = 'head' | 'tail' | 'rear-head' | 'rear-tail' | 'glass' | 'milk' |
 /**
  * Show the lamps at one end of a vehicle for the way the train is going:
  * headlights when that end leads, tail lights when it trails, and none of them
- * where something is coupled to it.
+ * where something is coupled to it. Newer ones are `cold`.
  */
-export function setLamps(body: THREE.Object3D, leading: boolean | null, end: '' | 'rear-' = '', lanterns = false, dots = false): void {
+export function setLamps(body: THREE.Object3D, leading: boolean | null, end: '' | 'rear-' = '', lanterns = false, dots = false, cold = false): void {
   for (const child of body.children) {
     if (!(child instanceof THREE.Mesh)) continue;
     // the lanterns that are hung on the last one of a train, and taken off again when it is no longer that
@@ -37,9 +39,10 @@ export function setLamps(body: THREE.Object3D, leading: boolean | null, end: '' 
     // it throws light on what is in front of it: see drawing/beams.ts
     child.userData.lantern = lanterns;
     child.userData.dots = dots;
+    child.userData.cold = cold;
     child.userData.beam = lit ? (head ? 'head' : 'tail') : null;
     child.visible = lit || !child.userData.hidden;
-    child.material = head ? (lit ? HEAD_LIT : HEAD_DARK) : lit ? (dots ? DOTS_LIT : TAIL_LIT) : TAIL_DARK;
+    child.material = head ? (lit ? (cold ? COLD_LIT : HEAD_LIT) : HEAD_DARK) : lit ? (dots ? DOTS_LIT : TAIL_LIT) : TAIL_DARK;
   }
 }
 
@@ -72,7 +75,7 @@ export function setGearLamps(body: THREE.Object3D, on: boolean): void {
   for (const child of body.children) {
     if (!(child instanceof THREE.Mesh) || child.name !== 'gear') continue;
     child.material = on ? HEAD_LIT : HEAD_DARK;
-    child.userData.lights = on ? lightsIn(child, (_, z) => [{ way: new THREE.Vector3(0, -1, -0.45 * Math.sign(z)).normalize(), hue: WARM, strength: 2.4, reach: 26, size: 0.9, hangs: true }]) : undefined;
+    child.userData.lights = on ? lightsIn(child, (_, z) => [{ way: new THREE.Vector3(0, -1, -0.45 * Math.sign(z)).normalize(), hue: WARM, strength: 2.4, reach: 26, size: 0.9, hangs: true, sunk: true }]) : undefined;
   }
 }
 
