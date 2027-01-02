@@ -94,6 +94,8 @@ interface Thrown {
   way: THREE.Vector3;
   hue: THREE.Vector3;
   head: boolean;
+  /** It is that of the tail lamps of a train. */
+  tail?: boolean;
   size: number;
   reach?: number;
   floor?: number;
@@ -127,6 +129,8 @@ export class Beams {
   };
   /** The headlights among them, the nearest first, as the camera sees them: what falls through their light shines. */
   heads: readonly Pick<Thrown, 'at' | 'way' | 'hue'>[] = [];
+  /** And the tail lamps of the trains, whose light does not go far. */
+  tails: readonly Pick<Thrown, 'at' | 'way' | 'hue'>[] = [];
   private readonly tiles = new Tiles();
   private readonly span = new THREE.Vector2();
 
@@ -199,13 +203,15 @@ export class Beams {
         const strength = rows ? ROWS.far + (ROWS.near - ROWS.far) * apart : flush ? DOTTED : WARNS;
         shine({ at, way, hue: head ? hue : hue.clone().multiplyScalar(strength), head, size: rows ? ROWS.size : size });
       }
-      beams.push({ at: middle.divideScalar(lamps.length).addScaledVector(way, flush ? NOSE : 1.5), way, hue: head ? thrown : thrown.clone().multiplyScalar(REDDENS), head, size });
+      beams.push({ at: middle.divideScalar(lamps.length).addScaledVector(way, flush ? NOSE : 1.5), way, hue: head ? thrown : thrown.clone().multiplyScalar(REDDENS), head, tail: !head, size });
     }
     // what is behind the camera for as far as its light goes is not to be seen
     const seen = beams.filter(({ at, head, along }) => at.z < (head ? FAR : NEAR + (along?.length() ?? 0)));
     const thrown = nearest(seen.filter(({ along, spare }) => !along && !spare), BEAMS);
     thrown.push(...nearest(seen.filter(({ along, spare }) => along || spare), BEAMS - thrown.length));
-    this.heads = seen.filter(({ head }) => head).sort((a, b) => a.at.lengthSq() - b.at.lengthSq());
+    const first = (a: Thrown, b: Thrown): number => a.at.lengthSq() - b.at.lengthSq();
+    this.heads = seen.filter(({ head }) => head).sort(first);
+    this.tails = seen.filter(({ tail }) => tail).sort(first);
     // those in the coaches and on the roads, of which there are a great many, get what the lamps of the trains and signals leave
     const shining = nearest(glows.filter(({ bare, mute }) => !bare && !mute), GLOWS);
     shining.push(...nearest(glows.filter(({ mute }) => mute), Math.min(ROADS, GLOWS - shining.length)));

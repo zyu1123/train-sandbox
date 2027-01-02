@@ -1,4 +1,4 @@
-import type { Paint } from '../../drawing/ink';
+import { type Paint, atWindow } from '../../drawing/ink';
 import { Site } from './site';
 import { P, airCon, parapet, sash } from './parts';
 import type { SignPen } from './pen';
@@ -114,9 +114,11 @@ export const packets = (name: string, width: number, height: number, rows: numbe
 export function slidingDoors(b: Site, u: number, width: number, height: number, w: number, frame: Paint, leaves = 2, glass = P.glass): void {
   b.rect(frame, u - width / 2, u + width / 2, 0.6, height, w);
   const each = width / leaves;
+  // all the leaves are in front of the same hall
+  const lit = atWindow(glass, u, 3.2);
   for (let i = 0; i < leaves; i++) {
     const x = u - width / 2 + i * each;
-    b.rect(glass, x + 0.45, x + each - 0.45, 3.2, height - 0.7, w + 0.15).rect(P.steel, x + (i % 2 ? 0.6 : each - 1), x + (i % 2 ? 1 : each - 0.6), 5.6, 8, w + 0.3);
+    b.rect(lit, x + 0.45, x + each - 0.45, 3.2, height - 0.7, w + 0.15).rect(P.steel, x + (i % 2 ? 0.6 : each - 1), x + (i % 2 ? 1 : each - 0.6), 5.6, 8, w + 0.3);
   }
 }
 

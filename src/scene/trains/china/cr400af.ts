@@ -47,14 +47,23 @@ const CAB_WINDOW = [[24.5, 16.02], [24.9, 16.24], [26.1, 16.64], [28.2, 17.25], 
 /**
  * The lamps seen from the side. Each has five corners: one in front, one at
  * the red line, one at the rear, a bend in the lower edge, and the edge next
- * to the red line is the longest. There is a dark joint round it, a silver
- * frame, and a clear cover over all that is in there.
+ * to the red line is the longest. There is a clear cover over all that is in
+ * there, with a silver edge as thin as a line, and a joint round that.
  */
-const LAMP = [[15.6, 12.78], [17.4, 13.5], [18.5, 13.98], [19.8, 14.55], [21.4, 15.1], [22.7, 15.4], [25.2, 15.5], [28, 15.44], [26.4, 14.95], [24.4, 14.34], [22.6, 13.79], [20.8, 13.33], [18.5, 12.99], [17, 12.8]] as const;
-const LAMP_FRAME = [[15.95, 12.87], [17.5, 13.46], [18.6, 13.92], [19.9, 14.48], [21.45, 15], [22.8, 15.3], [25.2, 15.4], [27.4, 15.36], [26.2, 14.99], [24.35, 14.43], [22.5, 13.88], [20.75, 13.43], [18.5, 13.09], [17, 12.89]] as const;
 /** The corners of the cover. */
 const [TIP, UPPER, REAR, BEND] = [[17, 13.04], [22.75, 15.12], [26.3, 15.2], [20.75, 13.58]] as const;
 const LAMP_GLASS = [TIP, [18.7, 13.72], [20, 14.28], [21.5, 14.8], UPPER, [24.6, 15.22], REAR, [24.3, 14.57], [22.45, 14.02], BEND, [18.7, 13.25]] as const;
+/** An outline that goes round another one, so far from it everywhere. */
+const round = (line: Outline, by: number): Outline => {
+  const turns = Math.sign(line.reduce((sum, [d, y], i) => sum + d * line[(i + 1) % line.length][1] - line[(i + 1) % line.length][0] * y, 0));
+  const out = ([a, b]: readonly [number, number], [c, d]: readonly [number, number]): [number, number] => [(turns * (d - b)) / Math.hypot(c - a, d - b), (-turns * (c - a)) / Math.hypot(c - a, d - b)];
+  return line.map((p, i) => {
+    const [[a, b], [c, d]] = [out(line.at(i - 1)!, p), out(p, line[(i + 1) % line.length])];
+    // at a sharp corner it is cut off before it gets too long
+    const far = by / Math.max((1 + a * c + b * d) / 2, 0.45) / 2;
+    return [p[0] + (a + c) * far, p[1] + (b + d) * far];
+  });
+};
 
 /** The windscreen, half of it seen from above. */
 const GLASS = [
@@ -196,14 +205,21 @@ const LIGHTS: readonly (readonly [from: readonly [number, number], to: readonly 
 /** The two headlights between them: where they are, and how large. */
 const BULBS = [[22.9, 14.56, 0.4], [20.1, 13.72, 0.27]] as const;
 
-/** A lamp on one side: a hole with a silver frame and a dark joint round it, two headlights down in there, and the rows of small lights, which are white in front of a train and red behind it. */
+/** A lamp on one side: a hole with a thin silver edge and a joint round it, two headlights down in there, and the rows of small lights, which are white in front of a train and red behind it. */
 function lampHouse(kit: Car, hull: Hull, s: 1 | -1): void {
   const on = (d: number, y: number, by: number): THREE.Vector3 => hull.flank(d, y, s, by);
   const shift = on(21, 14.2, 1).sub(on(21, 14.2, 0));
   const lifted = (line: Outline, by: number): THREE.BufferGeometry => hull.onSide(line, s).translate(shift.x * by, shift.y * by, shift.z * by);
   const holed = (g: THREE.BufferGeometry): THREE.BufferGeometry => cutOut(g, LAMP_GLASS, (x, y) => [CAB / 2 - x, y], () => true);
-  kit.add(paint('#2b3034'), holed(lifted(LAMP, 0)));
-  kit.add(paint('#dcdbd5'), holed(lifted(LAMP_FRAME, 0.1)));
+  /** So far outside the cover as it is measured on the skin, which lies almost flat above the lamp: from the side a narrow edge would look like a broad one there. */
+  const rim = (by: number): Outline =>
+    round(LAMP_GLASS, by).map(([d, y], i) => {
+      const [d0, y0] = LAMP_GLASS[i];
+      const part = Math.min(Math.hypot(d - d0, y - y0) / on(d, y, 0).distanceTo(on(d0, y0, 0)), 1);
+      return [d0 + (d - d0) * part, y0 + (y - y0) * part];
+    });
+  kit.add(paint('#4a5055'), holed(lifted(rim(0.075), 0.02)));
+  kit.add(paint('#c6c9c9'), holed(lifted(rim(0.035), 0.05)));
   /** Flat pieces with four corners, which are seen from outside. */
   const faces = (corners: THREE.Vector3[][]): THREE.BufferGeometry => {
     const g = new THREE.BufferGeometry().setFromPoints(corners.flatMap(([a, b, c, d]) => (b.clone().sub(a).cross(c.clone().sub(a)).dot(shift) > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c])));
@@ -215,13 +231,13 @@ function lampHouse(kit: Car, hull: Hull, s: 1 | -1): void {
   const ring: (readonly [number, number])[] = [...LAMP_GLASS, LAMP_GLASS[0]];
   const middle = on(21.4, 14.3, 0);
   const wall = ring.slice(1).flatMap(([d, y], i) => {
-    const [a, b] = [on(ring[i][0], ring[i][1], 0.14), on(d, y, 0.14)];
+    const [a, b] = [on(ring[i][0], ring[i][1], 0.05), on(d, y, 0.05)];
     const [c, e] = [on(d, y, -SUNK - 0.1), on(ring[i][0], ring[i][1], -SUNK - 0.1)];
     return b.clone().sub(a).cross(c.clone().sub(a)).dot(middle.clone().sub(a)) > 0 ? [a, b, c, a, c, e] : [a, c, b, a, e, c];
   });
   const walls = new THREE.BufferGeometry().setFromPoints(wall);
   walls.computeVertexNormals();
-  kit.add(paint('#aeb6b8', 'bare'), walls);
+  kit.add(paint('#4d565c', 'bare'), walls);
   kit.lens('glass', lifted(LAMP_GLASS, 0));
   for (const [d, y, r] of BULBS) {
     const bowl = lifted(Array.from({ length: 20 }, (_, i) => [d + 2.3 * r * Math.cos((i * Math.PI) / 10), y + (0.8 * r * Math.cos((i * Math.PI) / 10)) + r * 0.62 * Math.sin((i * Math.PI) / 10)] as const), -SUNK + 0.1);
@@ -267,14 +283,13 @@ function face(kit: Car, hull: Hull, look: Look, open: boolean, fine: boolean): v
   }
   // the cover over the coupler opens down the middle
   if (!open) kit.add(paint('#6b6a64', 'bare'), hull.seam([[0, 8.95], [0, 8], [0, 7], [0, 6.8], [0, 5.2], [0, 4.4], [0, 3.65]], 0.1));
-  // two arms side by side, whose feet are in the middle, hold the wiper's blade along the glass
+  // there is one large wiper: an arm whose foot is in the middle, and a long blade up one side of the glass
   const above = (d: number, a: number, by: number): [number, number, number] => hull.crown(d, a, by).toArray();
   const thin = (points: ReadonlyArray<readonly [number, number, number]>, wide: number): void => {
     points.slice(1).forEach((q, i) => kit.add(black, bar(above(...points[i]), above(...q), wide)));
   };
-  thin([[16.4, 0, 0.1], [18.7, -1.15, 0.5], [20.5, -2.4, 0.5], [23.8, -2.65, 0.4]], 0.13);
-  thin([[16.4, -0.4, 0.1], [18.7, -1.55, 0.5], [20.6, -2.8, 0.5], [23.8, -3.05, 0.4]], 0.13);
-  thin([[19.1, -3.1, 0.15], [22.6, -3, 0.35], [26.4, -2.85, 0.15]], 0.18);
+  thin([[16.2, -0.1, 0.15], [18.4, -1.2, 0.5], [20.4, -2.3, 0.55], [23.4, -2.85, 0.45]], 0.24);
+  thin([[18.3, -3.15, 0.15], [20.8, -3.1, 0.25], [23.4, -2.95, 0.3], [26.4, -2.65, 0.25], [29.2, -2.25, 0.15]], 0.2);
   // the plough under the nose
   const x = (d: number): number => CAB / 2 - d;
   const plough = [[20, 8.3], [14, 7.4], [9.5, 5.6], [6.4, 3.3], [6.2, 0]] as const;

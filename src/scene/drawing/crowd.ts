@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { Pose } from '../../core/math';
 import type { Model } from './build';
 import { Copies } from './copies';
-import { lamplight } from './lamplight';
 import { placeAt } from './look';
 import { type View, Watched } from './view';
 
@@ -52,18 +51,10 @@ export class Crowd {
   /** What cannot be shown yet, by its model, or is so only by what is there in its place. */
   private missing: [model: Model, alike: Placed[]][] = [];
   private all: readonly Placed[] = [];
-  /** Where the lamps are on all these things. */
-  private readonly lamps: Parameters<typeof lamplight.add>[0] = (put) => {
-    for (const [model, { copies }] of this.kinds) {
-      const { lamps } = model.geometry.userData;
-      if (lamps) copies.each((places, from) => put(lamps, places, from));
-    }
-  };
 
   /** Show these things, as far as their models are there. The others wait for `more`. */
   show(things: readonly Placed[]): void {
     this.all = things;
-    lamplight.add(this.lamps);
     const kinds = new Map<Model, Placed[]>();
     const add = (thing: Placed): void => {
       const alike = kinds.get(thing.model);
@@ -139,7 +130,6 @@ export class Crowd {
   }
 
   dispose(): void {
-    lamplight.delete(this.lamps);
     for (const model of this.kinds.keys()) this.drop(model);
   }
 

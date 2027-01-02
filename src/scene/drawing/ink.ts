@@ -216,7 +216,8 @@ void main() {
   #endif
   if (mark == WINDOW || mark == BLIND) {
     float chance = fract(sin(dot(stands.xz, vec2(12.9898, 78.233))) * 43758.5453);
-    vHome = vec2(mod(rest + floor(chance * 4.0), 4.0), fract(chance * 7.0 + rest * 0.37));
+    // in one house all the lamps are of one sort. Where nobody is at home it is dark at any hour.
+    vHome = vec2(vShines > 0.0 ? mod(rest + floor(chance * 4.0), 3.0) : 9.0, fract(chance * 7.0));
   }
   vOwn = uSeason.x + uSeason.y > 0.0 ? fract(sin(dot(stands.xz, vec2(39.3467, 11.1351))) * 24634.6345) : 0.0;
   #include <beginnormal_vertex>
@@ -299,7 +300,6 @@ uniform bool uDark;
 uniform bool uSketch;
 uniform float uNight;
 uniform float uAwake;
-uniform float uSigns; // is there a lamp behind what is written here, or in front of it?
 uniform float uSun;
 uniform float uWet;
 uniform vec4 uSeason; // spring, autumn, winter, and snow
@@ -631,9 +631,7 @@ void main() {
         float clear = 1.0 - sheet.a;
         float pane = clamp(clear * 64.0, 0.0, 1.0) * (1.0 - smoothstep(0.02, 0.05, clear)) * inkGlass(pow(sheet.rgb, vec3(1.0 / 2.2)));
         colour = mix(colour, vec3(1.0, 0.870, 0.560), uNight * pane);
-        // nobody puts a lamp behind what lies on a roof
-        float sign = uSigns * step(0.74, sheet.a) * (1.0 - smoothstep(0.82, 0.86, sheet.a)) * (1.0 - smoothstep(0.3, 0.5, inkLevel));
-        glow = max(uNight * pane, 0.62 * uNight * sign);
+        glow = uNight * pane;
       }
     }
     #endif
@@ -658,7 +656,7 @@ export function inked(sheet: THREE.Texture = BLANK, uFull = { value: 1 }, isStre
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uRatio, uDark, uSketch, uNight: AIR.uNight, uAwake: AIR.uAwake, uSun: AIR.uSun, uWet: AIR.uWet, uSeason: AIR.uSeason, uSigns: { value: isStreet ? 1 : 0 }, uOpen: { value: isStreet ? 1 : 0 }, uSnow, uRoofs, uRoofAt, uRoofOf, uRoof: { value: -1e4 }, uCabin: { value: new THREE.Vector4() }, uSpan: { value: new THREE.Vector2(-1e4, 1e4) }, uSheet: { value: sheet }, uFull, uGone: { value: new THREE.Vector3() } },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uRatio, uDark, uSketch, uNight: AIR.uNight, uAwake: AIR.uAwake, uSun: AIR.uSun, uWet: AIR.uWet, uSeason: AIR.uSeason, uOpen: { value: isStreet ? 1 : 0 }, uSnow, uRoofs, uRoofAt, uRoofOf, uRoof: { value: -1e4 }, uCabin: { value: new THREE.Vector4() }, uSpan: { value: new THREE.Vector2(-1e4, 1e4) }, uSheet: { value: sheet }, uFull, uGone: { value: new THREE.Vector3() } },
     lights: true,
   });
   // what every corner has of a model that says nothing about that

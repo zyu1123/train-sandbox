@@ -64,18 +64,23 @@ export function sash(b: Site, u: number, v: number, width: number, height: numbe
 /** Slim frames of metal, and what is drawn down behind the glass. */
 export const FRAME = paint('#b4b5ad', 'bare', 0.6);
 const SHADE = paint('#dcd0b6', 'blind');
+/** No room has more panes than this. */
+const ROOMY = 6;
 
 /**
  * A band of windows. `shades` says for every pane whether there is a blind in
- * front of it: b all of it, h half, c a curtain at the side.
+ * front of it: b all of it, h half, c a curtain at the side. Panes side by side
+ * belong to one room, so there is one lamp behind them all.
  */
 export function ribbon(b: Site, u0: number, u1: number, v: number, high: number, panes: number, shades = '', { frame = FRAME, glass = P.glass, w = 0 }: { frame?: Paint; glass?: Paint; w?: number } = {}): void {
   const each = (u1 - u0) / panes;
+  const rooms = Math.ceil(panes / ROOMY);
   b.rect(frame, u0 - 0.4, u1 + 0.4, v - 0.4, v + high + 0.4, w + 0.15);
   for (let i = 0; i < panes; i++) {
     const [x, shade] = [u0 + i * each, shades[i % Math.max(shades.length, 1)]];
-    const blind = atWindow(SHADE, x, v);
-    b.rect(atWindow(glass, x, v), x, x + each, v, v + high, w + 0.3);
+    const room = u0 + Math.floor((i * rooms) / panes) * ROOMY * each;
+    const blind = atWindow(SHADE, room, v);
+    b.rect(atWindow(glass, room, v), x, x + each, v, v + high, w + 0.3);
     if (i) b.rect(frame, x - 0.2, x + 0.2, v, v + high, w + 0.6);
     if (shade === 'b') b.rect(blind, x, x + each, v, v + high, w + 0.45);
     if (shade === 'h') b.rect(blind, x, x + each, v + high * 0.45, v + high, w + 0.45);

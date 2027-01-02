@@ -50,7 +50,7 @@ export const CALLS: readonly Call[] = [
   { from: TREES, name: 'warbler', often: 1.1, loud: 0.15, up: 26, when: SINGERS },
   { from: TREES, name: 'dove', often: 1, loud: 0.17, up: 30, when: BIRDS },
   { from: ['field'], name: 'skylark', often: 2.4, loud: 0.09, up: 120, when: { ...SINGERS, weather: { ...NOT_IN_RAIN, cloudy: 0.7, fog: NEVER } } },
-  { from: ['field', 'pond', 'reeds'], name: 'croak', often: 5, loud: 0.12, up: 0, when: { season: { autumn: NEVER, winter: NEVER }, hour: { dusk: 1.8, night: 2.4 }, weather: { rain: 2, snow: NEVER } } },
+  { from: ['field', 'pond', 'reeds'], name: 'croak', often: 5, loud: 0.12, up: 0, when: { season: { autumn: NEVER, winter: NEVER }, hour: { dusk: 1.8, night: 2.4 }, weather: { rain: NEVER, snow: NEVER } } },
   { from: TREES, name: 'cicada', often: 5, loud: 0.11, up: 26, when: { season: { spring: NEVER, autumn: NEVER, winter: NEVER }, hour: { dawn: 0.5, day: NEVER, night: NEVER }, weather: NOT_IN_RAIN } },
   { from: ['tree', 'house', 'shrub', 'field'], name: 'bellCricket', often: 9, loud: 0.09, up: 2, when: { season: { spring: NEVER, summer: NEVER, winter: NEVER }, hour: { dawn: 0.4, day: NEVER, dusk: 0.7 }, weather: { rain: 0.15, snow: NEVER } } },
   { from: TREES, name: 'owl', often: 1.8, loud: 0.13, up: 34, when: { hour: { dawn: 0.3, day: NEVER, dusk: 0.3 }, weather: { rain: 0.2, snow: 0.4 } } },

@@ -73,7 +73,7 @@ const AT: Readonly<Record<Hour, Partial<Look>>> = {
   day: {},
   dawn: { night: 0.45, awake: 1, dim: [0.92, 0.87, 0.86], veil: [0.045, 0.035, 0.055], shade: [0.73, 0.77, 0.92], low: [0.97, 0.84, 0.7], high: [0.65, 0.72, 0.8], own: 1, fog: [0.99, 0.96, 0.93], dense: 0.1, lying: 0.6, thick: 1.4 },
   dusk: { night: 0.8, awake: 2.4, dim: [0.89, 0.75, 0.66], veil: [0.045, 0.02, 0.045], shade: [0.66, 0.67, 0.9], low: [0.97, 0.7, 0.46], high: [0.47, 0.45, 0.6], own: 1, fog: [1, 0.92, 0.84], dense: 0.05, thick: 1.2 },
-  night: { night: 1, awake: 3, dim: [0.385, 0.435, 0.57], veil: [0.018, 0.03, 0.072], shade: [0.8, 0.8, 0.84], low: [0.36, 0.41, 0.54], high: [0.17, 0.21, 0.37], own: 1 },
+  night: { night: 1, awake: 3, dim: [0.315, 0.365, 0.5], veil: [0.014, 0.025, 0.065], shade: [0.8, 0.8, 0.84], low: [0.3, 0.35, 0.48], high: [0.14, 0.18, 0.33], own: 1 },
 };
 
 /** `dim` and `sun` go on top of what the hour leaves. */

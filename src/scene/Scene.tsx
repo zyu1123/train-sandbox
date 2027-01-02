@@ -12,7 +12,6 @@ import { LiftLayer } from './carry/LiftLayer';
 import { Clockwork } from './Clockwork';
 import { AIR } from './drawing/air';
 import { InkPass } from './drawing/InkPass';
-import { lamplight } from './drawing/lamplight';
 import { usePace } from './drawing/pacing';
 import { GRADES } from './drawing/quality';
 import { sheets } from './drawing/sheets';
@@ -96,7 +95,7 @@ export function Scene() {
         // the screen's own pixels, or fewer if the computer cannot keep up
         dpr={[0.5, fineness]}
         camera={{ ...LENS, far: 60000, position: VIEWS.angled }}
-        onCreated={({ get }) => expose({ three: get, running, usePace, AIR, lamplight, useAir })}
+        onCreated={({ get }) => expose({ three: get, running, usePace, AIR, useAir })}
         onPointerLeave={pointerLeft}
       >
         <Clockwork>

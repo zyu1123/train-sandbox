@@ -3,10 +3,9 @@ import { type Seat, useStore } from '../app/store';
 import { isBare } from '../core/layout';
 import { t } from '../lang';
 import { Filming } from './Filming';
-import { Hour } from './Hour';
 import { Settings } from './Settings';
 import { Sound } from './Sound';
-import { Weather } from './Weather';
+import { Time, Weather } from './Weather';
 
 /** The icon of the application, small: a piece of track on a sheet of old paper with stains of colour. */
 function Logo() {
@@ -118,7 +117,7 @@ export function TopBar() {
         </button>
         <Filming />
         <span className="divider" />
-        <Hour />
+        <Time />
         <Weather />
         <Settings />
         <Sound />

@@ -6,7 +6,6 @@ import { AIR } from './air';
 import { Beams, LAMPLIGHT } from './beams';
 import { Fall, type Falling } from './fall';
 import { uDark, uPage, uRatio, uSketch, uSnow } from './ink';
-import { Lamplight } from './lamplight';
 import { OPENNESS } from './openness';
 import { OUTDOORS, SMOOTH, daylight, isDark, lookUp } from './outdoors';
 import { STARS } from './stars';
@@ -17,7 +16,7 @@ import { roofsNear } from './roofs';
 import { Shades } from './shades';
 import { SHRINK } from './sheets';
 import { BLOCK, SPREAD, SURVEY } from './survey';
-import { Town } from './town';
+import { TOWNLIGHT, Town } from './town';
 import { View, Watched } from './view';
 
 /**
@@ -67,8 +66,8 @@ uniform float uEye;   // how high above the table the camera is
 uniform float uNight;
 uniform vec2 uSpan;   // half of what the camera sees at a distance of one
 uniform vec3 uUp;     // which way is up, as the camera sees it
-uniform sampler2D tShine; // the light of lamps, and what is left of it in the air
-uniform sampler2D tHalo;  // what glows, spread out
+uniform float uLit;   // how much of the light of windows is to be seen
+uniform mat4 uTable;  // from the camera to the table
 
 const vec3 INK = vec3(0.180, 0.140, 0.105);
 const vec3 PAPER = vec3(0.905, 0.868, 0.768);
@@ -112,6 +111,7 @@ float nearness(vec2 uv) {
 }
 
 ${LAMPLIGHT}
+${TOWNLIGHT}
 
 /** Whatever lies well behind the subject is drawn faintly. */
 float farness(float here) {
@@ -149,17 +149,22 @@ vec3 washed(vec2 uv, float here, float far) {
   wash = mix(vec3(luma(wash)), wash, 0.70);          // quiet pigments
   wash = mix(wash, vec3(1.0), 0.10);                 // thin enough for the paper to show
   wash *= mix(vec3(1.0), PAPER / 0.90, 0.75);
-  wash *= mix(uShade, vec3(1.0), smoothstep(0.05, 0.36, light));
-  wash = mix(wash, PAPER, 0.62 * far);
+  // the shade is only where the sun or the moon does not get: a lamp knows nothing of it
+  vec3 plain = mix(wash, PAPER, 0.62 * far);
+  wash = mix(wash * mix(uShade, vec3(1.0), smoothstep(0.05, 0.36, light)), PAPER, 0.62 * far);
   float mist = mistAt(uv, here);
   wash = mix(wash, uFog.rgb, mist);
+  plain = mix(plain, uFog.rgb, mist);
   float lost = uOwn * smoothstep(1500.0, 12500.0, 1.0 / here); // the sheet turns into the sky somewhere out there
-  // those of the trains and signals, and by night those of everything else too
-  vec3 lamps = uBeams > 0 ? lamplight(uv, vec3((uv * 2.0 - 1.0) * uSpan, -1.0) / here, normalize(surface.xyz * 2.0 - 1.0)) : vec3(0.0);
+  // the lamps are the same as outdoors: those of the trains and signals, and by night those of everything else too
+  vec3 at = vec3((uv * 2.0 - 1.0) * uSpan, -1.0) / here;
+  vec3 facing = normalize(surface.xyz * 2.0 - 1.0);
+  vec3 lamps = uBeams > 0 ? lamplight(uv, at, facing) : vec3(0.0);
+  if (uLit > 0.0) lamps += uLit * townlight((uTable * vec4(at, 1.0)).xyz, mat3(uTable) * facing);
   if (uNight > 0.0) {
     // where a lamp shines the colours come back, but they are never brighter than by day
-    vec3 shone = 1.0 - exp(-1.8 * (textureLod(tShine, uv, 0.0).rgb + lamps));
-    wash = mix(atThisHour(wash), wash * vec3(1.0, 0.96, 0.86), shone);
+    vec3 shone = 1.0 - exp(-2.4 * lamps);
+    wash = mix(atThisHour(wash), plain * vec3(1.0, 0.96, 0.86), shone);
     wash = mix(wash, seen.rgb, marks(uv).y * (1.0 - 0.75 * mist));
   } else {
     wash = min(atThisHour(wash) + 0.13 * seen.rgb * lamps, 1.0);
@@ -242,10 +247,6 @@ void main() {
   } else {
     col = washed(uv, here, far);
   }
-  if (uNight > 0.0) {
-    vec3 air = textureLod(tHalo, uv, 0.0).rgb * mix(0.85, 2.4, tiny(here)) + vec3(1.0, 0.86, 0.60) * textureLod(tShine, uv, 0.0).a;
-    col = 1.0 - (1.0 - min(col, 1.0)) * (1.0 - min(air, 0.85));
-  }
   if (uGlows > 0) col = 1.0 - (1.0 - min(col, 1.0)) * exp(-shine(uv, here));
   result = vec4(col, 1.0);
 }
@@ -285,6 +286,9 @@ function shareOut(ways: THREE.Vector2[], spots: number, reach: number): number {
 
 /** How far the edge of a shadow is blurred, in pixels of the shadows: in the sun, and by the light of the moon. */
 const [SHARP, SOFT] = [2, 4];
+
+/** What there is by day for what falls to be seen by. */
+const DARKNESS = { heads: [], tails: [] };
 
 /** So many pixels wide and high. */
 interface Page {
@@ -333,10 +337,11 @@ export class InkRenderer {
     uClip: { value: new THREE.Vector2(1, 2) },
     uSpan: { value: new THREE.Vector2(1, 1) },
   };
-  private readonly lamplight = new Lamplight(this.known);
   private readonly drawing = {
     ...this.known,
-    ...this.lamplight.given,
+    ...this.town.uniforms,
+    uLit: daylight.uLit,
+    uTable: { value: new THREE.Matrix4() },
     ...this.beams.uniforms,
     uUp: { value: new THREE.Vector3(0, 1, 0) },
     tBusy: { value: this.busy.texture },
@@ -369,12 +374,10 @@ export class InkRenderer {
   /** What a picture as it looks outdoors asks for besides. */
   private readonly outdoors = {
     ...this.drawing,
-    ...this.town.uniforms,
     ...daylight,
     uWeather: { value: new THREE.Vector4() },
     uMoon: { value: new THREE.Vector3(0, 1, 0) },
     uLevel: { value: 1 },
-    uTable: { value: new THREE.Matrix4() },
     tOpen: { value: this.open.texture },
   };
   private readonly survey = new Pass(SURVEY, this.known);
@@ -408,7 +411,7 @@ export class InkRenderer {
     const { scenery, shades } = oneOfEach();
     // they depend on what sort of picture they are for
     gl.setRenderTarget(this.written);
-    const made = [scenery, shades, ...this.lamplight.parts, ...[this.survey, this.spread, this.draw, this.look, this.lit, this.smooth, PRINT, ...Object.values(SHRINK), this.town].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
+    const made = [scenery, shades, ...[this.survey, this.spread, this.draw, this.look, this.lit, this.smooth, PRINT, ...Object.values(SHRINK), this.town].map(({ mesh }) => mesh)].map((things) => gl.compileAsync(things, camera, scene));
     gl.setRenderTarget(null);
     await Promise.all(made);
     // Direct3D goes over them again when they are really used, and better now than later
@@ -447,15 +450,15 @@ export class InkRenderer {
     this.beams.clear();
     this.town.clear();
     const light = this.lookAt(scene, shaded);
+    lookUp();
+    this.drawing.uTable.value.copy(camera.matrixWorld);
+    if (isNight) {
+      this.town.draw(gl);
+      this.beams.note(this.town.roads);
+    }
     if (isReal) {
-      lookUp();
       const { outdoors, falling } = this;
       outdoors.uWeather.value.set(falling.rain, falling.snow, falling.clouds, falling.fog);
-      outdoors.uTable.value.copy(camera.matrixWorld);
-      if (isNight) {
-        this.town.draw(gl);
-        this.beams.note(this.town.roads);
-      }
       if (light) {
         const way = light.position.clone().sub(light.target.position).normalize();
         outdoors.uLevel.value = way.y;
@@ -482,8 +485,6 @@ export class InkRenderer {
     this.drawing.uEye.value = camera.matrixWorld.elements[13];
     const { elements: e } = camera.projectionMatrix;
     this.drawing.uLens3.value.set(e[0], e[5], e[8], e[9]);
-    if (AIR.uNight.value && !isReal) this.lamplight.draw(gl, camera, this.view);
-    else this.lamplight.rest();
     if (isReal) this.look.draw(gl, this.open);
     // what falls comes on top of a picture that is kept: see `drip`
     const falls = !onto && this.isFalling;
@@ -496,7 +497,7 @@ export class InkRenderer {
       this.smooth.draw(gl, last);
     } else (isReal ? this.lit : this.draw).draw(gl, last);
     if (falls) {
-      (this.fall ??= new Fall()).through(camera, this.written.depthTexture!, this.written.textures[2], isNight ? this.beams.heads : []);
+      (this.fall ??= new Fall()).through(camera, this.written.depthTexture!, this.written.textures[2], isNight ? this.beams : DARKNESS);
       this.drip(gl);
     }
     gl.setRenderTarget(null);
@@ -591,7 +592,6 @@ export class InkRenderer {
     this.still?.dispose();
     this.fall?.dispose();
     this.still = this.fall = null;
-    this.lamplight.dispose();
     this.beams.dispose();
     this.town.dispose();
     for (const pass of [this.survey, this.spread, this.draw, this.look, this.lit, this.smooth, this.copy]) pass.dispose();

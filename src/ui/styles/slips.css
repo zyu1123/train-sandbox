@@ -59,6 +59,40 @@
   fill: var(--ochre);
 }
 
+.sky-sign .warm {
+  fill: #d98a4a;
+}
+
+.sky-sign .pink {
+  fill: #e6aca8;
+}
+
+.sky-sign .green {
+  fill: #93a45c;
+}
+
+.sky-sign .grey {
+  fill: #c3c4bd;
+}
+
+.sky-sign .water {
+  stroke: #47698f;
+}
+
+/* a sign over each name */
+.signs button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.signs .sky-sign {
+  width: 28px;
+  height: 22px;
+  margin: 0;
+  stroke-width: 1.2;
+}
+
 /* ---- the sound: its mark, and a dial for each kind ---- */
 
 .speaker {

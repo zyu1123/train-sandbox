@@ -11,7 +11,7 @@ import { Hiss, Way } from './voices/nodes';
 /** What is heard of all that stands on the table, and of the sky over it. */
 
 /** How much louder the rain is for somebody under a roof of sheet iron, on which it drums, and how much of its hiss gets through. */
-const ON_THE_ROOF = { louder: 2.6, bright: 2600 };
+const ON_THE_ROOF = { louder: 1.9, bright: 5600 };
 /** Of things that call now and then, this much near by is plenty. */
 const PLENTY = 2.4;
 /** Seconds between two looks round, for nothing on the table changes quickly. */

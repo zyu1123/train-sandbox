@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type Beams, FAR } from './beams';
+import { type Beams, FAR, NEAR } from './beams';
 import { Pass } from './pass';
 import { ROOFED, VAULT, roofs, roofsNear, uRoofAt, uRoofOf, uRoofs } from './roofs';
 
@@ -14,9 +14,10 @@ import { ROOFED, VAULT, roofs, roofsNear, uRoofAt, uRoofOf, uRoofs } from './roo
  * so that there are some of a good size whatever is looked at. A drop that
  * leaves its box on one side comes in again on the other.
  *
- * At night a headlight is seen by what falls through its light. There is one
- * more box for that in front of each of the nearest, with small drops in it, of
- * which only those in the light are drawn.
+ * At night a lamp is seen by what falls through its light. There is one more box
+ * for that in front of each of the nearest headlights, with small drops in it,
+ * of which only those in the light are drawn, and a smaller one behind the tail
+ * lamps, whose light goes round them and not far.
  */
 
 /** How long the sides of the boxes are, in millimetres. */
@@ -25,9 +26,14 @@ const BOXES = [150, 450, 1350, 4050];
 const MOST = 30_000;
 const [SNOW, RAIN] = [24_000, 20_000];
 /** So many headlights have a box, which is as long as this, with so many drops in it. */
-const [LAMPS, AHEAD, LIT] = [4, 280, 7000];
+const [HEADS, AHEAD, LIT] = [4, 280, 7000];
+/** And so many tail lamps. */
+const [TAILS, BEHIND, RED] = [3, 70, 650];
+const LAMPS = HEADS + TAILS;
 /** Seconds until nothing falls in front of a train that has gone into a tunnel. */
 const CLEARS = 0.25;
+/** Half as wide as the largest flake there is, in pixels of the page. */
+const LARGEST = 2.2;
 const USUAL = Math.tan(THREE.MathUtils.degToRad(9)) ** 2;
 /** How far they come in a second, as parts of their box. */
 const SPEED = { snow: new THREE.Vector3(0.05, -0.13, 0.025), rain: new THREE.Vector3(0.12, -1.7, 0.06) };
@@ -42,15 +48,18 @@ uniform vec3 uAhead;
 uniform vec4 uCome[4]; // how far everything in each box has come, as parts of it, and how long that is
 uniform vec3 uWay;     // which way it falls
 uniform vec2 uCanvas;
+uniform float uScreen; // pixels of the canvas to one of the page
 uniform bool uSnows;
 uniform float uTime;
 uniform mat4 uHouse;   // into the vehicle that somebody sits in, where none of it falls
 uniform vec3 uRoom;    // half as long as that is, and as wide, and how high
-uniform int uLamps;    // how many headlights there are
+uniform int uHeads;    // how many headlights there are, and how many tail lamps, which come after ${HEADS} of the others
+uniform int uTails;
 uniform vec3 uLampAt[${LAMPS}];
 uniform vec3 uLampWay[${LAMPS}];
 uniform vec3 uLampHue[${LAMPS}];
 uniform bool uInLight; // these are the boxes in front of them
+uniform bool uIsTail;  // and those of tail lamps
 in vec3 position;
 out vec3 vLit;
 out vec2 vAt;
@@ -63,12 +72,17 @@ vec3 hash(uint n) {
   return vec3(x >> 8u) / 16777216.0;
 }
 
-/** What a headlight throws on a drop: as on everything else, see beams.ts. */
+/** What a lamp throws on a drop: as on everything else, see beams.ts. */
 vec3 lit(vec3 at, int i) {
   vec3 to = at - uLampAt[i];
   float off = length(to);
-  if (off > ${FAR}.0) return vec3(0.0);
+  bool isHead = i < ${HEADS};
+  if (off > (isHead ? ${FAR}.0 : ${NEAR}.0)) return vec3(0.0);
   float ahead = dot(to / max(off, 1e-3), uLampWay[i]);
+  if (!isHead) {
+    float less = 1.0 - off / ${NEAR}.0;
+    return uLampHue[i] * smoothstep(0.1, 0.8, ahead) * less * less / (1.0 + off * off / 600.0);
+  }
   float fade = 1.0 - off / ${FAR}.0;
   return uLampHue[i] * smoothstep(0.94, 0.99, ahead) * fade * fade / (1.0 + off * off / 30000.0);
 }
@@ -76,12 +90,13 @@ vec3 lit(vec3 at, int i) {
 ${ROOFED}
 void main() {
   vec4 box = uCome[gl_InstanceID & 3];
-  int lamp = uInLight ? gl_InstanceID % max(uLamps, 1) : 0;
-  float side = uInLight ? ${AHEAD}.0 : box.w;
+  int lamp = !uInLight ? 0 : uIsTail ? ${HEADS} + gl_InstanceID % max(uTails, 1) : gl_InstanceID % max(uHeads, 1);
+  float side = !uInLight ? box.w : uIsTail ? ${BEHIND}.0 : ${AHEAD}.0;
+  float large = uInLight ? ${AHEAD}.0 : side; // for the size of a drop: it is the same before a train and behind it
   vec3 seed = hash(uint(gl_InstanceID) + 9u);
   vec3 middle = uInLight ? uLampAt[lamp] + uLampWay[lamp] * side * 0.5 : uFrom + uAhead * side * 0.5;
-  vec3 at = middle + (fract(seed + box.xyz - middle / side) - 0.5) * side;
-  if (uSnows) at += side * 0.012 * vec3(sin(uTime * (0.7 + seed.x) + 40.0 * seed.y), 0.0, cos(uTime * (0.6 + seed.y) + 40.0 * seed.x));
+  vec3 at = middle + (fract(seed + box.xyz * (large / side) - middle / side) - 0.5) * side;
+  if (uSnows) at += large * 0.012 * vec3(sin(uTime * (0.7 + seed.x) + 40.0 * seed.y), 0.0, cos(uTime * (0.6 + seed.y) + 40.0 * seed.x));
   float off = distance(at, uFrom);
   vThick = smoothstep(0.05, 0.16, off / side) * (1.0 - smoothstep(0.62, 0.98, off / side));
   vLit = vec3(0.0);
@@ -89,7 +104,10 @@ void main() {
     vLit = lit(at, lamp);
     vThick = smoothstep(4.0, 14.0, off) * (1.0 - smoothstep(0.7, 1.0, distance(at, uLampAt[lamp]) / side));
     if (max(vLit.r, vLit.g) < 0.02) vThick = 0.0;
-  } else for (int i = 0; i < uLamps; i++) vLit += lit(at, i);
+  } else {
+    for (int i = 0; i < uHeads; i++) vLit += lit(at, i);
+    for (int i = 0; i < uTails; i++) vLit += lit(at, ${HEADS} + i);
+  }
   vAt = position.xy;
   vec3 indoors = (uHouse * vec4(at, 1.0)).xyz;
   gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
@@ -99,19 +117,20 @@ void main() {
   vec4 head = uThrow * seen;
   float pixel = 2.0 * head.w / (uThrow[1][1] * uCanvas.y); // millimetres that one of the canvas covers there
   if (uSnows) {
-    float size = side * (0.0011 + 0.0012 * seed.z);
-    float drawn = clamp(size, (uInLight ? 1.3 : 0.9) * pixel, 7.0 * pixel);
+    float size = large * (0.0011 + 0.0012 * seed.z);
+    // one right before the lens would be a ball, and that as large as a house
+    float drawn = clamp(size, (uInLight ? 1.3 : 0.9) * pixel, max(${LARGEST} * uScreen, 1.4) * pixel);
     vThick *= min(size / drawn, 1.0);
     gl_Position = uThrow * (seen + vec4(position.xy * drawn, 0.0, 0.0));
     return;
   }
   // a streak, from where the drop is to where it was a moment ago
-  vec4 tail = uThrow * (uSee * vec4(at - uWay * side * (0.022 + 0.018 * seed.z), 1.0));
+  vec4 tail = uThrow * (uSee * vec4(at - uWay * large * (0.022 + 0.018 * seed.z), 1.0));
   if (tail.w < 0.5) return;
   vec2 along = (head.xy / head.w - tail.xy / tail.w) * uCanvas;
   vec2 across = vec2(-along.y, along.x) / max(length(along), 1e-3);
   vec4 end = position.y > 0.0 ? head : tail;
-  float wide = clamp(side * 0.0007 / pixel, 0.7, 1.8);
+  float wide = clamp(large * 0.0007 / pixel, 0.7, 1.8);
   end.xy += across * position.x * wide * 2.0 / uCanvas * end.w;
   gl_Position = end;
 }
@@ -230,6 +249,7 @@ export class Fall {
     uCome: { value: BOXES.map((side) => new THREE.Vector4(0, 0, 0, side)) },
     uWay: { value: new THREE.Vector3() },
     uCanvas: { value: new THREE.Vector2(1, 1) },
+    uScreen: { value: 1 },
     uSnows: { value: false },
     uTime: { value: 0 },
     uHouse: { value: shelter.into },
@@ -237,7 +257,9 @@ export class Fall {
     tDepth: { value: null as THREE.Texture | null },
     uHue: { value: new THREE.Color() },
     uMuch: { value: 0 },
-    uLamps: { value: 0 },
+    uHeads: { value: 0 },
+    uTails: { value: 0 },
+    uIsTail: { value: false },
     uLampAt: { value: triples() },
     uLampWay: { value: triples() },
     uLampHue: { value: triples() },
@@ -279,16 +301,18 @@ export class Fall {
   }
 
   /** Look at it through this camera from now on, with everything as far off as it says there, water where the other one says so, and in the light of these. */
-  through(camera: THREE.PerspectiveCamera, depth: THREE.Texture, changes: THREE.Texture, heads: Beams['heads']): void {
+  through(camera: THREE.PerspectiveCamera, depth: THREE.Texture, changes: THREE.Texture, { heads, tails }: Pick<Beams, 'heads' | 'tails'>): void {
     const { tChanges, uClip, uSpan, uTable } = this.onWater;
     tChanges.value = changes;
     uClip.value.set(camera.near, camera.far);
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
     uSpan.value.set(half * camera.aspect, half);
     uTable.value.copy(camera.matrixWorld);
-    const { uSee, uThrow, uFrom, uAhead, tDepth, uLamps, uLampAt, uLampWay, uLampHue } = this.uniforms;
-    uLamps.value = Math.min(heads.length, LAMPS);
-    heads.slice(0, LAMPS).forEach(({ at, way, hue }, i) => {
+    const { uSee, uThrow, uFrom, uAhead, tDepth, uHeads, uTails, uLampAt, uLampWay, uLampHue } = this.uniforms;
+    uHeads.value = Math.min(heads.length, HEADS);
+    uTails.value = Math.min(tails.length, TAILS);
+    const all = [...heads.slice(0, HEADS).map((lamp, i) => [lamp, i] as const), ...tails.slice(0, TAILS).map((lamp, i) => [lamp, HEADS + i] as const)];
+    all.forEach(([{ at, way, hue }, i]) => {
       uLampAt.value[i].copy(at).applyMatrix4(camera.matrixWorld);
       uLampWay.value[i].copy(way).transformDirection(camera.matrixWorld);
       // that of a lantern is weak, but at night even that is enough to see a drop by
@@ -311,6 +335,7 @@ export class Fall {
     this.seen = roofs.dry ? Math.max(this.seen - dt / CLEARS, 0) : Math.min(this.seen + dt / CLEARS, 1);
     const { uniforms: own, mesh } = this;
     own.uCanvas.value.copy(gl.getDrawingBufferSize(canvas));
+    own.uScreen.value = gl.getPixelRatio();
     own.uTime.value = now % 10_000;
     own.uRoom.value.set(shelter.half, shelter.wide, shelter.high);
     const { autoClear } = gl;
@@ -333,12 +358,15 @@ export class Fall {
       mesh.geometry.instanceCount = Math.round(Math.min(isSnow ? SNOW : RAIN, MOST) * this.part * much);
       mesh.material.uniformsNeedUpdate = true;
       gl.render(mesh, this.eye);
-      if (!own.uLamps.value) continue;
       own.uInLight.value = true;
       own.uMuch.value = (isSnow ? 2.6 : 1.8) * much;
-      mesh.geometry.instanceCount = Math.round(LIT * own.uLamps.value * much);
-      mesh.material.uniformsNeedUpdate = true;
-      gl.render(mesh, this.eye);
+      for (const [isTail, count] of [[false, LIT * own.uHeads.value], [true, RED * own.uTails.value]] as const) {
+        if (!count) continue;
+        own.uIsTail.value = isTail;
+        mesh.geometry.instanceCount = Math.round(count * much);
+        mesh.material.uniformsNeedUpdate = true;
+        gl.render(mesh, this.eye);
+      }
       own.uInLight.value = false;
     }
     gl.autoClear = autoClear;
@@ -351,7 +379,7 @@ export class Fall {
   }
 }
 
-/** Milliseconds from one picture of what falls to the next, while nothing else moves. */
-export const DRIPS = 32;
+/** Milliseconds from one picture of what falls to the next, while nothing else moves. With any more it is seen to jerk. */
+export const DRIPS = 16;
 /** Draws the next of these, if anything falls. Set by whoever has the last picture, and called by the clockwork. */
 export const weather = { drip: null as (() => void) | null };

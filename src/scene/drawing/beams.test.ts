@@ -65,6 +65,25 @@ describe('the lamps of a signal', () => {
   });
 });
 
+describe('the lamps at either end of a train', () => {
+  it('are told apart for what falls through their light, and those of signals are neither', () => {
+    const ends = new THREE.Group().add(lens('head', rod(0.5, 0.2, 'x', 40, 10, 0), false), lens('rear-tail', rod(0.5, 0.2, 'x', -40, 10, 0), false));
+    ends.children.forEach((end, i) => (end.userData.beam = i ? 'tail' : 'head'));
+    const signal = new THREE.Object3D();
+    signal.userData.lights = [{ at: new THREE.Vector3(0, 30, 10), way: new THREE.Vector3(0, 0, 1), hue: '#ff0000' }];
+    ends.updateMatrixWorld(true);
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(0, 20, 200);
+    camera.updateMatrixWorld();
+    const beams = new Beams();
+    for (const thing of [...ends.children, signal]) beams.note(thing);
+    beams.through(camera);
+    expect([beams.heads.length, beams.tails.length]).toEqual([1, 1]);
+    expect(beams.heads[0].at.x).toBeGreaterThan(40);
+    expect(beams.tails[0].at.x).toBeLessThan(-40);
+  });
+});
+
 describe('the fire and the lamp in the cab', () => {
   const body = new THREE.Group().add(lens('fire', rod(1, 0.1, 'x', -33, 13, 0), false), lens('cab', rod(0.7, 0.4, 'y', -39, 22, 0), false));
   const lights = (n: number) => (body.clone().children[n] as THREE.Mesh).userData.lights ?? (body.children[n] as THREE.Mesh).userData.lights;

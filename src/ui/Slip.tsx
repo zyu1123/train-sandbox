@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-/** A button in the top bar, and the slip of paper that hangs below it once it has been pressed. What is on it may put it away itself. */
-export function Slip({ name, title, mark, children }: { name: string; title: string; mark?: ReactNode; children: ReactNode | ((close: () => void) => ReactNode) }) {
+/** A button in the top bar, and the slip of paper that hangs below it once it has been pressed. What is on it may put it away itself. Where the mark says it all, the name may be left out. */
+export function Slip({ name, title, mark, bare, children }: { name: string; title: string; mark?: ReactNode; bare?: boolean; children: ReactNode | ((close: () => void) => ReactNode) }) {
   const [open, setOpen] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
 
@@ -26,8 +26,9 @@ export function Slip({ name, title, mark, children }: { name: string; title: str
 
   return (
     <div className="slip-holder" ref={holder}>
-      <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)} title={title}>
-        {mark} <span>{name}</span>
+      <button className="btn" aria-expanded={open} aria-label={bare ? name : undefined} onClick={() => setOpen(!open)} title={title}>
+        {mark}
+        {!bare && <span> {name}</span>}
       </button>
       {open && (
         <section className="panel slip" aria-label={name}>

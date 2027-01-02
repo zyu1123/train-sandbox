@@ -57,17 +57,8 @@ export const LOOPS = {
   },
   /** A town that goes about its business, streets away. */
   town: { seconds: 10, make: (t) => void t.wash([45, 210], 0.5, sway(t, 0.35, 1, 3)).wash([160, 620], 0.26, sway(t, 0.4, 2, 5)).wash([500, 1900], 0.08, sway(t, 0.6, 1, 4, 7)) },
-  /** Rain on the ground and on the roofs, with single drops in it that fall near by. */
-  rain: {
-    seconds: 8,
-    make: (t) => {
-      t.wash([260, 1500], 0.2, sway(t, 0.2, 1, 3)).wash([1100, 4200], 0.13, sway(t, 0.25, 2, 5)).wash([3400, 12000], 0.09, sway(t, 0.25, 1, 4));
-      for (let i = 0; i < 700; i++) {
-        const hz = 620 * 6 ** t.roll();
-        t.ring(t.between(0, t.seconds), [[hz, 7 / hz, 1], [hz * 1.7, 4 / hz, 0.5]], 0.1 + t.roll() ** 4);
-      }
-    },
-  },
+  /** Rain on the ground and on the leaves: nothing but an even rush. A drop that has a pitch of its own sounds like plumbing, and so does a rush that is low or that swells. */
+  rain: { seconds: 9, make: (t) => void t.wash([1300, 4200], 0.15, sway(t, 0.05, 1, 3)).wash([3000, 13000], 0.3, sway(t, 0.06, 2, 5)) },
   /** Wind, which whistles the higher the harder it blows. */
   wind: {
     seconds: 13,

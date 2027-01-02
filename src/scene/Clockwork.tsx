@@ -44,7 +44,7 @@ export function Clockwork({ children }: { children: ReactNode }) {
         if (!weather.drip) {
           cancelAnimationFrame(next);
           next = 0;
-        } else if (now - dripped > (document.hasFocus() ? DRIPS : 2 * DRIPS) - 4) {
+        } else if (now - dripped > (document.hasFocus() ? DRIPS : 3 * DRIPS) - 4) {
           dripped = now;
           weather.drip();
         }
