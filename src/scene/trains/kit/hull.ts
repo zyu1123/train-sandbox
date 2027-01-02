@@ -295,7 +295,8 @@ export interface StreamPlan {
   /** The mouth has no lower edge: it goes on in what hangs under the nose. */
   deep?: boolean;
   /** Holes in the skin of its upper side, which are there on both sides of it and seen from above: points (d, a). From where a speck is so large nobody sees that they are holes. */
-  pits?: { lines: readonly Outline[]; until: number };
+  /** They are only cut where the skin is so far above its widest place, which is 1 unless it says otherwise. */
+  pits?: { lines: readonly Outline[]; until: number; above?: number };
   /** Openings with something behind them: windows in both sides, points (d, y), and a windscreen, half of it seen from above, points (d, a). */
   openings?: { sides: readonly Outline[]; top?: Outline };
   px?: number;
@@ -426,7 +427,7 @@ export function buildStreamliner(plan: StreamPlan): Car {
       if (openings.top) smooth = cutOut(smooth, openings.top, (x, _, z) => [back(x), Math.abs(z)], (x, y) => y > stationAt(stations, back(x)).belt + 1);
     }
     if (!pits) return void kit.paste(drawings[k], smooth);
-    const pitted = pits.lines.reduce((skin, line) => cutOut(skin, line, (x, _, z) => [length / 2 - x, Math.abs(z)], (x, y) => y > stationAt(stations, length / 2 - x).belt + 1), smooth);
+    const pitted = pits.lines.reduce((skin, line) => cutOut(skin, line, (x, _, z) => [length / 2 - x, Math.abs(z)], (x, y) => y > stationAt(stations, length / 2 - x).belt + (pits.above ?? 1)), smooth);
     kit.afar(pits.until, () => void kit.paste(drawings[k], pitted), () => void kit.paste(drawings[k], smooth));
   });
 
