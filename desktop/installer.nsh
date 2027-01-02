@@ -2,6 +2,32 @@
 ; application, and sees to it that it gets a folder of its own there. All that is in that folder goes
 ; when the application is updated or removed.
 
+; It is called by its Chinese name where the installer speaks Chinese, and by the other one everywhere else: on
+; its pages, on the desktop, in the start menu and in the list from which it can be removed.
+!define CHINESE_NAME "${PRODUCT_NAME}"
+Var called
+!define /redef PRODUCT_NAME "$called"
+!define /redef SHORTCUT_NAME "$called"
+!define /redef UNINSTALL_DISPLAY_NAME "$called ${VERSION}"
+
+!macro findName
+  ; the lower ten bits are the language, whatever the country, and 4 is Chinese
+  IntOp $called $LANGUAGE & 0x3FF
+  ${If} $called == 4
+    StrCpy $called "${CHINESE_NAME}"
+  ${Else}
+    StrCpy $called "Train Sandbox"
+  ${EndIf}
+!macroend
+
+!macro preInit
+  !insertmacro findName
+!macroend
+
+!macro customUnInit
+  !insertmacro findName
+!macroend
+
 !ifndef BUILD_UNINSTALLER
   ; whoever looks for another place gets a folder of the same name in there
   InstallDir "$LOCALAPPDATA\Programs\${APP_FILENAME}"

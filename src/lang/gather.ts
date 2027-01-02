@@ -16,7 +16,7 @@ const TRACK = [
   ...(Object.keys(MADE_BEDS) as System[]).flatMap((system) => MADE_BEDS[system].flatMap((bed) => [getDef(madeId(system, { length: 100 }, bed)), getDef(madeId(system, { radius: 280, angle: 30 }, bed))])),
 ].map((def) => trackName(def)[0]);
 const SCENERY = SHELVES.flatMap(({ parts }) => parts.flatMap(({ name, detail = '' }) => [name, detail]));
-const SHED = [...COUNTRIES, ...COUNTRIES.flatMap((country) => GROUPS[country] ?? []), ...SIDINGS];
+const SHED = [...COUNTRIES, ...COUNTRIES.flatMap((country) => GROUPS[country] ?? []), ...TRAINS.map(({ family }) => family), ...SIDINGS];
 const TYPES = TRAINS.flatMap((type) => [
   ...[type.name, classOf(type), type.about],
   ...type.liveries.map(({ name }) => name),
@@ -51,7 +51,8 @@ const CODE: Record<string, string> = import.meta.glob(
   { query: '?raw', import: 'default', eager: true },
 );
 
-const CHINESE = /[\u3400-\u9fff]/;
+/** Chinese, or else Japanese, in which some of the wagons have their names. */
+const CHINESE = /[\u3040-\u30ff\u3400-\u9fff]/;
 
 interface Node {
   type: string;

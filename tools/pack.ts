@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
-import { Arch, type Configuration, Platform, build } from 'electron-builder';
+import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { type AfterPackContext, Arch, type Configuration, Platform, build } from 'electron-builder';
 
 /**
  * Packs the application for whoever only wants to play: `npm run pack` builds the page and then calls this.
@@ -26,6 +26,20 @@ function withCountry(code: string): string {
   return `${language}_${region}`;
 }
 
+/**
+ * What a Mac calls it where no Chinese is read. The file keeps its name, and the Finder and the menu bar show the one that is
+ * written down for the language, which has to be there for every one of them. desktop/installer.nsh does this for Windows.
+ */
+function nameIt({ electronPlatformName, appOutDir, packager }: AfterPackContext): void {
+  if (electronPlatformName !== 'darwin') return;
+  const { productName, productFilename } = packager.appInfo;
+  const resources = `${appOutDir}/${productFilename}.app/Contents/Resources`;
+  for (const folder of readdirSync(resources).filter((name) => name.endsWith('.lproj'))) {
+    const name = folder.startsWith('zh') ? productName : 'Train Sandbox';
+    writeFileSync(`${resources}/${folder}/InfoPlist.strings`, `CFBundleName = "${name}";\nCFBundleDisplayName = "${name}";\n`);
+  }
+}
+
 /** A new one for every package, since electron-builder writes into it. */
 const config = (artifactName: string): Configuration => ({
   artifactName,
@@ -40,6 +54,7 @@ const config = (artifactName: string): Configuration => ({
     { from: 'dist/licenses.md', to: 'licenses/libraries.md' },
     { from: 'desktop/licenses', to: 'licenses' },
   ],
+  afterPack: nameIt,
   compression: 'maximum',
   npmRebuild: false,
   publish: null,
@@ -54,8 +69,8 @@ const config = (artifactName: string): Configuration => ({
     include: 'desktop/installer.nsh',
     // beside the words on its last page
     installerSidebar: 'desktop/images/installer.bmp',
-    // the first one is for whoever has none of them: it is the language of the application
-    installerLanguages: [...new Set(['zh_CN', 'zh_TW', 'ja_JP', 'en_US', ...SPOKEN.map(withCountry)])],
+    // the first one is for whoever has none of them, as in the application
+    installerLanguages: [...new Set(['en_US', 'zh_CN', 'zh_TW', 'ja_JP', ...SPOKEN.map(withCountry)])],
     differentialPackage: false,
     packElevateHelper: false,
   },
@@ -64,6 +79,7 @@ const config = (artifactName: string): Configuration => ({
     icon: 'desktop/images/mac.icns',
     category: 'public.app-category.simulation-games',
     electronLanguages: ['zh_CN', 'zh_TW', 'ja', 'en', ...SPOKEN],
+    extendInfo: { LSHasLocalizedDisplayName: true },
     // Signed by nobody in particular: a signature that a Mac trusts at once costs money every year,
     // and without any it would call the application damaged.
     identity: '-',

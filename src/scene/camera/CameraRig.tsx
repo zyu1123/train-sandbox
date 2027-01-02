@@ -8,6 +8,7 @@ import { NOWHERE } from '../../core/carry';
 import { groundOf } from '../../core/terrain/ground';
 import { TRACK } from '../drawing/look';
 import { running } from '../fleet/running';
+import { type Company, along } from './along';
 import { Driver } from './driver';
 import { type Area, type Stand, areaOf, frameUp, grainAt, landmarks, placesOf } from './framing';
 import { overHills } from './hills';
@@ -45,7 +46,7 @@ const AT_TRAIN = {
 const BESIDE = { distance: 780, steepest: 0.95, flattest: 1.35 };
 /** Seconds it takes to get there. */
 const FLIGHT = 0.9;
-/** No train gets so many millimetres further in a second, nor its front so far from one picture to the next: something has been coupled to it there, or it has been turned round. */
+/** No train gets so many millimetres further in a second, nor any vehicle of it so far from one picture to the next: it is another one that the viewer goes along with now, or the train has been turned round. */
 const [FASTEST, JUMP] = [700, 30];
 /** Height of the middle of a car above the rails. */
 const MIDDLE = 12;
@@ -127,8 +128,8 @@ export function CameraRig() {
   const home = useRef<Stand | null>(null);
   /** How much higher the camera is than whoever moves it has put it, because of a hill. */
   const lift = useRef(0);
-  /** Where the front of the train was in the last picture, for whoever goes along with it. */
-  const front = useRef<{ x: number; y: number } | null>(null);
+  /** What the viewer went along with in the last picture. */
+  const company = useRef<Company | null>(null);
 
   const controls = useMemo(() => {
     const orbit = new OrbitControls(camera);
@@ -190,7 +191,7 @@ export function CameraRig() {
     camera.updateMatrixWorld();
   }, [gone, camera, controls]);
 
-  /** On the way to the front of the train from wherever the camera is. */
+  /** On the way to the train from wherever the camera is. */
   const takeOff = (): void => {
     flight.current = {
       done: 0,
@@ -214,7 +215,7 @@ export function CameraRig() {
     glide.current = null;
     home.current ??= here();
     if (seat === 'beside') {
-      front.current = null;
+      company.current = null;
       takeOff();
       Object.assign(controls, AT_TRAIN);
       return () => {
@@ -277,13 +278,14 @@ export function CameraRig() {
       if (driver.look(camera, controls.target, helm.step(dt), dt)) invalidate();
       return;
     }
-    const first = chosen === null ? undefined : running.get(chosen)?.poses[0];
-    if (seat === 'beside' && first) {
-      const { body } = first;
+    const own = chosen === null ? undefined : running.get(chosen);
+    if (seat === 'beside' && own) {
+      const before = company.current;
+      const now = along(own, before);
+      company.current = now;
+      const { body } = own.poses[now.car];
       const train = new THREE.Vector3(body.x, body.z + TRACK.railTop + MIDDLE, -body.y);
-      const before = front.current;
-      front.current = body;
-      if (before && !flight.current && Math.hypot(body.x - before.x, body.y - before.y) > JUMP + FASTEST * time) takeOff();
+      if (before && !flight.current && Math.hypot(now.x - before.x, now.y - before.y) > JUMP + FASTEST * time) takeOff();
       const going = flight.current;
       if (going) {
         if (!going.done) going.offset.sub(train);

@@ -4,7 +4,7 @@ import { useStore } from '../../app/store';
 import { type OwnWords, type Role, editionOf } from '../../core/own/model';
 import { DRAFT } from '../../core/scenery/own';
 import { trainType } from '../../data/trains';
-import { t, together } from '../../lang';
+import { listed, t, together } from '../../lang';
 import { useSceneryPortrait } from '../../scene/portraits/scenery';
 import { useOwnPortrait } from '../../scene/portraits/trains';
 import { ENDINGS } from '../../scene/own/read';
@@ -64,7 +64,7 @@ function Empty() {
         </>
       )}
       <p className="own-note">
-        {together(t('能读的格式：{list}。', { list: ENDINGS.map((ending) => ending.toUpperCase()).join('、') }), t('只放自己做的，或者作者允许这样用的模型。'))}
+        {together(t('能读的格式：{list}。', { list: listed(ENDINGS.map((ending) => ending.toUpperCase())) }), t('只放自己做的，或者作者允许这样用的模型。'))}
       </p>
       {globalThis.modelFolder && (
         <p className="own-note">

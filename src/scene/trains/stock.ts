@@ -20,7 +20,7 @@ export interface Stock {
   alike?: Readonly<Record<string, string>>;
   /** The front bogie, the rear bogie, then any other trucks. Null where the wheels belong to the body. */
   trucks(kind: string, liveryId: string): (BogieStyle | null)[];
-  /** Where a body has wheels and rods of its own: what puts them where they are after so many millimetres of travel. */
+  /** Where a body has wheels and rods of its own: what puts them where they are after it has come so many millimetres the way it faces. */
   gear?(kind: string, body: THREE.Object3D): ((travelled: number) => void) | undefined;
   /** And how far ahead of the middle of the body each of those axles is. */
   axles?(kind: string): number[];

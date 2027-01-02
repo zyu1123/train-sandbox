@@ -12,7 +12,7 @@ function Thing({ words }: { words: OwnWords }) {
   const held = useStore(({ tool }) => tool.type === 'scenery' && tool.kind === kind);
   return (
     // whoever has the mouse over it may be about to take it, so it is read by then
-    <button className="stamp" aria-pressed={held} onPointerEnter={() => void fetchModel(kind)} {...pulling(held, () => useStore.getState().pickScenery({ kind }))} title={about ? `${name}：${about}` : name}>
+    <button className="stamp" aria-pressed={held} onPointerEnter={() => void fetchModel(kind)} {...pulling(held, () => useStore.getState().pickScenery({ kind }))} title={about ? t('{name}：{about}', { name, about }) : name}>
       <span className="stamp-picture">{picture && <img src={picture} alt="" draggable={false} />}</span>
       <span className="stamp-name">{name}</span>
     </button>

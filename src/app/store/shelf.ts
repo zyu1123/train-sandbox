@@ -20,7 +20,7 @@ export function readShelf(): { kept: Kept[]; sealed: number } {
     const files = keysOf(localStorage)
       .filter((key) => key.startsWith(KEY))
       .map((key) => ({ id: key.slice(KEY.length), file: parseFile(localStorage.getItem(key) ?? '') }));
-    const kept = files.flatMap(({ id, file }) => (typeof file === 'string' ? [] : [{ ...file, name: file.name || t('布局'), id }]));
+    const kept = files.flatMap(({ id, file }) => (typeof file === 'string' ? [] : [{ ...file, name: file.name || t('布局|一张没有名字的布局'), id }]));
     return { kept: inOrder(kept), sealed: files.length - kept.length };
   } catch {
     // there is nowhere to keep anything, as in the tests

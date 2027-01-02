@@ -9,6 +9,10 @@
     anchor-name: --bar;
   }
 
+  .brand-name {
+    letter-spacing: 0.02em;
+  }
+
   .actions {
     flex-wrap: wrap;
     column-gap: 1px;
@@ -28,6 +32,13 @@
     }
   }
 
+  /* one row is enough for the screen of a small notebook if the loudspeaker stands for its word */
+  @media (max-width: 1423px) {
+    .speaker + span {
+      display: none;
+    }
+  }
+
   :is(.parts, .drawer, .size-slip, .monitor) {
     top: calc(anchor(--bar bottom) + 7px);
   }
@@ -38,6 +49,13 @@
 
   .toast {
     top: calc(anchor(--bar bottom) + 9px);
+  }
+
+  /* unless it stands beside the controller, see controller.css */
+  @container (min-width: 972px) {
+    .hint {
+      max-width: 740px;
+    }
   }
 
   .slip {
@@ -55,6 +73,10 @@
 
   .train-setup {
     row-gap: 7px;
+  }
+
+  .train-card-name {
+    font-size: 12.5px;
   }
 
   .train-name {

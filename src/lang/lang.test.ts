@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '.';
 import { gather } from './gather';
 import template from './template.json';
@@ -24,7 +24,7 @@ describe('what is said', () => {
   });
 
   it('goes through `t`, but for the names that makers have given to their piers, and those by which the code tells trains apart', () => {
-    expect(gather().loose).toEqual(['新干线', '複線PC橋脚', '複線橋脚 No.5']);
+    expect(gather().loose).toEqual(['新干线', 'ステップ', '複線PC橋脚', '複線橋脚 No.5']);
   });
 });
 
@@ -45,8 +45,41 @@ describe('another language', () => {
 
   it('is the first one that is wished for, spoken where it may', () => {
     const there = ['zh-Hans', 'ru', 'pt-BR', 'zh-TW'];
-    expect(choose([null, 'uk', 'ru-RU', 'zh-CN'], there)).toBe('ru');
-    expect([choose(['zh-CN'], there), choose(['zh-TW'], there), choose(['pt-PT'], there), choose(['fr'], there)]).toEqual(['zh-Hans', 'zh-TW', 'pt-BR', undefined]);
+    expect(choose(['', 'uk', 'ru-RU', 'zh-CN'], there)).toBe('ru');
+    expect([choose(['zh-CN'], there), choose(['zh-TW'], there), choose(['pt-PT'], there)]).toEqual(['zh-Hans', 'zh-TW', 'pt-BR']);
+  });
+});
+
+describe('the language to begin with', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** What is spoken on a computer that knows these languages, and what it keeps of that. */
+  async function begin(system: string[], kept: Record<string, string> = {}): Promise<[language: string, choice: string]> {
+    vi.stubGlobal('document', {});
+    vi.stubGlobal('languages', { system });
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept[key] ?? null, setItem: (key: string, text: string) => (kept[key] = text) });
+    vi.resetModules();
+    return [(await import('.')).language, kept['train-sandbox:language']];
+  }
+
+  it('is the one of the computer, and English where there is no file for that one', async () => {
+    expect(await begin(['zh-Hans-CN', 'en-US'])).toEqual(['zh-Hans', '']);
+    expect(await begin(['zh-TW'])).toEqual(['zh-Hans', '']);
+    expect(await begin(['en-GB', 'zh-Hans-CN'])).toEqual(['en', '']);
+    expect(await begin(['is-IS'])).toEqual(['en', '']);
+  });
+
+  it('is still that one the next time, when there is a table', async () => {
+    expect(await begin(['en-US'], { 'train-sandbox': '{}', 'train-sandbox:language': '' })).toEqual(['en', '']);
+  });
+
+  it('is the one that has been chosen, if any has', async () => {
+    expect(await begin(['zh-Hans-CN'], { 'train-sandbox:language': 'en' })).toEqual(['en', 'en']);
+    expect(await begin(['en-US'], { 'train-sandbox:language': 'zh-Hans' })).toEqual(['zh-Hans', 'zh-Hans']);
+  });
+
+  it('is Chinese for whoever has a table from the time when there was no other', async () => {
+    expect(await begin(['en-US'], { 'train-sandbox': '{}' })).toEqual(['zh-Hans', 'zh-Hans']);
   });
 });
 

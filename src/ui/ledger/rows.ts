@@ -100,7 +100,7 @@ const TITLES = {
   bridge: t('桥'),
   pier: t('桥墩'),
   depot: t('机务'),
-  signal: t('信号机'),
+  signal: t('信号机|零件的一类'),
   own: OWN,
 } as const;
 type Title = keyof typeof TITLES;
@@ -191,7 +191,7 @@ export function asText(groups: readonly Group[], title: string, boxes: number): 
     const [part, bought, count] = [`${r.line.no} ${inWords(r)}`.trim(), boughtIn(r.line), r.counted(countOf(r))];
     return r.given ? t('{part}：{bought}（用 {count}，{given}）', { part, bought, count, given: r.given }) : t('{part}：{bought}（用 {count}）', { part, bought, count });
   };
-  const lines = groups.flatMap((group) => ['', `【${headingOf(group, makers)}】`, ...group.rows.map(lineOf)]);
+  const lines = groups.flatMap((group) => ['', t('【{heading}】', { heading: headingOf(group, makers) }), ...group.rows.map(lineOf)]);
   return [t('{title}：照着搭要买的 {makers} 零件，共 {n} 盒', { title, makers: listed(makers), n: boxes }), ...lines, '', SOURCE, LEFT_OUT].join('\n');
 }
 

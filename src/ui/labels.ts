@@ -42,7 +42,7 @@ export function trainName({ type: id, double, behind, row }: Pick<TrainSpec, 'ty
 export const colourOf = (spec: TrainSpec): string => (canGo(spec) ? liveryOf(trainType(spec.type), spec.livery).body : '#a08f72');
 
 /** What a train is called after its wagons or coaches. */
-export const describeLoad = (goods: Goods, load: readonly string[]): string => (load.length ? t(makeUpOf(goods, load)?.name ?? '自编列车') : t('单机'));
+export const describeLoad = (goods: Goods, load: readonly string[]): string => (load.length ? t(makeUpOf(goods, load)?.name ?? '自编列车') : t('单机|后面没有车厢'));
 
 export interface PieceLabel {
   name: string;
@@ -56,7 +56,7 @@ export interface PieceLabel {
 /** The two systems of track: what they go by here, whose they are, and what these call them. */
 export const SYSTEMS: Readonly<Record<System, { name: string; maker: string; range: string }>> = {
   t: { name: t('T 轨'), maker: 'TOMIX', range: 'TOMIX Fine Track' },
-  k: { name: t('K 轨'), maker: 'KATO', range: 'KATO ユニトラック' },
+  k: { name: t('K 轨'), maker: 'KATO', range: t('KATO ユニトラック') },
 };
 /** What is said of a part that nobody sells. */
 export const OWN = t('自制');

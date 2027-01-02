@@ -129,8 +129,8 @@ export function fitRods(body: THREE.Group, coat: Coat): void {
   }
 }
 
-/** What puts them where they are after so many millimetres of travel. The end that is turned round goes backwards in its own frame. */
-function mover(body: THREE.Object3D, way: 1 | -1): (travelled: number) => void {
+/** What puts them where they are after so many millimetres of travel. */
+function mover(body: THREE.Object3D): (travelled: number) => void {
   const sides = SIDES.map((side) => ({
     // the cranks on the right are a quarter turn ahead of those on the left
     lead: side > 0 ? 0 : Math.PI / 2,
@@ -139,7 +139,7 @@ function mover(body: THREE.Object3D, way: 1 | -1): (travelled: number) => void {
   }));
   return (travelled) => {
     for (const { lead, turning, rods: hung } of sides) {
-      const angle = (-way * travelled) / WHEEL + lead;
+      const angle = -travelled / WHEEL + lead;
       for (const part of turning) part.rotation.z = angle;
       hung.position.set(CRANK * Math.cos(angle), CRANK * Math.sin(angle), 0);
     }
@@ -152,7 +152,7 @@ export const [LEAD, CAB, REAR] = ['engine', 'engine-cab', 'engine-rear'];
 /** What there is to say about the wheels for those who build a train with them. */
 export const DRIVEN: Required<Pick<Stock, 'gear' | 'axles'>> = {
   // the cab has none, but it rides on the frames of the others, as stiff as they are
-  gear: (kind, body) => (kind === LEAD ? mover(body, 1) : kind === REAR ? mover(body, -1) : kind === CAB ? () => undefined : undefined),
+  gear: (kind, body) => (kind === LEAD || kind === REAR ? mover(body) : kind === CAB ? () => undefined : undefined),
   axles: (kind) => (kind === LEAD ? AXLES.map((s) => MIDDLE - s) : kind === REAR ? AXLES.map((s) => s - MIDDLE) : []),
 };
 

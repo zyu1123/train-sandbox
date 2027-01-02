@@ -14,10 +14,10 @@ let say: Speaker = speaker(CHINESE);
 /** Says a text that is written in Chinese. */
 export const t: Speaker = (text, values) => say(text, values);
 
-/** Take up the first of these languages that there is a file for, or else Chinese. */
+/** Take up the first of these languages that there is, as the page does. */
 function speak(wished: readonly string[]): void {
   const there = readdirSync(FOLDER).flatMap((name) => (name.endsWith('.json') && name !== 'template.json' ? [name.slice(0, -5)] : []));
-  const language = choose(wished, [CHINESE, ...there]) ?? CHINESE;
+  const language = choose(wished, [CHINESE, ...there]);
   say = speaker(language, there.includes(language) ? (JSON.parse(readFileSync(join(FOLDER, `${language}.json`), 'utf8')) as LanguageFile) : undefined);
 }
 

@@ -36,12 +36,15 @@ export function speaker(language: string, file: LanguageFile = {}): Speaker {
   };
 }
 
-/** The first of the languages wished for that there is, if need be the way it is spoken elsewhere. */
-export function choose(wished: readonly (string | null)[], there: readonly string[]): string | undefined {
+/**
+ * The first of the languages wished for that there is, if need be the way it is spoken elsewhere. English is what most of those
+ * will read who know none of them.
+ */
+export function choose(wished: readonly string[], there: readonly string[]): string {
   const plain = (code: string): string => code.split('-')[0];
-  for (const wish of wished) {
-    const found = wish && (there.find((one) => one === wish) ?? there.find((one) => plain(one) === plain(wish)));
+  for (const wish of [...wished, 'en']) {
+    const found = there.find((one) => one === wish) ?? there.find((one) => plain(one) === plain(wish));
     if (found) return found;
   }
-  return undefined;
+  return CHINESE;
 }

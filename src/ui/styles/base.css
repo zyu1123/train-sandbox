@@ -50,7 +50,7 @@
 @font-face {
   font-family: Marks;
   src: url('@fontsource/neucha/files/neucha-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+AB, U+B0, U+BB, U+2010-2026;
+  unicode-range: U+2D, U+AB, U+B0, U+BB, U+2010-2026;
 }
 
 :root[data-script='Latn'] {

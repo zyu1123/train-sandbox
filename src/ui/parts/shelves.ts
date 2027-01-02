@@ -174,7 +174,7 @@ function shelvesFor(system: System): readonly Shelf[] {
     {
       id: 'signal',
       name: t('信号'),
-      groups: () => [{ title: t('信号机'), note: t('立在线路左边'), parts: [], signals: SIGNALS }],
+      groups: () => [{ title: t('信号机|零件的一类'), note: t('立在线路左边'), parts: [], signals: SIGNALS }],
     },
   ];
   // no street of the other system is known here

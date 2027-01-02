@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Axis } from '../../core/own/upright';
-import { t } from '../../lang';
+import { listed, t } from '../../lang';
 
 /** Reads the files that models come in. What it takes for that is only loaded when somebody brings one along. */
 
@@ -124,7 +124,7 @@ const TROUBLE: readonly (readonly [RegExp, string])[] = [
 /** The model that is in these files: one of them, and what belongs to it. */
 export async function read(files: readonly File[]): Promise<Found> {
   const file = ENDINGS.flatMap((ending) => files.filter(({ name }) => endingOf(name) === ending))[0];
-  if (!file) throw new Unreadable(t('这里面没有能读的模型。能读的格式：{list}', { list: ENDINGS.map((ending) => ending.toUpperCase()).join('、') }));
+  if (!file) throw new Unreadable(t('这里面没有能读的模型。能读的格式：{list}', { list: listed(ENDINGS.map((ending) => ending.toUpperCase())) }));
   if (file.size > TOO_LARGE) throw new Unreadable(t('这个文件太大了，先在建模软件里减一减面数'));
 
   const beside = new Beside(files);
