@@ -107,6 +107,82 @@ export function laidOn(place: (x: number, y: number) => readonly [number, number
   return madeUp(g, { sparse });
 }
 
+/**
+ * A solid with a hole in its skin: whatever of its faces lies within the
+ * outline is gone, and those on the edge are cut along it. `seen` tells where a
+ * corner is in the view that the outline is drawn in, and `isThere` which faces
+ * the hole goes through at all, by the middle of each.
+ */
+export function cutOut(solid: THREE.BufferGeometry, outline: Outline, seen: (x: number, y: number, z: number) => readonly [number, number], isThere: (x: number, y: number, z: number) => boolean): THREE.BufferGeometry {
+  const g = solid.index ? solid.toNonIndexed() : solid;
+  const names = Object.keys(g.attributes);
+  const sizes = names.map((name) => g.attributes[name].itemSize);
+  const first = names.slice(0, names.indexOf('position')).reduce((sum, _, i) => sum + sizes[i], 0);
+  type Corner = number[];
+  const place = (c: Corner): readonly [number, number] => seen(c[first], c[first + 1], c[first + 2]);
+  const points = outline.map(([x, y]) => new THREE.Vector2(x, y));
+  const stencils = THREE.ShapeUtils.triangulateShape(points, []).map((face) => {
+    const stencil = face.map((i) => points[i]);
+    // whichever way round the outline runs, these are to run to the left
+    return THREE.ShapeUtils.isClockWise(stencil) ? stencil.reverse() : stencil;
+  });
+  /** How far a corner lies to the left of a line, which is the inner side of a stencil. */
+  const beside = (c: Corner, a: THREE.Vector2, b: THREE.Vector2): number => {
+    const [x, y] = place(c);
+    return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+  };
+  /** The two parts of a flat piece on either side of a line: outside, and inside. */
+  const parted = (piece: Corner[], a: THREE.Vector2, b: THREE.Vector2): [Corner[], Corner[]] => {
+    const [out, within]: [Corner[], Corner[]] = [[], []];
+    piece.forEach((c, i) => {
+      const d = piece[(i + 1) % piece.length];
+      const [s, t] = [beside(c, a, b), beside(d, a, b)];
+      if (s <= 0) out.push(c);
+      if (s >= 0) within.push(c);
+      if (s * t >= 0) return;
+      const between = c.map((v, k) => v + ((d[k] - v) * s) / (s - t));
+      out.push(between);
+      within.push(between);
+    });
+    return [out, within];
+  };
+  const kept: Corner[] = [];
+  const keep = (piece: Corner[]): void => {
+    for (let i = 2; i < piece.length; i++) kept.push(piece[0], piece[i - 1], piece[i]);
+  };
+  const [left, right] = [Math.min(...points.map(({ x }) => x)), Math.max(...points.map(({ x }) => x))];
+  for (let i = 0; i < g.attributes.position.count; i += 3) {
+    const face = [0, 1, 2].map((k): Corner => names.flatMap((name, n) => Array.from({ length: sizes[n] }, (_, j) => g.attributes[name].array[(i + k) * sizes[n] + j])));
+    const middle = [0, 1, 2].map((k) => (face[0][first + k] + face[1][first + k] + face[2][first + k]) / 3);
+    const across = face.map((c) => place(c)[0]);
+    let rest = [face];
+    if (isThere(middle[0], middle[1], middle[2]) && Math.max(...across) > left && Math.min(...across) < right) {
+      for (const stencil of stencils) {
+        rest = rest.flatMap((piece) => {
+          const outside: Corner[][] = [];
+          let inner = piece;
+          for (let k = 0; k < 3 && inner.length > 2; k++) {
+            const [out, within] = parted(inner, stencil[k], stencil[(k + 1) % 3]);
+            if (out.length > 2) outside.push(out);
+            inner = within;
+          }
+          // nothing of it is in there: it need not be cut
+          return inner.length > 2 ? outside : [piece];
+        });
+      }
+    }
+    rest.forEach(keep);
+  }
+  const cut = new THREE.BufferGeometry();
+  let from = 0;
+  names.forEach((name, n) => {
+    const start = from;
+    cut.setAttribute(name, new THREE.Float32BufferAttribute(kept.flatMap((c) => c.slice(start, start + sizes[n])), sizes[n]));
+    from += sizes[n];
+  });
+  return cut;
+}
+
 /** An outline of (z, y) points stretched along x, closed at both ends. */
 export function prism(points: ReadonlyArray<readonly [number, number]>, x0: number, x1: number): THREE.BufferGeometry {
   // an end faces its viewer, to whose right z runs backwards at the front and forwards at the rear

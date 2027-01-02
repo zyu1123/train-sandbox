@@ -16,8 +16,8 @@ export const CLASSIC: TrainType[] = [
     gap: 6.05,
     cars: { min: 1, max: 1 + MOST_WAGONS, usual: 7 },
     liveries: [
-      { id: 'tangshan', name: '京局唐段', body: '#33594f', number: 1249 },
-      { id: 'taiyuan', name: '太局太段', body: '#3a7f6a', number: 681 },
+      { id: 'tangshan', name: '京局唐段', body: '#33594f', number: 1249, depot: '京局唐段' },
+      { id: 'taiyuan', name: '太局太段', body: '#3a7f6a', number: 681, depot: '太局太段' },
     ],
     ...hauling([{ model: 'engine', length: 121.25, width: 19.5, insets: [28.3, 28.3] }], 6.05, CHINA_WAGONS, mixed([
       ['gondola', 1], ['gondola', 4], ['tank', 2], ['tank', 6], ['boxcar', 3], ['flat-0', 5], ['flat-1', 7], ['gondola', 8], ['boxcar', 9], ['tank', 10], ['gondola', 11],
@@ -35,8 +35,8 @@ export const CLASSIC: TrainType[] = [
     gap: 5.2,
     cars: { min: 1, usual: 5, ...LONG_HAUL },
     liveries: [
-      { id: 'beijing', name: '京局京段', body: '#55a3d3', number: 41 },
-      { id: 'guangzhou', name: '广铁广段', body: '#74c0e8', number: 1 },
+      { id: 'beijing', name: '京局京段', body: '#55a3d3', from: '北京', to: '广州', home: '京局京段', number: 41, depot: '京局京段' },
+      { id: 'guangzhou', name: '广铁广段', body: '#74c0e8', from: '北京', to: '广州', home: '广铁广段', number: 1, depot: '广铁广段' },
     ],
     ...withCoaches([{ model: 'engine', length: 104.3, width: 19.4, insets: [24.03, 24.03] }], 5.2, 'blue25'),
   },
@@ -51,8 +51,8 @@ export const CLASSIC: TrainType[] = [
     gap: 2.52,
     cars: { min: 1, usual: 5, ...LONG_HAUL },
     liveries: [
-      { id: 'guangzhou', name: '带整流罩', body: '#bb3a3b', number: 196 },
-      { id: 'shenyang', name: '砍头酒', body: '#c5433c', number: 119 },
+      { id: 'guangzhou', name: '带整流罩', body: '#bb3a3b', from: '北京', to: '上海', home: '广铁广段', number: 196, depot: '广铁广段' },
+      { id: 'shenyang', name: '砍头酒', body: '#c5433c', from: '北京', to: '上海', home: '沈局沈段', number: 119, depot: '沈局沈段' },
     ],
     ...withCoaches([{ model: 'engine', length: 136.33, width: 19.4, insets: [31.9, 31.9] }], 2.52, 'white25'),
   },

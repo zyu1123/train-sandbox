@@ -3,8 +3,8 @@ import { type Livery, isLong, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import { along, curve, openAt, over, st } from '../bullet';
-import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, loft, oval, prism, singleArm, tapered, twin } from '../kit';
-import { cableEnd, drawnOut, emblem, fin, folded, hood, insulator, post, railSign, ring, rooted, settled, welled } from './crh';
+import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, loft, oval, prism, movingArm, tapered, twin } from '../kit';
+import { cableEnd, drawnOut, emblem, fin, hood, insulator, post, railSign, ring, rooted, settled, welled } from './crh';
 
 /**
  * CRH380B, a Velaro with a nose of its own. Everything on the nose is where four photographs taken from different
@@ -71,6 +71,7 @@ function pane(pen: SidePen, a: number, b: number, y0 = 12.65, y1 = 17.6): void {
   const [x0, x1] = [Math.min(a, b), Math.max(a, b)];
   pen.round(x0, x1, y0, y1, 0.75, '#5a656b');
   pen.round(x0 + 0.12, x1 - 0.12, y0 + 0.12, y1 - 0.12, 0.65, '#37434a');
+  pen.lit();
 }
 
 /** A door that slides along the outside, with its long window, and a gutter over it. */
@@ -79,6 +80,7 @@ function door(pen: SidePen, c: number, half: number): void {
   pen.line([[c - half + r, y0], [c - half, y0 + r], [c - half, y1], [c + half, y1], [c + half, y0 + r], [c + half - r, y0], [c - half + r, y0]], 0.13, '#5d5f61');
   pen.poly(oval(c, 15.3, 2.05, 2.95, 32), '#4f5a60');
   pen.poly(oval(c, 15.3, 1.88, 2.78, 32), '#37434a');
+  pen.lit();
   pen.fill(c - half - 0.3, c + half + 0.3, 22.42, 22.66, '#a5a7a5');
   pen.fill(c - half, c + half, 3.5, 3.85, '#8b7c69'); // a step that folds out
 }
@@ -413,8 +415,7 @@ function pantograph(kit: Car, raised: boolean): void {
   for (const [d, y0, y1, wide] of [[103.6, 24.42, 24.08, 0.3], [110, 24.25, 23.6, 0.14], [113.7, 24.25, 23.6, 0.14]]) dark([d - wide / 2, d + wide / 2, y0], [d - wide / 2, d + wide / 2, y1]);
   dark([134.9, 136.5, 24.77], [129.1, 129.8, 23.95]);
   const x = at(124.6);
-  if (raised) singleArm(kit, x, 24.35, 1, 7.6);
-  else folded(kit, x, 24.35);
+  movingArm(kit, raised ? 'ahead' : 'back', x, 24.35, 1, 7.6);
   post(kit, at(134.6), 24.2, 2.2, 2);
   post(kit, at(139.6), 24.2, -1.4, 2);
   kit.add(M.grille, bar([at(134.6), 26.3, 2.2], [at(139.6), 26.3, -1.4], 0.26), bar([at(134.6), 26.3, 2.2], [at(128.4), 25.6, 0.4], 0.26), bar([at(139.6), 26.3, -1.4], [at(142.7), 26.42, -1.05], 0.26));

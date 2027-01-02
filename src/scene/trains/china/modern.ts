@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { type Assembly, bar, box, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
-import { M, RAISED, loft, slab } from '../kit';
+import { type Car, M, type Way, downOf, loft, slab } from '../kit';
+import { RAISED } from '../kit/gear';
 import { type Spot, tube } from './shaoshan';
 
 /** What the modern electric engines share: bodies of flat sheets with cut-off corners, and the gear on their roofs. */
@@ -97,8 +98,33 @@ export interface Arm {
   half: number;
 }
 
-/** Draw one, with `at` telling where a point d back from the end of the engine is. The frame that it stands on is not part of it. */
-export function singleArm(kit: Assembly, at: Place, { shaft: [s, sy], knee: [k, ky], head: [h, hy], half }: Arm, metal: Paint = ARM): void {
+/** Put one on an engine, with `at` telling where a point d back from the end of the engine is. Its lower arm leans by two degrees when it is down. The frame that it stands on is not part of it. */
+export function singleArm(kit: Car, way: Way, at: Place, { shaft: [s, sy], knee: [k, ky], head: [h, hy], half }: Arm, low: number, metal: Paint = ARM): void {
+  const away = Math.sign(k - s);
+  const on = (d: number, y: number): [number, number] => [at(d, y, 0)[0], y];
+  const own = { shaft: on(s, sy), knee: on(k, ky), tip: on(h, hy - 0.5) };
+  // the rod that lifts the upper arm runs below the lower one
+  const rig = { foot: at(s + away * 3.4, sy - 0.75, 0.5), holds: at(k + away * 0.5, ky - 1.1, 0.5), thick: 0.2 };
+  kit.arm(way, { ...own, down: downOf(own, 2, low - 0.5), rod: rig }, metal, {
+    lower: (one) => void one.add(metal, rod(0.62, 3.6, 'z', ...at(s, sy, 0), 12), bar(at(s, sy, 0), at(k, ky, 0), 0.62), rod(0.3, 2.3, 'z', ...at(k, ky, 0), 10)),
+    upper: (one) => {
+      one.add(metal, bar(at(k, ky, 0.5), at(k + away * 0.5, ky - 1.1, 0.5), 0.24));
+      for (const z of [-1, 1]) one.add(metal, bar(at(k, ky, z * 1.05), at(h, hy - 0.5, z * 2.2), 0.42));
+    },
+    head: (one) => {
+      one.add(metal, rod(0.16, 4.6, 'z', ...at(h, hy - 0.5, 0), 8));
+      for (const z of [-1, 1]) one.add(SHOE, box(3.2, 0.18, 0.18, ...at(h, hy - 0.35, z * 2.6)));
+      for (const d of [h - 1.5, h + 1.5]) {
+        one.add(SHOE, box(0.36, 0.26, half * 1.28, ...at(d, hy, 0)));
+        // the horns turn down at the ends
+        for (const z of [-1, 1]) one.add(SHOE, ...pipe([at(d, hy, z * half * 0.64), at(d, hy - 0.3, z * half * 0.8), at(d, hy - 0.95, z * half * 0.94), at(d, hy - 1.7, z * half)], 0.22));
+      }
+    },
+  });
+}
+
+/** Draw one that stays up, whichever way the train goes. */
+export function raisedArm(kit: Assembly, at: Place, { shaft: [s, sy], knee: [k, ky], head: [h, hy], half }: Arm, metal: Paint = ARM): void {
   kit.dear(RAISED, () => {
     const away = Math.sign(k - s);
     kit.add(

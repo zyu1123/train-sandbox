@@ -18,6 +18,8 @@ export interface Stock {
   body(kind: string, livery: Livery): THREE.Group;
   /** The kinds that have the same drawings on them as another one, which is named here: what tells them apart is on the roof or under the floor. */
   alike?: Readonly<Record<string, string>>;
+  /** The kind that looks like this one and takes less work, as what is behind its windows is only drawn. Null if there is none. */
+  drawn?(kind: string): string | null;
   /** The front bogie, the rear bogie, then any other trucks. Null where the wheels belong to the body. */
   trucks(kind: string, liveryId: string): (BogieStyle | null)[];
   /** Where a body has wheels and rods of its own: what puts them where they are after so many millimetres of travel. */

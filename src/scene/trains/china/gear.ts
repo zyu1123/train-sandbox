@@ -78,6 +78,7 @@ export function glass(pen: Pen, corners: readonly Point[], r = 0.5, frame = GASK
     const part = above(outline, low + ((high - low) * i) / steps);
     if (part.length > 2) pen.poly(part, `#${DEEP.clone().lerp(SKY, i / (steps - 1)).getHexString()}`);
   }
+  pen.shineThrough(outline);
 }
 
 /** The part of an outline that lies above a height. */

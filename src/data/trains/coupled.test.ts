@@ -104,7 +104,7 @@ describe('two engines', () => {
   it('stand one behind the other in front of the same train', () => {
     const d51 = trainType('d51');
     const units = doubled(d51, d51.units(5));
-    expect(names(units)).toBe('engine tender engine tender coach coach <coach-tail');
+    expect(names(units)).toBe('engine tender engine tender brown-oha35 brown-oha35 <brown-oha35-last');
     expect(units.map(({ mate }) => !!mate)).toEqual([false, false, true, true, false, false, false]);
     expect(units[1].gap).toBe(d51.pairs!.gap);
     // of a type that never had two there is one

@@ -115,7 +115,11 @@ const [SILL, HEAD] = [12.5, 16.85];
 function pane(pen: SidePen, x: number, half: number, band: boolean, y0 = SILL, y1 = HEAD): void {
   pen.round(x - half, x + half, y0, y1, Math.min(half * 0.5, 0.95), band ? '#56626a' : '#262c31');
   pen.round(x - half + 0.16, x + half - 0.16, y0 + 0.16, y1 - 0.16, Math.min(half * 0.42, 0.8), '#3a464d');
-  if (!band) pen.poly([[x - half + 0.3, y0 + 1.5], [x + half - 0.3, y0 + 1.5], [x + half - 0.35, y0 + 0.35], [x - half + 0.35, y0 + 0.35]], '#4d5a61');
+  pen.lit();
+  if (band) return;
+  const sky = [[x - half + 0.3, y0 + 1.5], [x + half - 0.3, y0 + 1.5], [x + half - 0.35, y0 + 0.35], [x - half + 0.35, y0 + 0.35]] as const;
+  pen.poly(sky, '#4d5a61');
+  pen.shineThrough(sky);
 }
 
 /** The door at an end of a car: its long window, the joint of the panel that it sits in, and the step below it. `out` leads to the end of the car. */
@@ -127,6 +131,7 @@ function endDoor(pen: SidePen, x: number, out: 1 | -1): void {
   pen.fill(Math.min(near, far), Math.max(near, far), 4.42, 4.6, '#5d5f61');
   pen.round(x - 1.42, x + 1.42, 12.38, 16.83, 1.4, '#262c31');
   pen.round(x - 1.24, x + 1.24, 12.56, 16.65, 1.22, '#3f4b52');
+  pen.lit();
   for (const [d, y] of [[-1.9, 9.6], [1.4, 9.7], [-1.7, 3.6], [1.2, 3.5]]) pen.disc(x + out * d, y, 0.13, '#9a9891');
 }
 

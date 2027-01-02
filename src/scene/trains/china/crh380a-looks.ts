@@ -1,6 +1,6 @@
 import { paint } from '../../drawing/ink';
 import { curve, over } from '../bullet';
-import { type Car, type Hull, type SidePen, twin } from '../kit';
+import type { Car, Hull, SidePen } from '../kit';
 import { drawnOut, emblem, railSign } from './crh';
 import { onNose } from './sifang';
 
@@ -22,8 +22,8 @@ export interface Look {
   ground(pen: SidePen, car: Painted): void;
   /** What is written on them. */
   words(pen: SidePen, car: Painted): void;
-  /** What is painted and written on the nose, under the lamps and the windscreen. */
-  nose(kit: Car, hull: Hull): void;
+  /** What is painted and written on the nose, under the windscreen and round the lamps, which are the same on either side: half of it seen from above. */
+  nose(kit: Car, hull: Hull, lamp: Line): void;
   /** How far whatever lies on the nose is raised above that. */
   rise: number;
   /** Half the dark round the windscreen, seen from above. */
@@ -184,9 +184,12 @@ const VIBRANT: Look = {
     const coach = `ZE ${no}0${{ mid: 2, pan: 4, feed: 5, both: 5, down: 6 }[kind]}`;
     for (const d of [3.9, 149.2]) pen.text(coach, at(d), 10.2, 0.62, '#6d7174', undefined, 'hei');
   },
-  nose(kit, hull) {
+  nose(kit, hull, lamp) {
     const hood = curve([[14.6, 0], [14.7, 1], [15, 1.7], [16, 2.8], [17, 3.55], [18.4, 4.35], [20, 5.05], [23, 5.97], [26, 6.75], [28, 6.97], [30, 7.07], [34, 7.13], [38, 7.05], [42, 6.9], [46, 6.7], [50, 6.3], [54, 5.65], [57, 4.7], [59, 3.5], [60.2, 2], [60.6, 0]], 3);
-    kit.add(paint(CRIMSON), over(hull.onTop(twin(hood)), 0.03));
+    for (const s of [1, -1]) {
+      const on = (half: Line): Line => half.map(([d, a]) => [d, s * a] as const);
+      kit.add(paint(CRIMSON), over(hull.onTop(on(hood), on(lamp)), 0.03));
+    }
   },
   rise: 0.1,
   hood: curve([[24, 0], [24.2, 1.2], [25, 2.4], [26, 3.2], [28, 4.2], [30, 4.9], [33, 5.6], [36, 6], [40, 6.1], [44, 6], [48, 5.6], [52, 5.05], [54.5, 4.1], [56.5, 2.6], [57.4, 1], [57.5, 0]], 3),

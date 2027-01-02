@@ -104,7 +104,7 @@ const small = (number: string, x: number): Plate => ({
   number: [x - 1.36, x + 2.77, 0.95],
 });
 
-function side(pen: SidePen, number: string): void {
+function side(pen: SidePen, number: string, depot: string): void {
   const view = pen.far ? (x: number): number => L - x : (x: number): number => x;
   pen.fill(0, L, CREASE, EAVES, RED);
   pen.modelling(0.1);
@@ -114,7 +114,7 @@ function side(pen: SidePen, number: string): void {
     const span = (d0: number, d1: number): [number, number] => (end > 0 ? [L - d1, L - d0] : [d0, d1]);
     const at = (points: [number, number][]): [number, number][] => points.map(([d, y]) => [X(d), y]);
     pen.poly(at([[-1, 14.42], [3.2, 14.55], [7.1, 14.8], [10.7, 15.05], [12.85, 15.9], [16.6, 17], [20, 18.15], [24.6, 19.5], [32.5, EAVES], [-1, EAVES]]), MAROON);
-    cabSide(pen, number, end, X, span, at);
+    cabSide(pen, number, depot, end, X, span, at);
     sill(pen, end, X, span);
   }
   // 和谐, and the number after it, start from the same place for whoever stands beside the engine
@@ -128,7 +128,7 @@ function side(pen: SidePen, number: string): void {
 type Span = (d0: number, d1: number) => [number, number];
 
 /** The door of a cab with its rails' feet, the window before it, and what is written there. */
-function cabSide(pen: SidePen, number: string, end: 1 | -1, X: (d: number) => number, span: Span, at: (points: [number, number][]) => [number, number][]): void {
+function cabSide(pen: SidePen, number: string, depot: string, end: 1 | -1, X: (d: number) => number, span: Span, at: (points: [number, number][]) => [number, number][]): void {
   pen.round(...span(7.92, 11.05), 16.4, 20.08, 0.6, '#e6e3d6');
   pen.pane(...span(8.15, 10.45), 16.65, 19.9, 0.45, GASKET, 0.08);
   pen.line(at([[12.1, 10.9], [12.1, 20.6], [12.35, 21.15], [12.9, 21.35], [14.9, 21.35], [15.45, 21.15], [15.7, 20.6], [15.7, 11.6], [15.45, 11.1], [14.9, 10.9], [12.6, 10.9]]), 0.12, shade(MAROON, 0.6));
@@ -138,7 +138,7 @@ function cabSide(pen: SidePen, number: string, end: 1 | -1, X: (d: number) => nu
   const from = (x: number): number => (pen.far ? L - middle - x : middle + x);
   numbered(pen, small(number, middle), 13.32, WHITE);
   pen.text(end > 0 ? 'I' : 'II', from(2.92), 13.69, 1.14, WHITE, 0.4, 'song');
-  pen.text('京局京段', from(0), 11.75, 1.02, WHITE, 4.2, 'hei');
+  pen.text(depot, from(0), 11.75, 1.02, WHITE, 4.2, 'hei');
   // keep off, live wires: on the cut-off corner
   for (const [text, x, y] of [['电化', -0.42, 11.54], ['区段', 0.42, 11.54], ['严禁', -0.42, 10.98], ['攀登', 0.42, 10.98]] as const) {
     pen.text(text, X(1.375) + (pen.far ? -x : x), y, 0.33, WHITE, 0.56, 'hei');
@@ -233,16 +233,16 @@ function lid(): THREE.BufferGeometry {
 }
 
 /** The body: sides, corners, faces, louvres and roof. */
-function shell(kit: Car, number: string): void {
+function shell(kit: Car, number: string, depot: string): void {
   const edge = EDGES.map(([y, , , back]): [number, number] => [L / 2 - back, y]);
   const arch = ARCH.map(([d, y]): [number, number] => [L / 2 - d, y]).reverse();
   const front = [...arch, ...edge];
   const outline = [...front, ...front.map(([x, y]): [number, number] => [-x, y]).reverse()];
-  const pen = new FacePen(FACE, CREASE, EAVES, 24);
+  const pen = new FacePen(FACE, CREASE, EAVES, 24, true);
   face(pen, number);
   const slope = new FacePen(L / 2 - LOUVRES, 0, 3.4, 16);
   louvres(slope);
-  const drawings = bothSides(L, CREASE, EAVES, 16, (sheet) => side(sheet, number));
+  const drawings = bothSides(L, CREASE, EAVES, 16, (sheet) => side(sheet, number, depot));
   ([1, -1] as const).forEach((s, i) => {
     const on = onSide(L, CREASE, EAVES, s);
     kit.paste(drawings[i], papered(wallOf(outline, HALF, s), on));
@@ -305,16 +305,9 @@ function front(kit: Car, end: 1 | -1): void {
     kit.lamp(head, 0.55, ...at(-0.02, 12.05, s * 6.55)).lamp(tail, 0.55, ...at(-0.1, 10.6, s * 6.55));
     kit.add(M.bright, ...pipe([at(0.1, 12.7, s * 7.6), at(-0.5, 12.45, s * 7.6), at(-0.5, 10.05, s * 7.6), at(0, 9.8, s * 7.6)], 0.24));
     kit.add(M.bright, ...pipe([at(0.15, 12.6, s * 4.75), at(-0.2, 12.45, s * 4.75), at(-0.2, 11.25, s * 4.75), at(0, 11.1, s * 4.75)], 0.16));
-    wiper(kit, at, s);
     sockets(kit, at, s);
   }
   under(kit, end, at);
-}
-
-function wiper(kit: Car, at: Place, s: number): void {
-  const out = -0.18;
-  kit.add(M.grille, box(0.5, 0.5, 0.7, ...at(1.35, 15.6, s * 5)));
-  kit.add(M.steel, bar(at(1.42 + out, 15.65, s * 4.9), at(1.98 + out, 16.72, s * 2.7), 0.17), bar(at(1.9 + out, 16.52, s * 0.35), at(1.98 + out, 16.72, s * 4.3), 0.2));
 }
 
 /** What an engine plugs into the next one or into its train: sockets for the current, each with a guard of wire, cocks and hoses for the air. */
@@ -372,8 +365,9 @@ function plough(kit: Car, end: 1 | -1): void {
   }
 }
 
-const RAISED: Arm = { shaft: [30.8, 28.4], knee: [40.7, 30.65], head: [28.5, 33.9], half: 6.1 };
-const FOLDED: Arm = { shaft: [30.8, 28.4], knee: [40.9, 28.75], head: [28.3, 29.5], half: 6.1 };
+const RAISED: Arm = { shaft: [30.8, 28.4], knee: [40.07, 32.52], head: [28.5, 37.5], half: 6.1 };
+/** How high its head is when it is down. */
+const FOLDED = 29.5;
 
 /** What stands on the roof over one end. The two ends mirror each other: every kind of thing stays on its side. */
 function roofGear(kit: Car, end: 1 | -1): void {
@@ -389,7 +383,7 @@ function roofGear(kit: Car, end: 1 | -1): void {
     kit.add(paint('#dcd8cb', 'bare'), ...pipe([at(33.9, 27.7, s * 0.7), at(36.4, 28.05, s * 1.9), at(38.4, 27.5, s * 3.3), at(39.3, 26.4, s * 4.1), at(39.5, 25.4, s * 4.3)], 0.2));
     kit.add(FEET, rod(0.22, 0.6, 'y', ...at(39.5, 25.6, s * 4.3), 8));
   }
-  singleArm(kit, at, end > 0 ? FOLDED : RAISED);
+  singleArm(kit, end > 0 ? 'back' : 'ahead', at, RAISED, FOLDED);
   arrester(kit, at);
   transformer(kit, at, end);
   cabRoof(kit, at, end);
@@ -581,7 +575,7 @@ function rails(kit: Car): void {
 
 export function hxd3d(livery: Livery): Car {
   const kit = new Car();
-  shell(kit, String(livery.number).padStart(4, '0'));
+  shell(kit, String(livery.number).padStart(4, '0'), livery.depot ?? '');
   belly(kit);
   rails(kit);
   for (const end of [1, -1] as const) {

@@ -22,7 +22,7 @@ export const CHINA_DIESEL: TrainType[] = [
     about: '1982 年问世，前后造了四千五百多台，是中国铁路上产量最多、用得最广的内燃机车。货运型漆成绿色，配一条浅色带，车迷叫它“西瓜”。',
     gap: 3.6,
     cars: { min: 1, max: 1 + MOST_WAGONS, usual: 7 },
-    liveries: [{ id: 'green', name: '绿色', body: '#1c5b41', number: 9233 }],
+    liveries: [{ id: 'green', name: '绿色', body: '#1c5b41', number: 9233, depot: '京局怀段' }],
     ...hauling([DF4B], 3.6, CHINA_WAGONS, mixed([
       ['boxcar', 2], ['boxcar', 7], ['tank', 1], ['tank-black', 3], ['tank', 8], ['flat-2', 4], ['timber', 5], ['machines', 6], ['hopper-blue', 9], ['gondola', 10], ['gondola', 11],
     ])),
@@ -38,7 +38,7 @@ export const CHINA_DIESEL: TrainType[] = [
     about: '东风4B 的客运型，1986 年底造出第一台。改了牵引齿轮的传动比，最高时速从 100 公里提到 120 公里。车身橘红，车迷叫它“橘子”。',
     gap: 3.6,
     cars: { min: 1, usual: 6, ...LONG_HAUL },
-    liveries: [{ id: 'orange', name: '橘红色', body: '#e0341c', number: 2658 }],
+    liveries: [{ id: 'orange', name: '橘红色', body: '#e0341c', from: '北京', to: '哈尔滨', home: '京局京段', number: 2658, depot: '宁局邕段' }],
     ...withCoaches([DF4B], 3.6, 'green22'),
   },
   {
@@ -84,8 +84,8 @@ export const CHINA_DIESEL: TrainType[] = [
     gap: 2.5,
     cars: { min: 1, usual: 5, ...LONG_HAUL },
     liveries: [
-      { id: 'cream', name: '米色 深蓝', body: '#1f4382', number: 21 },
-      { id: 'white', name: '白色 蓝色', body: '#1541ae', number: 417 },
+      { id: 'cream', name: '米色 深蓝', body: '#1f4382', from: '北京', to: '西安', home: '西局西段', number: 21, depot: '广铁广段' },
+      { id: 'white', name: '白色 蓝色', body: '#1541ae', from: '北京', to: '西安', home: '西局西段', number: 417, depot: '京局京段' },
     ],
     ...withCoaches([DF11], 2.5, 'red25'),
   },
@@ -99,7 +99,7 @@ export const CHINA_DIESEL: TrainType[] = [
     about: '两节单司机室的机车背靠背连成一组，2004 年起牵引直达特快，从北京到杭州一千六百多公里不换机车，还给客车供电。“直达特快”的拼音缩写 ZT 正好也是“猪头”，车头又长得像，车迷就这么叫它。',
     gap: 0.6,
     cars: { min: 2, max: 2 + MOST_COACHES, usual: 6, runs: [{ cars: 20, note: '直达特快满编，机车后面 18 节' }] },
-    liveries: [{ id: 'blue', name: '白色 蓝色', body: '#0a4fe4', number: 57 }],
+    liveries: [{ id: 'blue', name: '白色 蓝色', body: '#0a4fe4', from: '北京', to: '上海', home: '上局沪段', number: 57, depot: '京局京段' }],
     ...withCoaches([DF11G, turnRound({ ...DF11G, model: 'engine-b' })], 0.6, 'white25', [
       ['soft', 1], ['soft', 3], ['soft', 5], ['soft', 7], ['soft', 9], ['soft', 11], ['soft', 13], ['soft', 15], ['soft', 19], ['soft', 21], ['soft', 23],
       ['sleeper', 2], ['sleeper', 4], ['sleeper', 6], ['sleeper', 8], ['sleeper', 10], ['sleeper', 12], ['sleeper', 14], ['sleeper', 16], ['sleeper', 17], ['sleeper', 18], ['sleeper', 20], ['sleeper', 22], ['sleeper', 24],

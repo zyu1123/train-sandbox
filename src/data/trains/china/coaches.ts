@@ -1,5 +1,5 @@
-import { type MakeUp, type Siding, type Wagon, hauling, ranked } from '../goods';
-import type { TrainType, Unit } from '../kinds';
+import { type MakeUp, type Siding, type Wagon, coaching, ranked } from '../goods';
+import { type TrainType, type Unit, litModels } from '../kinds';
 
 /**
  * The coaches of China in the colours of half a century, any of which can be
@@ -91,6 +91,12 @@ const COACHES: Wagon[] = ALL.flatMap((colour) => {
   });
 });
 
+/** All the coaches by these names. */
+export const COACH_MODELS: readonly string[] = COACHES.flatMap(({ models }) => models);
+
+/** All that people travel in can be looked into, and one can sit in it: where there is a choice, in the first of these. */
+const SALOONS = (['seat', 'sleeper', 'soft', 'diner'] as const).flatMap((wanted) => COACH_MODELS.filter((model) => model.endsWith(`-${wanted}`))).flatMap((model) => [model, ...litModels(model)]);
+
 const rake = (colour: Colours, order: Order): MakeUp => ranked(COLOURS[colour].name, order.map(([kind, rank]) => [`${colour}-${kind}`, rank]));
 
 /**
@@ -98,8 +104,10 @@ const rake = (colour: Colours, order: Order): MakeUp => ranked(COLOURS[colour].n
  * with, which may be in an order of its own, or whichever others are chosen.
  * `gap` is what two such engines would leave between them.
  */
-export const withCoaches = (engine: readonly Unit[], gap: number, best: Colours, order: Order = COLOURS[best].order): Pick<TrainType, 'goods' | 'units'> =>
-  hauling(engine, gap, COACHES, [rake(best, order), ...ALL.filter((colour) => colour !== best).map((colour) => rake(colour, COLOURS[colour].order))]);
+export const withCoaches = (engine: readonly Unit[], gap: number, best: Colours, order: Order = COLOURS[best].order): Pick<TrainType, 'goods' | 'units' | 'saloons'> => ({
+  ...coaching(engine, gap, COACHES, [rake(best, order), ...ALL.filter((colour) => colour !== best).map((colour) => rake(colour, COLOURS[colour].order))]),
+  saloons: SALOONS,
+});
 
 /** The most coaches that an engine can have behind it: every colour has as many in its order. */
 export const MOST_COACHES = 24;

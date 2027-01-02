@@ -48,20 +48,20 @@ interface Look {
   depot: string;
 }
 
-const LOOKS: Record<string, Look> = {
+const LOOKS: Record<string, Omit<Look, 'depot'>> = {
   // 9233
   green: {
     body: '#1c5b41', band: '#b9dfd4', roof: '#8f989d', apron: '#77828d', plough: '#bd2a22', vane: '#b7c4bb',
     above: [[0, 14.16], [1.25, 14.8], [2.06, 15.28], [3.3, 15.97], [4.04, 16.3], [5.1, 16.78], [6.3, 17.13], [7.3, 17.36], [8.2, 17.45], [9, 17.46]],
     below: [[0, 12.99], [2, 14.2], [3.24, 14.94], [4.5, 15.42], [5.4, 15.76], [6.35, 16.06], [7.2, 16.33], [8.2, 16.47], [9, 16.47]],
-    badge: [15.75, 1.12], ziyang: true, depot: '京局怀段',
+    badge: [15.75, 1.12], ziyang: true,
   },
   // 2658
   orange: {
     body: '#e0341c', band: '#eca71e', roof: '#7d8b99', apron: '#565963', plough: '#c0261f', vane: '#7c3a38',
     above: [[0, 12.55], [1, 13.3], [2, 14.22], [3, 14.95], [4, 15.62], [5, 16.2], [6, 16.7], [7, 17.1], [8, 17.35], [9, 17.46]],
     below: [[0, 10.7], [1.12, 11.94], [2, 12.8], [3.14, 13.65], [4.1, 14.36], [5.12, 15.05], [6.35, 15.77], [7.5, 16.27], [8.6, 16.45], [9, 16.47]],
-    badge: [15.6, 1.82], ziyang: false, depot: '宁局邕段',
+    badge: [15.6, 1.82], ziyang: false,
   },
 };
 
@@ -260,7 +260,7 @@ function handrail(kit: Car, x: number, s: number): void {
   kit.add(paint('#b9a59c', 'bare'), bar([x, 9.15, s * 10.68], [x, 18.95, s * 10.68], 0.2), ...[9.25, 18.85].map((y) => box(0.3, 0.2, 0.55, x, y, s * 10.5)));
 }
 
-/** Rails, wipers, horns, the coupler and what hangs next to it. */
+/** Rails, horns, the coupler and what hangs next to it. */
 function fittings(kit: Car, p: Look): void {
   const rail = paint(p.ziyang ? shade(p.body, 1.25) : '#d5d6d0', 'bare');
   const roof = paint(p.roof);
@@ -268,7 +268,6 @@ function fittings(kit: Car, p: Look): void {
     const on = (a: number, y: number, off: number): Spot => [SHELL.nose(y, a) + off, y, s * a];
     kit.add(rail, ...pipe(0.2, on(2.7, 17.86, 0), on(2.7, 17.86, 0.35), on(5.2, 17.86, 0.36), on(7.4, 17.86, 0.35), on(7.4, 17.86, 0)));
     kit.add(rail, ...pipe(0.2, ...SHELL.round(17.95, s * SHELL.way(17.95, 3.1), s * SHELL.way(17.95, 7.5), 0.3, 4)));
-    kit.add(M.black, ...pipe(0.13, on(5.75, 23.8, 0.32), on(6.95, 21.35, 0.22)), bar(on(7.33, 22, 0.24), on(s > 0 ? 7.15 : 6.45, 19.6, 0.24), 0.17));
     // rails beside the doors, and the glass that keeps the wind off the window
     for (const d of [8.4, 12.75]) handrail(kit, HALF - d, s);
     kit.add(paint(p.vane), box(0.14, 4.1, 0.72, HALF - 3.8, 20.55, s * 10.19));
@@ -437,7 +436,7 @@ function boxes(p: Pick<Look, 'apron'>): HTMLCanvasElement {
 }
 
 export function df4b(livery: Livery): Car {
-  const p = LOOKS[livery.id] ?? LOOKS.green;
+  const p = { ...(LOOKS[livery.id] ?? LOOKS.green), depot: livery.depot ?? '' };
   const number = livery.number ?? 0;
   const body = new Car();
   SHELL.walls(body, (pen) => side(pen, p, number), (pen) => face(pen, p));

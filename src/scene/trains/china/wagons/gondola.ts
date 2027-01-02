@@ -25,12 +25,13 @@ export function gondola(): Car {
     for (const u of FLAPS) pen.seam(u - 3.85, u + 3.85, 6.95, 13.2, dark, 0.24);
     for (const [u0, u1] of LEAVES) pen.seam(u0 - 0.1, u1 + 0.1, 7.25, 19.3, dark, 0.24);
     mark(pen, 'C', '64K', 1.4, 17.4, 1.75);
-    pen.text('48', 2.4, 15.05, 1.55, LETTERS, 2.2, 'hei');
-    pen.text('74720', 7.35, 15.05, 1.5, LETTERS, 4, 'hei');
+    pen.number('4874720', 2.4, 15.05, 1.55, LETTERS, 2.2, [0, 2]);
+    pen.number('4874720', 7.35, 15.05, 1.5, LETTERS, 4, [2, 7]);
     emblem(pen, 7.5, 17.25, 0.72, LETTERS);
     notes(pen, ['61t', '22.7t', '73.3m³', '1.2'], 71.1, 16.9, 0.62, 0.8);
     notes(pen, ['载重', '自重', '容积', '换长'], 69.5, 16.9, 0.62, 0.8);
-    pen.text('C64K 4874720', 37.3, 6.2, 0.85, LETTERS, 5.2, 'hei');
+    pen.text('C64K', 35.6, 6.2, 0.85, LETTERS, 1.7, 'hei');
+    pen.number('4874720', 38.3, 6.2, 0.85, LETTERS, 3.1);
     notes(pen, ['17.06 京', '24.12 广'], 2.2, 12, 0.5, 0.65);
   });
   half.plate(coat, 0, L, sole, top - 0.4, 9.05, 9.38);

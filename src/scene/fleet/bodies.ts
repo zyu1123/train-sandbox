@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gauges } from '../../app/gauges';
 import { fetchModel, modelNow } from '../../app/own/known';
-import { type Livery, type TrainType, type Unit, countryOf, liveryOf, mateOf, plainModel, roleOf, trainType, unlit, wagonOf } from '../../data/trains';
+import { type Livery, type TrainType, type Unit, type Words, countryOf, isEngine, liveryOf, mateOf, plainModel, roleOf, trainType, unlit, worded, wordsOf } from '../../data/trains';
 import { discard, drawnAgain, share, sheetOf, shareAlso } from '../drawing/build';
 import type { Sheet } from '../drawing/sheets';
 import { workshop } from '../drawing/workshop';
@@ -37,17 +37,33 @@ export interface Owner {
   livery: Livery;
 }
 
-/** Not all vehicles belong to the type of the train that they are in: another one may be coupled to it, and one that somebody has brought along pulls wagons of ours. */
-export function ownerOf(type: TrainType, liveryId: string, { of, mate, model }: Unit): Owner {
-  const its = of ? trainType(of.type) : type;
-  if (its.like !== undefined && !roleOf(plainModel(model))) return ownerOf(trainType(its.like), '', { model } as Unit);
-  const livery = liveryOf(its, of ? of.livery : liveryId);
-  return { type: its, livery: mate ? mateOf(its, livery) : livery };
+/** What a train wears, and what somebody has written on it. */
+export interface Worn {
+  livery: string;
+  words?: Words;
 }
+
+/** Not all vehicles belong to the type of the train that they are in: another one may be coupled to it, and one that somebody has brought along pulls wagons of ours. */
+export function ownerOf(type: TrainType, { livery: liveryId, words }: Worn, { of, mate, nth, model }: Unit): Owner {
+  const its = of ? trainType(of.type) : type;
+  if (its.like !== undefined && !roleOf(plainModel(model))) return ownerOf(trainType(its.like), { livery: '' }, { model, nth } as Unit);
+  const plain = liveryOf(its, of ? of.livery : liveryId);
+  const livery = words && !of ? worded(plain, words) : plain;
+  return { type: its, livery: mate ? mateOf(its, livery) : nth ? { ...livery, nth } : livery };
+}
+
+/** What is written on a coach and is not the same on every one of its kind. */
+const coachWords = ({ from = '', to = '', service = '', home = '', nth = 0 }: Livery): string => [from, to, service, home, nth].join(':');
+
+/** What is written on an engine or a multiple unit and may be something else on another one in the same colours. */
+const writtenOn = ({ type, livery }: Owner, kind: string): string => {
+  const { number, depot } = livery;
+  return wordsOf(type).length && isEngine(kind) ? `${number}:${depot}` : `${number}`;
+};
 
 /** What tells a body from the others. A wagon or a coach is the same behind every engine of its country. */
 const nameOf = ({ type, livery }: Owner, kind: string): string =>
-  type.goods && wagonOf(type.goods, plainModel(kind)) ? `${countryOf(type)}:${kind}` : `${type.id}:${livery.id}:${livery.number}:${kind}`;
+  !type.goods || isEngine(kind) ? `${type.id}:${livery.id}:${writtenOn({ type, livery }, kind)}:${kind}` : `${countryOf(type)}:${type.goods.coaches ? coachWords(livery) : ''}:${kind}`;
 
 /** What a model takes up, which is there twice: on the graphics card, and beside it for the mouse to find. */
 function bytesOf(model: THREE.Object3D): number {
@@ -60,8 +76,17 @@ function bytesOf(model: THREE.Object3D): number {
   return sum;
 }
 
+/** Which body a vehicle gets: where the computer has enough to do, what is behind its windows is only drawn if it can be. */
+export const bodyFor = ({ type }: Owner, model: string, thrifty: boolean): string => (thrifty && stockOf(type).drawn?.(model)) || model;
+
 /** Whose drawings there are on a vehicle. */
 const drawnOn = ({ type, livery }: Owner, kind: string): string => nameOf({ type, livery }, stockOf(type).alike?.[kind] ?? unlit(kind));
+
+/** Snow lies on the roof of a vehicle, and nowhere further down. */
+const ROOF = 19;
+const snowOn = (sheet: Sheet | null): void => {
+  if (sheet) sheet.material.uniforms.uRoof.value = ROOF;
+};
 
 /** The sheet of those with the same drawings, if there is one. */
 function sheetWith(drawn: string): Sheet | null {
@@ -85,6 +110,7 @@ function build(owner: Owner, kind: string): Body {
   const sheet = sheetOf(model);
   // what somebody has brought along knows by itself where its pictures come from
   if (owner.type.like === undefined) sheet?.comesFrom(again(owner, kind));
+  snowOn(sheet);
   return { model, sheet, users: 0, bytes: bytes + (sheet?.bytes ?? 0), drawn };
 }
 
@@ -98,6 +124,7 @@ function receive(owner: Owner, kind: string, crate: Crate): void {
   const { model, sheet } = unpacked(crate, theirs);
   if (theirs) shareAlso(theirs);
   else sheet?.comesFrom(again(owner, kind));
+  snowOn(sheet);
   bodies.set(nameOf(owner, kind), { model, sheet, users: 0, bytes: bytesIn(crate), drawn });
 }
 
@@ -151,8 +178,12 @@ export function clearOut(): void {
  * a time, for those who have something else to do in between. All of them are
  * made here if it has to be done `now`.
  */
-export function* prepare(type: TrainType, units: Unit[], liveryId: string, now = false): Generator<'waiting' | undefined, void> {
-  const needed = new Map(units.map((unit) => [nameOf(ownerOf(type, liveryId, unit), unit.model), { owner: ownerOf(type, liveryId, unit), kind: unit.model }]));
+export function* prepare(type: TrainType, units: Unit[], worn: Worn, thrifty = false, now = false): Generator<'waiting' | undefined, void> {
+  const needed = new Map(units.map((unit) => {
+    const owner = ownerOf(type, worn, unit);
+    const kind = bodyFor(owner, unit.model, thrifty);
+    return [nameOf(owner, kind), { owner, kind }];
+  }));
   const [asked, held] = [new Set<string>(), new Set<Body>()];
   try {
     for (const [name, { owner, kind }] of needed) {

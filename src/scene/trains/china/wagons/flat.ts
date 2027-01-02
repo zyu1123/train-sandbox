@@ -27,7 +27,7 @@ function flat(stakes = 0): Car {
     const mid = pen.width / 2;
     emblem(pen, mid - 13, 6.45, 0.78, LETTERS);
     mark(pen, 'NX', '17BT', mid - 11.6, 6.35, 1.5);
-    pen.text('5281203', mid - 2, 6.35, 1.6, LETTERS, 6.8, 'hei');
+    pen.number('5281203', mid - 2, 6.35, 1.6, LETTERS, 6.8);
     notes(pen, ['载重 61t  自重 22t', '换长 1.5'], mid + 9.6, 6.85, 0.58, 0.75);
     pen.text('2', 2.4, 6.4, 0.9, LETTERS, undefined, 'hei');
   });

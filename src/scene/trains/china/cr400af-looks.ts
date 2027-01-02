@@ -24,8 +24,8 @@ export interface Look {
   ground(pen: SidePen, car: Painted): void;
   /** What is written on them. */
   words(pen: SidePen, car: Painted): void;
-  /** What is laid on the nose from above, round the windscreen, and on its flanks. */
-  nose(kit: Car, hull: Hull): void;
+  /** What is laid on the nose from above, round the windscreen, and on its flanks. There may be a `hole` in it where the glass is. */
+  nose(kit: Car, hull: Hull, hole?: Line): void;
   /** The colour of the body, for what stands up in it on the roof. */
   body: string;
   /** The pane beside the driver, and the covers between the cars. */
@@ -38,6 +38,8 @@ export interface Look {
   roof: readonly [plate: string, trough: string, middle: string, grey: string];
   /** The windows in the rising part of the band, and the first of the others in a car with a cab, how many, how wide and how far apart. */
   rising: readonly Line[];
+  /** The first of them is only black glass: what is behind it belongs to the driver. */
+  blind?: true;
   row: readonly [from: number, count: number, wide: number, pitch: number];
   /** One half as wide after those. */
   half?: number;
@@ -121,9 +123,9 @@ const DRAGON: Look = {
     pen.poly([[0, 11], ...line([[75.3, 11], [66.2, 10.9], [56.8, 10.75], [47.6, 10.5], [43, 10.33], [43, 9.63], [47.6, 9.8], [56.8, 10], [66.2, 10.2], [75.3, 10.2]]), [0, 10.2]], RED);
   },
   words: (pen, car) => railwayWords(pen, car, 50.2, 140.6),
-  nose(kit, hull) {
-    kit.add(paint(RED), hull.onTop(twin(RIM)));
-    kit.add(paint(PANEL), over(hull.onTop(twin(HEAD))));
+  nose(kit, hull, hole) {
+    kit.add(paint(RED), hull.onTop(twin(RIM), hole));
+    kit.add(paint(PANEL), over(hull.onTop(twin(HEAD), hole)));
     railwayBadge(kit, hull, 11.05, 1.25, '#b0713c');
     for (const s of [1, -1] as const) kit.add(paint(RED), hull.onSide(SWOOSH, s));
   },
@@ -134,6 +136,7 @@ const DRAGON: Look = {
   seam: '#85847d',
   roof: ['#c9c8c2', '#474d53', '#a2a49f', '#a99a7c'],
   rising: RISING,
+  blind: true,
   row: [97.7, 4, 8.9, 12.85],
   hatch: true,
 };
@@ -168,8 +171,8 @@ const DOLPHIN: Look = {
     pen.poly([[0, 5.8], ...line([[64.4, 5.8], [53, 5.6], [35, 4.9], [28, 4.6], [22, 4.3], [16.3, 4], [11.8, 3.5], [8.3, 3.1], [6, 2.6]]), [L - 5.4, pen.low], [0, pen.low]], '#6d6b66');
   },
   words: (pen, car) => railwayWords(pen, car, 56, 142.4, 20.1),
-  nose(kit, hull) {
-    kit.add(paint(ROOF), hull.onTop(twin(BACK)));
+  nose(kit, hull, hole) {
+    kit.add(paint(ROOF), hull.onTop(twin(BACK), hole));
     railwayBadge(kit, hull, 11.05, 1.25, '#b9914f');
   },
   body: PEARL,
@@ -264,10 +267,10 @@ const RAPID: Look = {
     }
     for (const d of [20.4, 136.5]) pen.text(`K1 1 ${set.slice(0, 2)} ${pan ? 33 : 34}`, at(d), 8.65, 1.1, '#2c2f31', undefined, 'narrow');
   },
-  nose(kit, hull) {
-    kit.add(paint(CORAL), over(hull.onTop(twin(CROWN)), 0.02));
-    for (const [colour, facet] of FACETS) kit.add(paint(colour), over(hull.onTop(facet), 0.07));
-    kit.add(paint('#30343a'), over(hull.onTop(twin(RUBBER)), 0.11));
+  nose(kit, hull, hole) {
+    kit.add(paint(CORAL), over(hull.onTop(twin(CROWN), hole), 0.02));
+    for (const [colour, facet] of FACETS) kit.add(paint(colour), over(hull.onTop(facet, hole), 0.07));
+    kit.add(paint('#30343a'), over(hull.onTop(twin(RUBBER), hole), 0.11));
   },
   body: SATIN,
   pane: '#596168',
@@ -276,6 +279,7 @@ const RAPID: Look = {
   seam: '#8f8e87',
   roof: ['#d2d1cb', '#4b5157', '#b9bab6', '#a5a49c'],
   rising: RISING,
+  blind: true,
   row: [97.7, 4, 8.9, 12.85],
   hatch: true,
   rise: 0.07,

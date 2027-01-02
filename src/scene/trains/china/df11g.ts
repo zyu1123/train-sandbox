@@ -162,8 +162,8 @@ interface Look {
   depot: string;
 }
 
-const LOOKS: Record<string, Look> = {
-  blue: { white: '#ebe8dd', blue: '#024cfa', mask: '#3d4a60', band: '#3e4757', apron: '#66748a', deck: '#5c5e69', depot: '京局京段' },
+const LOOKS: Record<string, Omit<Look, 'depot'>> = {
+  blue: { white: '#ebe8dd', blue: '#024cfa', mask: '#3d4a60', band: '#3e4757', apron: '#66748a', deck: '#5c5e69' },
 };
 
 const WHITE = '#eeece4';
@@ -379,12 +379,10 @@ function cover(r: number, off: number): THREE.BufferGeometry {
   return loft([1, 0.7, 0.35, 0].map((q) => ring(q * r)), 1);
 }
 
-/** What stands on the front: wipers, the frames of the lamps, the cocks on the chin, rails beside the doors. */
+/** What stands on the front: the frames of the lamps, the cocks on the chin, rails beside the doors. */
 function fittings(kit: Car): void {
   const iron = paint('#c3baa8', 'bare');
   twice((s) => {
-    const wire = (from: Point, to: Point, off: number, thick: number) => bar(on(s * from[0], from[1], 0.12), on(s * to[0], to[1], off), thick);
-    kit.add(M.grille, wire([6.1, 16.45], [2.8, 17.25], 0.3, 0.13), wire([0.6, 17.35], [4.7, 17.1], 0.25, 0.17), rod(0.22, 0.3, 'x', ...on(s * 6.1, 16.45, 0.1), 10));
     // rails beside the door, held by a foot at either end, and its handle
     for (const d of s < 0 ? [9.5, 13.55, 126.8, 130.8] : [9.5, 13.55]) {
       const lean = d < 20 ? 0.35 : -0.35;
@@ -572,10 +570,10 @@ function rear(kit: Car, p: Look): void {
 }
 
 export function df11g(livery: Livery): Car {
-  const p = LOOKS[livery.id] ?? LOOKS.blue;
+  const p = { ...(LOOKS[livery.id] ?? LOOKS.blue), depot: livery.depot ?? '' };
   const number = livery.number ?? 0;
   const body = new Car();
-  const front = new FacePen(BROAD, LOW, HIGH, 26);
+  const front = new FacePen(BROAD, LOW, HIGH, 26, true);
   face(front, p);
   const [right, left] = [false, true].map((far) => {
     const pen = new SidePen(LENGTH, LOW, HIGH, far, 16);

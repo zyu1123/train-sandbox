@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Assembly, type Model, bar, box, once, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import { M } from './materials';
+import { holed, spoked } from './wheels';
 
 export interface BogieStyle {
   /** Distance between the axles, and radius of the wheels. */
@@ -17,8 +18,9 @@ export interface BogieStyle {
   axles?: number[];
   /** What the wheels are painted where they are not the usual grey: tyre, disc and hub. */
   wheels?: readonly [tyre: string, disc: string, hub: string];
-  /** How many spokes they have, if they are not plain discs. */
+  /** How many spokes they have, or else openings, if they are not plain discs. */
   spokes?: number;
+  holes?: number;
   /** Draws a pair of wheels that is like none of those, turning about the origin. */
   turned?: (kit: Assembly) => void;
   /** It carries a shoe on either side, to take the current from a third rail. */
@@ -41,15 +43,21 @@ function numberOf(draw: BogieStyle['own']): number {
 }
 
 /** A pair of wheels, turning about the origin. The bolts on them show that they do. */
-export function wheelset({ wheel, wheels, spokes, turned, made }: Pick<BogieStyle, 'wheel' | 'wheels' | 'spokes' | 'turned' | 'made'>): Model | null {
+export function wheelset({ wheel, wheels, spokes, holes, turned, made }: Pick<BogieStyle, 'wheel' | 'wheels' | 'spokes' | 'holes' | 'turned' | 'made'>): Model | null {
   if (made) return made.pair;
-  return once(`wheelset:${wheel}:${wheels?.join()}:${spokes}:${numberOf(turned)}`, () => {
+  return once(`wheelset:${wheel}:${wheels?.join()}:${spokes}:${holes}:${numberOf(turned)}`, () => {
     const kit = new Assembly().add(M.bogie, rod(0.6, 9.6, 'z', 0, 0, 0, 8));
     if (turned) {
       turned(kit);
       return kit.model();
     }
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1] as const) {
+      if (wheels && (spokes || holes)) {
+        if (spokes) spoked(kit, { r: wheel, spokes, hub: wheel * 0.25, thin: 0.16 }, wheels, side, side * 4.95);
+        else if (holes) holed(kit, wheel, holes, wheels, side, side * 4.95);
+        kit.add(paint(wheels[2], 'bare'), rod(wheel * 0.25, 0.4, 'z', 0, 0, side * 5.45, 20));
+        continue;
+      }
       kit.add(M.tyre, rod(wheel, 0.9, 'z', 0, 0, side * 4.95, 28));
       if (wheels) {
         const [tyre, disc, hub] = wheels;
@@ -57,12 +65,6 @@ export function wheelset({ wheel, wheels, spokes, turned, made }: Pick<BogieStyl
         kit.add(paint(disc), rod(wheel * 0.86, 0.14, 'z', 0, 0, side * 5.43, 28));
         kit.add(paint(hub, 'bare'), rod(wheel * 0.27, 0.3, 'z', 0, 0, side * 5.55, 16));
       } else kit.add(M.bogie, rod(wheel * 0.8, 0.14, 'z', 0, 0, side * 5.43, 24));
-      if (spokes) {
-        // dark openings between them
-        const gap = rod(wheel * 0.23, 0.1, 'z', 0, 0, 0, 14).scale(1, 0.62, 1).translate(wheel * 0.56, 0, side * 5.48);
-        for (let i = 0; i < spokes; i++) kit.add(M.grille, gap.clone().rotateZ((i * 2 * Math.PI) / spokes));
-        continue;
-      }
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2;
         kit.add(M.grille, rod(wheel * 0.13, 0.1, 'z', Math.cos(a) * wheel * 0.5, Math.sin(a) * wheel * 0.5, side * 5.52, 8));

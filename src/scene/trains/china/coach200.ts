@@ -35,7 +35,9 @@ export const shut = (stations: Station[], length: number): Station[] => [
 export function pane(pen: SidePen, x: number, half: number, y0 = 13.62, y1 = 18.24): void {
   pen.round(x - half, x + half, y0, y1, 0.7, '#6a7478');
   pen.round(x - half + 0.15, x + half - 0.15, y0 + 0.15, y1 - 0.15, 0.58, '#505d64');
-  pen.fill(x - half + 0.3, x + half - 0.3, (y0 + y1) / 2, y1 - 0.45, '#5c6a71');
+  const [x0, x1, sky] = [x - half + 0.3, x + half - 0.3, y1 - 0.45];
+  pen.fill(x0, x1, (y0 + y1) / 2, sky, '#5c6a71');
+  pen.shineThrough([[x - half + 0.15, y0 + 0.15], [x + half - 0.15, y0 + 0.15], [x + half - 0.15, y1 - 0.15], [x - half + 0.15, y1 - 0.15]]);
 }
 
 /** One that opens at the top, with a bar across. */
@@ -50,8 +52,8 @@ export function door(pen: SidePen, x: number, out: 1 | -1, body: string): void {
   pen.fill(x - 2.7, x + 2.7, 19.25, 20.82, body);
   for (const s of [-1, 1]) pen.fill(x + s * 2.88 - 0.14, x + s * 2.88 + 0.14, 6.3, 21.16, DARK);
   pen.round(x - 1.56, x + 1.56, 13.34, 19.76, 1.56, DARK);
-  pen.round(x - 1.3, x + 1.3, 13.6, 19.5, 1.3, '#505d64');
-  pen.round(x - 1.1, x + 1.1, 16.4, 19.3, 1.1, '#5c6a71');
+  pen.round(x - 1.3, x + 1.3, 13.6, 19.5, 1.3, '#56636a');
+  pen.lit();
   for (const y of [11.55, 7.2]) pen.fill(x - out * 0.85 - 0.08, x - out * 0.85 + 0.08, y, y + 1, '#1f4a33');
   pen.disc(x - out * 1.4, 10.45, 0.2, '#1f4a33');
   const [near, far] = [x + out * 3, x - out * 3.6];

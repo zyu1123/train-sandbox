@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
 import { bar, box, facePolygon, rod, shade, skin } from '../../drawing/build';
-import { litEnd, plainModel } from '../../../data/trains';
 import { type Paint, paint } from '../../drawing/ink';
+import { type Livery, litEnd, plainModel } from '../../../data/trains';
+import { type Layout, board, furnish, lampsIn, placesIn } from './insides';
 import { type BogieStyle, type Car, type FacePen, GASKET, M, type Shape, type SidePen, buildCar, crown, hung, prism, roofAt, slabUp, tank } from '../kit';
 
 /**
@@ -465,7 +466,10 @@ const kindOf = (look: Look, kind: string): Kind => (look === OLD ? KINDS22[kind]
 const LADDER = { door: 'ladder', leaf: [8.55, 20.35], pane: [14.4, 19.7] } as const;
 const doorOf = (look: Look, kind: Kind): { door: 'plug' | 'steps' | 'ladder'; leaf: Span; pane: Span } => (kind.length ? LADDER : look);
 
-function side(pen: SidePen, look: Look, kind: Kind): void {
+/** The number of a coach that has so many of its kind in front of it. */
+const numbered = ({ number }: Kind, nth = 0): string => String(Number(number) + nth).padStart(number.length, '0');
+
+function side(pen: SidePen, look: Look, kind: Kind, { from = '', to = '', service, nth }: Route): void {
   const L = pen.width;
   const at = (d: number): number => L - d;
   const { door, leaf, pane } = doorOf(look, kind);
@@ -482,8 +486,8 @@ function side(pen: SidePen, look: Look, kind: Kind): void {
     const foot = look === OLD ? low + 0.8 : low + rim;
     if (look === OLD) pen.fill(x0 - rim, x1 + rim, low, foot + 0.6, frame);
     pen.pane(x0, x1, foot, high - rim, Math.max(0.55, rim), frame, rim);
-    if (frosted) pen.round(x0, x1, foot, high - rim, 0.5, '#a3b0aa');
-    else if (!bar)
+    if (frosted) pen.milky(x0, x1, foot, high - rim, 0.5, '#a3b0aa');
+    else if (!bar && kind !== KINDS.seat) // its curtains are inside, even where the rest is only drawn
       for (const x of [x0, x1 - 0.8]) {
         pen.fill(x, x + 0.8, foot + 0.2, high - rim - 0.2, '#949b92');
         pen.quiet(x + 0.15, x + 0.65, foot + 0.2, high - rim - 0.2);
@@ -523,7 +527,7 @@ function side(pen: SidePen, look: Look, kind: Kind): void {
     part(kind.name, first ? word / 2 : 7.6 + word / 2, 0.92, word);
     part(kind.code, code + 0.8, 1.25, 1.6);
     part(look.class, code + 2.2, 0.6, 1.1);
-    part(kind.number, code + 4.95, 1.25, 4);
+    pen.number(numbered(kind, nth), across(v + code + 4.95), y, 1.25, look.letters, 4);
   };
   write((front || 7.5) + look.clear, look.line, true);
   write(L - (rear > 40 ? 7.5 : rear) - look.clear - 10.4, look.line, false);
@@ -534,9 +538,10 @@ function side(pen: SidePen, look: Look, kind: Kind): void {
   const y = look === OLD ? 11.4 : 11.55;
   pen.fill(board - 3.2, board + 3.2, y - 0.7, y + 0.7, '#5c605d');
   pen.fill(board - 3.08, board + 3.08, y - 0.58, y + 0.58, '#eeece2');
-  pen.disc(board, y, 0.36, '#c0453a');
-  pen.text('北京', board + (pen.far ? 1.8 : -1.8), y, 0.85, '#33383a', 1.9, 'hei');
-  pen.text(look === WHITE25 ? '上海' : look === BLUE25 ? '广州' : look === RED25 ? '西安' : '哈尔滨', board + (pen.far ? -1.8 : 1.8), y, 0.85, '#33383a', 1.9, 'hei');
+  if (service) pen.text(service, board, y, 0.72, '#c0453a', 1.7, 'hei');
+  else pen.disc(board, y, 0.36, '#c0453a');
+  pen.text(from, board + (pen.far ? 1.8 : -1.8), y, 0.85, '#33383a', 1.9, 'hei');
+  pen.text(to, board + (pen.far ? -1.8 : 1.8), y, 0.85, '#33383a', 1.9, 'hei');
 }
 
 /** The sign of the railways: a ring that is open below, and in it a rail in section, whose foot lies underneath. */
@@ -552,7 +557,7 @@ export function emblem(pen: FacePen | SidePen, x: number, y: number, r: number, 
   pen.quiet(x - r * 1.3, x + r * 1.3, y - r * 1.5, y + r * 1.5);
 }
 
-function endWall(pen: FacePen, look: Look, kind: Kind): void {
+function endWall(pen: FacePen, look: Look, kind: Kind, home: string): void {
   const { end } = look;
   const letters = look === RED25 ? '#b5392c' : look === GREEN25 || look === OLD ? YELLOW : look === BLUE25 ? '#dfe2dc' : '#4a4f50';
   const dark = shade(end, 0.6);
@@ -570,7 +575,7 @@ function endWall(pen: FacePen, look: Look, kind: Kind): void {
   [...'严禁攀登'].forEach((c, i) => pen.text(c, 7.95, 21.45 - i * 0.97, 0.8, letters, undefined, 'hei'));
   emblem(pen, -7.2, 15, 0.75, letters);
   const long = kind.length ? 23.1 : look === OLD ? 24.5 : 26.6;
-  ['京局京段', ...kind.load, `全长 ${long}m`, `换长 ${(long / 11).toFixed(1)}`].forEach((text, i) => pen.text(text, -7, 13.5 - i * 0.85, 0.68, letters, 3, 'hei'));
+  [home, ...kind.load, `全长 ${long}m`, `换长 ${(long / 11).toFixed(1)}`].forEach((text, i) => pen.text(text, -7, 13.5 - i * 0.85, 0.68, letters, 3, 'hei'));
   for (const y of [9.4, 11.3, 13.2, 15]) pen.line([[5.9, y], [8.6, y]], 0.2, '#a7a79d');
   // sockets for the cables to the next coach
   for (const [a, y] of [[-6.4, 9.4], [-8, 8.2], [6.6, 8.1]]) pen.disc(a, y, 0.62, look.gangway === 'tubes' ? '#b8392f' : '#57544d');
@@ -635,20 +640,93 @@ export const COACH_BOGIE: BogieStyle = { base: 15, wheel: 2.86, frame: 'coil' };
 export const AIR_BOGIE: BogieStyle = { base: 15.6, wheel: 2.86, frame: 'slim' };
 export const coachBogie = (model: string): BogieStyle => (model.startsWith('white25') ? AIR_BOGIE : COACH_BOGIE);
 
-/** A coach by the name of its model: its livery, and what is in it. The last of a train has lamps at the end that nothing is coupled to. */
-export function coach(model: string): Car {
-  const [livery, kind] = plainModel(model).split('-');
+/** An opening with round corners, in distances from the rear. */
+const rounded = ([x0, x1]: Span, [y0, y1]: Span, r: number): [number, number][] =>
+  [[x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180], [x1 - r, y0 + r, 270]].flatMap(([x, y, from]) =>
+    [0, 30, 60, 90].map((more): [number, number] => {
+      const a = ((from + more) * Math.PI) / 180;
+      return [x + r * Math.cos(a), y + r * Math.sin(a)];
+    }));
+
+/** From where to where the glass of a window is, upwards, and how far down the bar is in one that opens. */
+const glassOf = (look: Look): Span => [look.glass[0] + (look === OLD ? 0.8 : look.rim), look.glass[1] - look.rim];
+const barOf = ({ glass: [low, high] }: Look): number => high - (high - low) * 0.37;
+
+const USES = { seat: 'seat', sleeper: 'sleeper', soft: 'soft', diner: 'diner' } as const;
+const isUse = (name: string): name is keyof typeof USES => name in USES;
+
+/** Where everything is in a coach that one can look into. */
+function layoutOf(look: Look, kind: Kind, what: Layout['what']): Layout {
+  const L = kind.length ?? look.length;
+  const x = ([d0, d1]: Span, in0 = 0, in1 = in0): Span => [L / 2 - d1 + in0, L / 2 - d0 - in1];
+  const { rim } = look;
+  const { windows, frosted = [], doors } = kind;
+  // the large ones are all the same, and there may be a small one at either end
+  const large = windows.filter(([d0, d1]) => Math.abs(d1 - d0 - (windows[1][1] - windows[1][0])) < 0.01);
+  const high = glassOf(look);
+  const isPlug = look.door === 'plug';
+  const wide = isPlug ? 5.7 : 5;
+  const door = (d: number): Layout['holes'][number] => ({ across: isPlug ? x([d + wide / 2 - 1.4, d + wide / 2 + 1.4]) : x([d, d + wide], 0.95, 0.55), high: look.pane });
+  return {
+    what,
+    long: L,
+    old: look === OLD,
+    bays: large.map(([d0, d1]) => L / 2 - (d0 + d1) / 2),
+    pitch: (large[large.length - 1][0] - large[0][0]) / (large.length - 1),
+    holes: [...windows.map((w) => ({ across: x(w, rim), high })), ...frosted.map((w) => ({ across: x(w, rim), high, milky: true })), ...doors.map(door)],
+    halls: doors.map((d): Span => (d < 30 ? [L / 2 - d - wide - 0.4, L / 2 - 0.5] : [0.5 - L / 2, L / 2 - d + 0.4])),
+  };
+}
+
+const roomOf = (look: Look, kind: string): string => `china-${look.class}-${kind}`;
+
+/** The panes, the bars across those that open, and all that is behind them. */
+function behindWindows(kit: Car, look: Look, kind: Kind, plan: Layout, x: (d: number) => number): void {
+  const { rim, frame, shape: { half } } = look;
+  for (const { across: [x0, x1], high: [y0, y1], milky } of plan.holes) for (const s of [-1, 1]) {
+    kit.lens(milky ? 'milk' : 'glass', box(x1 - x0, y1 - y0, 0.04, (x0 + x1) / 2, (y0 + y1) / 2, s * (half - 0.15)));
+  }
+  const opens = [...kind.windows.filter((_, i) => look === OLD || kind.hoppers?.includes(i)), ...(look === OLD ? [] : kind.frosted ?? [])];
+  for (const [d0, d1] of opens) for (const s of [-1, 1]) kit.add(paint(rim > 0.2 ? frame : '#2c3a48'), box(d1 - d0 - 2 * rim + 0.1, 0.34, 0.3, x((d0 + d1) / 2), barOf(look), s * (half - 0.15)));
+  const name = roomOf(look, plan.what);
+  kit.room(name, (room) => furnish(room, plan)).folk((room) => board(room, plan), name);
+}
+
+/** The rooms that there are in all of them, by their names, and where the lamps are in each. */
+export const ROOMS = [OLD, GREEN25, BLUE25, WHITE25].flatMap((look) => Object.keys(USES).filter(isUse).flatMap((what) => {
+  const kind = kindOf(look, what);
+  if (!kind) return [];
+  const plan = layoutOf(look, kind, what);
+  return [{ name: roomOf(look, what), lamps: lampsIn(plan), old: plan.old, places: placesIn(plan) }];
+}));
+
+/** Where one can sit in a coach by the name of its model, if it is one of these. */
+export function seatsBehind(model: string): (typeof ROOMS)[number]['places'] | null {
+  const [which, kind] = model.split('-');
+  if (!(which in LOOKS)) return null;
+  const name = roomOf(LOOKS[which], kind);
+  return ROOMS.find((room) => room.name === name)?.places ?? null;
+}
+
+/** Where its train goes, and what that is called. */
+type Route = Pick<Livery, 'from' | 'to' | 'service' | 'home' | 'nth'>;
+
+/** A coach by the name of its model: its colours, and what is in it. The last of a train has lamps at the end that nothing is coupled to. What is behind its windows may be no more than `drawn` on them. */
+export function coach(model: string, drawn = false, route: Route = { from: '北京', to: '哈尔滨' }): Car {
+  const [which, kind] = plainModel(model).split('-');
   const lit = litEnd(model);
-  const look = LOOKS[livery];
+  const look = LOOKS[which];
   const plan = kindOf(look, kind);
+  const inside = isUse(kind) && !drawn ? layoutOf(look, plan, kind) : null;
   const L = plan.length ?? look.length;
   const x = (d: number): number => L / 2 - d;
-  const wall = (pen: FacePen): void => endWall(pen, look, plan);
+  const wall = (pen: FacePen): void => endWall(pen, look, plan, route.home ?? '京局京段');
   return buildCar({
     length: L,
     shape: look.shape,
+    ...(inside && { openings: inside.holes.map(({ across: [x0, x1], high }) => rounded([x0 + L / 2, x1 + L / 2], high, 0.5)), through: rounded([-1.4, 1.4], [13.9, 18.7], 0.35) }),
     roof: paint(look.roof),
-    side: (pen) => side(pen, look, plan),
+    side: (pen) => side(pen, look, plan, route),
     end: wall,
     gangways: { front: false, rear: false },
     fit: (kit) => {
@@ -664,6 +742,7 @@ export function coach(model: string): Car {
       kit.add(M.dark, ...solids, box(L - 16, 0.9, 6, 0, look.shape.bottom - 0.2, 0));
       for (const d of plan.doors) entrance(kit, look, plan, x, d, L);
       (plan.under ?? look.under)(kit, x);
+      if (inside) behindWindows(kit, look, plan, inside, x);
       if (lit) for (const z of [-8.1, 8.1]) kit.add(M.dark, rod(0.75, 0.5, 'x', lit * (L / 2 + 0.2), 16.9, z, 16)).lamp(lit > 0 ? 'tail' : 'rear-tail', 0.45, lit * (L / 2 + 0.5), 16.9, z);
     },
   });

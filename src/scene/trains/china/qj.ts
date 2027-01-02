@@ -27,6 +27,9 @@ const { on, clinging } = cladding(AXIS, BARREL);
 /** Half the width over the edges of the running boards, and over the cab. */
 const [EDGE, CAB] = [9.95, 10];
 
+/** Two small openings in the drivers, to either side of the crank pin. */
+const SMALL = [20, 340].map((angle) => ({ angle, at: 3.4, long: 0.55, wide: 0.55 }));
+
 const WORKS: Works = {
   wheel: 4.69, // 1500 mm across
   axles: [at(17.96), at(27.93), at(37.93), at(47.87), at(57.87)],
@@ -41,13 +44,22 @@ const WORKS: Works = {
   spindle: [at(15.6), 8.7],
   reach: { foot: 3.55, back: 1.45, trail: 1.5, union: [2.9, -1.3], out: { wheel: 5.1, coupling: 6.6, main: 7.55, cross: 7.55, eccentric: 8.4, link: 8.5, lever: 9 } },
   cuts: [
-    ...[45, 135, 225, 315].map((angle) => ({ angle, at: 2.92, long: 1.95, wide: 1.45 })),
-    ...[90, 270].map((angle) => ({ angle, at: 2.85, long: 1.75, wide: 0.78 })),
-    { angle: 180, at: 2.45, long: 1.1, wide: 0.85 },
-    { angle: 20, at: 3.4, long: 0.5, wide: 0.5 },
-    { angle: 340, at: 3.4, long: 0.5, wide: 0.5 },
+    ...[45, 135, 225, 315].map((angle) => ({ angle, at: 2.92, long: 1.9, wide: 1.6 })),
+    ...[90, 270].map((angle) => ({ angle, at: 2.88, long: 1.8, wide: 1.05 })),
+    { angle: 180, at: 2.45, long: 1.1, wide: 0.95 },
+    ...SMALL,
   ],
-  weights: [0.75, 3.05],
+  // the large weight leaves no room for more of them
+  mainCuts: [
+    ...[42, 314].map((angle) => ({ angle, at: 2.95, long: 1.85, wide: 1.55 })),
+    { angle: 76, at: 2.98, long: 1.75, wide: 1 },
+    { angle: 272, at: 2.8, long: 1.85, wide: 1.02 },
+    ...SMALL,
+  ],
+  weights: [
+    { rim: 4.38, edge: [[0, 4.38], [0.02, 3.58], [-0.17, 2.86], [-0.5, 2.5], [-0.9, 2.08], [-1.24, 1.55], [-1.5, 0.95], [-1.63, 0.31], [-1.66, -0.55], [-1.5, -1.4], [-1.08, -2.3], [-1.13, -2.85], [-1.42, -4.14]] },
+    { rim: 4.15, edge: [[-2.27, 3.47], [-2.38, 2.76], [-2.56, 1.75], [-2.73, 0.75], [-2.82, -0.3], [-2.83, -1.3], [-2.8, -2.2], [-2.77, -3.09]] },
+  ],
   hub: 1.25,
   bars: { coupling: { high: 0.72, channel: 0, eye: 0.92, cup: [0.5, 0.5] }, main: { high: 1, channel: 0.36 } },
   joints: { at: [at(26.47), at(39.98), at(49.51)], size: 0.7 },
@@ -541,7 +553,7 @@ function tenderSide(pen: SidePen, livery: Livery): void {
   const plateAt = pen.far ? 133.05 : 101.5 + 6;
   pen.fill(p(plateAt) - 2.75, p(plateAt) + 2.75, 9.05, 10.85, WHITE);
   pen.fill(p(plateAt) - 2.62, p(plateAt) + 2.62, 9.18, 10.72, RED);
-  pen.text('沈局 沈段', p(plateAt), 9.95, 1.05, GOLD, 4.6, 'hei');
+  pen.text((livery.depot ?? '').replace(/^(..)(..)$/, '$1 $2'), p(plateAt), 9.95, 1.05, GOLD, 4.6, 'hei');
 }
 
 /** Tank, bunker, and what stands on them. */
@@ -631,7 +643,7 @@ function sixWheels(kit: Assembly): void {
   kit.add(M.dark, box(3, 1.4, 13.4, 0, 5.3, 0));
 }
 
-const LEADING: BogieStyle = { base: 0, wheel: 2.87, frame: 'none', wheels: DISC };
+const LEADING: BogieStyle = { base: 0, wheel: 2.87, frame: 'none', wheels: DISC, holes: 9 };
 const TRAILING: BogieStyle = { base: 0, wheel: 3.5, frame: 'none', wheels: DISC, own: trailing };
 const SIX: BogieStyle = { base: 18.75, wheel: 2.87, frame: 'none', axles: [9.375, 0, -9.375], wheels: [WHITE, '#5a564f', '#8d877c'], own: sixWheels };
 

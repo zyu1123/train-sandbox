@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { bar, box, facePolygon, pipe, rod, shade } from '../../../drawing/build';
 import { paint } from '../../../drawing/ink';
-import { type Place, ribbed, singleArm } from '../../china/modern';
+import { type Place, ribbed, raisedArm } from '../../china/modern';
 import { type Car, loft } from '../../kit';
 import { GREY, INK } from './ice1-shell';
 
@@ -76,5 +76,5 @@ function pantograph(kit: Car, at: Place): void {
   const y = DECK.y + 1.85;
   kit.add(IRON, bar(at(110, y, -3.57), at(110.4, y, 0), 0.4), bar(at(108.5, y, 5.09), at(110.4, y, 0), 0.4), box(6, 0.34, 1.6, ...at(112.8, y, 0)), box(1.3, 0.7, 2.6, ...at(108.7, y + 0.3, 0)));
   kit.add(IRON, ...pipe([at(115.4, y, 0.6), at(116.6, y + 0.9, 2), at(117.3, DECK.y + 2.9, 3.2)], 0.18), ...pipe([at(115.4, y, -0.4), at(118.6, y - 0.5, -1.6), at(121.7, DECK.y + 2.6, -2.7)], 0.14));
-  singleArm(kit, at, { shaft: [110, y + 0.3], knee: [122.3, 29.9], head: [110.9, 34.6], half: 6 }, IRON);
+  raisedArm(kit, at, { shaft: [110, y + 0.3], knee: [122.3, 29.9], head: [110.9, 34.6], half: 6 }, IRON);
 }

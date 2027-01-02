@@ -3,7 +3,7 @@ import { Assembly, bar, box, facePolygon, rod } from '../../drawing/build';
 import type { Paint } from '../../drawing/ink';
 import { Car } from './car';
 import { M } from './materials';
-import { SidePen, bothSides } from './pen';
+import { SidePen, bothSides, numbered } from './pen';
 import { loft } from './solids';
 
 /**
@@ -27,6 +27,7 @@ export class Half extends Assembly {
   wall(u0: number, u1: number, low: number, high: number, z: number, draw: (pen: SidePen) => void): void {
     const pen = new SidePen(u1 - u0, low, high, false, 16);
     draw(pen);
+    numbered(this, pen, this.x(u0), () => z);
     this.paste(pen.canvas, new THREE.PlaneGeometry(u1 - u0, high - low).translate(this.x((u0 + u1) / 2), (low + high) / 2, z));
   }
 

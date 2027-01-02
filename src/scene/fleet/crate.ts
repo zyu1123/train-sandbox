@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { attribute } from '../drawing/attribute';
-import { sheetOf, solidMesh } from '../drawing/build';
+import { type Figures, sheetOf, solidMesh } from '../drawing/build';
 import { INK } from '../drawing/ink';
 import { type Arranged, levelled, levelsOf } from '../drawing/levels';
 import { printOf } from '../drawing/print';
@@ -11,6 +11,8 @@ import { lens } from '../trains/kit';
 export interface Crate {
   solids: Solid[];
   parts: Part[];
+  /** The numbers on it. */
+  figures?: Figures[];
   /** What is drawn on it, and how many pixels to a millimetre there are in that. */
   drawn: (Drawn & { density: number }) | null;
 }
@@ -32,6 +34,10 @@ interface Part {
   wears: 'ink' | 'drawing' | 'lens';
   at: [x: number, y: number, z: number];
   isHidden: boolean;
+  /** What has to be known to move it: see trains/kit/moving.ts. */
+  turn?: readonly number[];
+  /** Where the shine of a lamp comes from that is made of rows of small ones. */
+  rows?: readonly (readonly [x: number, y: number, z: number])[];
 }
 
 const stretchOf = ({ drawRange: { start, count } }: THREE.BufferGeometry): { start: number; count: number } => ({ start, count });
@@ -60,8 +66,11 @@ export function packed(body: THREE.Object3D, isDrawn: boolean): Crate {
     wears: material === INK ? 'ink' : material === sheet?.material ? 'drawing' : 'lens',
     at: [x, y, z],
     isHidden: !!userData.hidden,
+    ...(userData.turn && { turn: userData.turn as number[] }),
+    ...(userData.rows && { rows: userData.lamps as [number, number, number][] }),
   }));
-  return { solids: solids.map(packedSolid), parts, drawn: sheet && isDrawn ? { size: sheet.size, small: printOf(sheet.canvas!, 4), density: sheet.density } : null };
+  const figures = body.userData.figures as Figures[] | undefined;
+  return { solids: solids.map(packedSolid), parts, ...(figures && { figures }), drawn: sheet && isDrawn ? { size: sheet.size, small: printOf(sheet.canvas!, 4), density: sheet.density } : null };
 }
 
 /** All that need not be copied when a crate is sent. */
@@ -82,15 +91,18 @@ function solidOf({ corners, order, levels, round: [x, y, z, r] }: Solid): THREE.
 }
 
 /** The body that is in a crate. `theirs` is a sheet that there is already with the same drawings on it. */
-export function unpacked({ solids, parts, drawn }: Crate, theirs: Sheet | null): { model: THREE.Group; sheet: Sheet | null } {
+export function unpacked({ solids, parts, figures, drawn }: Crate, theirs: Sheet | null): { model: THREE.Group; sheet: Sheet | null } {
   const sheet = theirs ?? (drawn && new Sheet(drawn, drawn.density));
   const geometries = solids.map(solidOf);
   const model = new THREE.Group();
-  for (const { name, solid, wears, at, isHidden } of parts) {
+  if (figures) model.userData.figures = figures;
+  for (const { name, solid, wears, at, isHidden, turn, rows } of parts) {
     const { [solid]: geometry } = geometries;
-    const mesh = wears === 'lens' ? lens(name, geometry, isHidden) : solidMesh(geometry, wears === 'ink' ? INK : sheet!.material);
+    const mesh = wears === 'lens' ? lens(name, geometry, isHidden, rows?.map((one) => new THREE.Vector3(...one))) : solidMesh(geometry, wears === 'ink' ? INK : sheet!.material);
     mesh.name = name;
+    if (wears !== 'lens') mesh.visible = !isHidden;
     mesh.position.set(...at);
+    if (turn) mesh.userData.turn = turn;
     model.add(mesh);
   }
   return { model, sheet };

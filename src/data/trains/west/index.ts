@@ -1,4 +1,5 @@
 import type { Country, TrainType } from '../kinds';
+import { BADEN } from '../europe';
 import { AMERICA } from './america';
 import { BRITAIN } from './britain';
 import { FRANCE } from './france';
@@ -10,7 +11,7 @@ const byAge = (trains: readonly TrainType[]): TrainType[] => [...trains].sort((a
 /** The trains of Europe and America, country by country, and the oldest of each first. */
 export const WEST = {
   法国: byAge(FRANCE),
-  德国: byAge(GERMANY),
+  德国: byAge([...BADEN, ...GERMANY]),
   英国: byAge(BRITAIN),
   瑞士: byAge(SWITZERLAND),
   美国: byAge(AMERICA),

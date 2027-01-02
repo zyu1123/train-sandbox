@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bar, box, facePolygon, pipe, rod } from '../../../../drawing/build';
 import { paint } from '../../../../drawing/ink';
-import { type Place, singleArm } from '../../../china/modern';
+import { type Place, raisedArm } from '../../../china/modern';
 import { type Car, RAISED, bothSides, laidOn, loft } from '../../../kit';
 import type { Point, Spot } from '../../kit/papered';
 import { SLOPE, slope } from './acela-paint';
@@ -97,7 +97,7 @@ export function roof(kit: Car): void {
   // one pantograph is up, with its knee to the rear, the other lies folded with its knee to the front
   base(kit, 104.5, [[98.6, 4], [101, -4.9], [105.9, -5.2]], [109.3, 3.3]);
   base(kit, 94.6, [[87.8, -4.9], [91.6, -5.4], [90.8, 3.5]], [96, -3.4]);
-  singleArm(kit, at, { shaft: [104.5, 25.75], knee: [113.4, 29.7], head: [102.6, 33.9], half: 6 }, ARM);
+  raisedArm(kit, at, { shaft: [104.5, 25.75], knee: [113.4, 29.7], head: [102.6, 33.9], half: 6 }, ARM);
   folded(kit);
 }
 

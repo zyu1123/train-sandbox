@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { type Train, type TrainSpec, powerOf, sim, unitsOf } from '../../app/fleet';
 import { runSim } from '../../app/sim';
-import { type State, canPick, liftedNow, useStore } from '../../app/store';
+import { type State, canPick, isFixed, liftedNow, useStore } from '../../app/store';
+import { useTaste } from '../../app/taste';
 import { turning } from '../../app/turner';
 import type { Topology } from '../../core/layout';
 import { type Pose, compose, pose, seenFrom } from '../../core/math';
@@ -11,9 +12,10 @@ import { Ride } from '../../core/motion';
 import { type Motion, STILL } from '../../core/moving';
 import { getDef } from '../../core/pieces';
 import { type CarPose, type TrainState, carPoses, trainFits } from '../../core/train';
-import { type TrainType, type Unit, mannerOf, trainType } from '../../data/trains';
+import { type Extra, type TrainType, type Unit, mannerOf, trainType } from '../../data/trains';
 import { CLICK_SLOP } from '../crowds';
 import { TRACK, placeAt } from '../drawing/look';
+import { usePace } from '../drawing/pacing';
 import { workshop } from '../drawing/workshop';
 import { presses } from '../presses';
 import { prepare } from './bodies';
@@ -48,15 +50,15 @@ class Handle extends THREE.Object3D {
       box.max.set(length / 2, HIGH, width / 2 + NEAR_IT);
       if (!ray.intersectBox(box, hit)) return;
       const point = hit.clone().applyMatrix4(frame.matrix);
-      hits.push({ distance: caster.ray.origin.distanceTo(point), point, object: this });
+      hits.push({ distance: caster.ray.origin.distanceTo(point), point, object: this, index: i });
     });
   }
 }
 
-/** Would a click on this train take its controls? Not while the mouse is wanted for something else. */
+/** Would a click on this train take its controls, or the camera to one of its vehicles? Not while the mouse is wanted for something else. */
 function canTake(id: number): boolean {
   const { tool, placingTrain, chosen, seat } = useStore.getState();
-  return tool.type === 'select' && !placingTrain && chosen !== id && seat !== 'cab';
+  return tool.type === 'select' && !placingTrain && !isFixed(seat) && (chosen !== id || seat === 'beside' || seat === 'orbit');
 }
 
 /** A train that is on the table to be seen, and what it was made after. */
@@ -92,8 +94,15 @@ const carriedWith = (poses: CarPose[], way: Motion): CarPose[] => poses.map((car
 /** How far somebody has moved the track that a train stands on, and has not put it down yet. */
 const carriedNow = (s: State, id: number): Motion => (s.aloft && liftedNow(s)?.trains.includes(id) ? s.aloft.motion : STILL);
 
+const LIT: readonly Extra[] = [];
+/** Milliseconds from one flicker of a fire to the next, and how far from the camera nobody would see it any more. */
+const FLICKER = 85;
+const TOO_FAR = 900;
+/** The same for the wipers. */
+const [WIPING, WIPED] = [40, 420];
+
 /** One train: its cars where the track takes them, swaying and leaning, and what comes out of its chimneys. */
-function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; smoke: Smoke }) {
+function TrainView({ train: { id, spec, direction, dark = LIT }, smoke }: { train: Train; smoke: Smoke }) {
   const invalidate = useThree((s) => s.invalidate);
   const holder = useMemo(() => new THREE.Group(), []);
   const onShow = useRef<OnShow | null>(null);
@@ -107,8 +116,51 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
   const facing = useRef(direction);
   useLayoutEffect(() => {
     facing.current = direction;
-    onShow.current?.model.light(direction);
-  }, [direction]);
+    onShow.current?.model.light(direction, false);
+    invalidate();
+  }, [direction, invalidate]);
+
+  const unlit = useRef(dark);
+  useLayoutEffect(() => {
+    unlit.current = dark;
+    onShow.current?.model.extras(dark);
+    invalidate();
+  }, [dark, invalidate]);
+
+  // a fire asks for new pictures even if nothing moves, as long as somebody is near enough to see it
+  const camera = useThree((s) => s.camera);
+  const burns = !!trainType(spec.type).extras?.includes('fire') && !dark.includes('fire');
+  useEffect(() => {
+    if (!burns) return;
+    const timer = setInterval(() => {
+      const model = onShow.current?.model;
+      if (!model || document.hidden || camera.position.distanceTo(model.bodyOf(0).position) > TOO_FAR) return;
+      model.flicker();
+      invalidate();
+    }, FLICKER);
+    return () => clearInterval(timer);
+  }, [burns, camera, invalidate]);
+
+  // the wipers ask for pictures as well while they go over the glass, and finish that when it stops falling
+  const weather = useTaste((s) => s.weather);
+  const falls = weather === 'clear' ? null : weather;
+  useEffect(() => {
+    let before = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min((now - before) / 1000, 0.1);
+      before = now;
+      const model = onShow.current?.model;
+      if (document.hidden || (model && falls && model.farFrom(camera.position) > WIPED)) return;
+      if (model?.wipe(dt, falls)) invalidate();
+      else if (!falls) clearInterval(timer);
+    }, WIPING);
+    return () => clearInterval(timer);
+  }, [falls, camera, invalidate]);
+
+  // somebody who sits in one of its coaches wants to see what is in there
+  const isSatIn = useStore((s) => s.seat === 'saloon' && s.chosen === id);
+  const thrifty = usePace((s) => s.thrifty) && !isSatIn;
 
   // some of its cars may have to be made first, and for as long as that takes the train stays as it was, unless it is on another table now
   useLayoutEffect(() => {
@@ -116,14 +168,14 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
     const [type, units] = [trainType(spec.type), unitsOf(spec)];
     // what it has been made out of is gone from the table, and nobody is to see that
     const isFresh = !!sim.get(id)?.fresh;
-    const cars = prepare(type, units, spec.livery, isFresh);
+    const cars = prepare(type, units, spec, thrifty, isFresh);
     invalidate();
     const make = (): boolean | 'waiting' => {
       const { done, value } = cars.next();
       if (!done) return value ?? true;
-      const model = new TrainModel(type, units, spec.livery);
+      const model = new TrainModel(type, units, spec, thrifty);
       model.light(facing.current);
-      model.lightUp();
+      model.extras(unlit.current);
       putAway();
       const leaning = units.map(({ of }) => mannerOf(of ? trainType(of.type) : type).lean);
       const ride = new Ride(units, mannerOf(type), leaning);
@@ -143,7 +195,7 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
       callOff();
       cars.return();
     };
-  }, [id, holder, smoke, spec, invalidate]);
+  }, [id, holder, smoke, spec, thrifty, invalidate]);
   const name = `train:${id}`;
   useLayoutEffect(() => () => {
     putAway();
@@ -158,6 +210,7 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
     // one that has become another just now is so in the next picture, and until then it stays where it was
     if (!moving || !train || moving.fresh) return;
     const { at, v, a, come } = moving;
+    if (train.model.raise(Math.min(dt, 0.1))) invalidate();
     const { spec: made, type, units, model, ride, exhaust } = train;
     const { topo, shunting: taut } = useStore.getState();
     const carried = turning.has(at.route[0].piece);
@@ -171,7 +224,7 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
     const rocking = ride.rock(poses, v / top, a / brake, come / top, dt);
     model.place(poses, come, ride);
     exhaust.step({ travelled: come, speed: v, effort: (a * Math.sign(v)) / pull }, dt);
-    running.set(id, { spec: made, units, poses, leans: ride.leans, travelled: come, axles: model.axles, beat: model.beat });
+    running.set(id, { spec: made, units, poses, leans: ride.leans, travelled: come, axles: model.axles, beat: model.beat, model });
     if (jostling || rocking) invalidate();
     train.still = v || a || carried || jostling || rocking ? undefined : at;
   }, -2);
@@ -197,7 +250,10 @@ function TrainView({ train: { id, spec, direction }, smoke }: { train: Train; sm
       onClick: (e: ThreeEvent<MouseEvent>) => {
         if (e.delta > CLICK_SLOP || !canTake(id)) return;
         e.stopPropagation();
-        clickTrain(id);
+        // somebody who goes along with this train already goes on with the vehicle that they point at
+        const { chosen, setCar } = useStore.getState();
+        if (chosen === id) setCar(e.index ?? 0);
+        else clickTrain(id);
         hover(null);
       },
     };

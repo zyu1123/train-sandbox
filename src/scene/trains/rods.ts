@@ -26,8 +26,19 @@ export interface Gear {
   spindle: [x: number, y: number];
   /** The openings in the driving wheels: how many, how wide, and how long from the middle outwards. */
   holes: [count: number, wide: number, long: number];
+  /** The two cylinders between the frames of an engine that has four, and the axle that they turn. */
+  inner?: Inner;
   /** How the parts of its valve gear take hold of each other, if not as on the engines of Japan. */
   reach?: Reach;
+}
+
+/** What is between the frames: which axle has cranks in it, how far to either side of the middle these are, how long their rods are, how steeply the cylinders slope down towards that axle, as an angle, and how far above the middle of it the line through the right and the left one goes by. */
+export interface Inner {
+  axle: number;
+  out: number;
+  rod: number;
+  slope: number;
+  above: readonly [right: number, left: number];
 }
 
 const FOOT = 2.9; // from the link's pivot down to where the eccentric rod takes hold
@@ -54,6 +65,7 @@ const mover = (g: Omit<Gear, 'holes'>) => (engine: THREE.Object3D) => {
   const reach = g.reach ?? USUAL;
   const part = (name: string): THREE.Object3D => engine.getObjectByName(name) as THREE.Object3D;
   const sides = ([1, -1] as const).map((side) => ({
+    side,
     // the right-hand crank leads the left by a quarter turn, so the engine can always start
     lead: side > 0 ? 0 : Math.PI / 2,
     z: (layer: keyof typeof OUT): number => side * reach.out[layer],
@@ -66,13 +78,16 @@ const mover = (g: Omit<Gear, 'holes'>) => (engine: THREE.Object3D) => {
     lever: part(`lever:${side}`),
     // the rod from the link to the valve, on engines where it is seen to move
     valve: engine.getObjectByName(`valve:${side}`),
+    within: g.inner && { main: part(`inner-main:${side}`), cross: part(`inner-cross:${side}`), above: g.inner.above[side > 0 ? 0 : 1] },
   }));
   /** Lay a rod between the pins at its two ends. */
   const span = (piece: THREE.Object3D, x0: number, y0: number, x1: number, y1: number, z: number): void => {
     piece.position.set((x0 + x1) / 2, (y0 + y1) / 2, z);
     piece.rotation.z = Math.atan2(y1 - y0, x1 - x0);
   };
+  const cranked = g.inner && part('inner-axle');
   return (travelled: number): void => {
+    if (cranked) cranked.rotation.z = -travelled / g.wheel;
     for (const s of sides) {
       const a = -travelled / g.wheel + s.lead;
       for (const wheel of s.wheels) wheel.rotation.z = a;
@@ -96,6 +111,19 @@ const mover = (g: Omit<Gear, 'holes'>) => (engine: THREE.Object3D) => {
       s.lever.position.set(...top, s.z('lever'));
       s.lever.rotation.z = Math.atan2(head + reach.union[0] - top[0], top[1] - g.bore - reach.union[1]);
       s.valve?.position.setX(-swing * 0.7);
+      if (!g.inner || !s.within) continue;
+      // on either side the inner piston goes back while the outer one comes forward
+      const { axle, out, rod, slope } = g.inner;
+      const { above, main, cross: guided } = s.within;
+      const [ix, iy] = [g.axles[axle] - px, g.wheel - py];
+      // the piston and the crosshead slide along the slope of the cylinder, and the rod swings between them and the crank
+      const [ux, uy] = [Math.cos(slope), Math.sin(slope)];
+      const [dx, dy] = [-px, -py - above];
+      const way = dx * ux + dy * uy + Math.sqrt(rod ** 2 - (dy * ux - dx * uy) ** 2);
+      const end = [g.axles[axle] + way * ux, g.wheel + above + way * uy] as const;
+      span(main, ix, iy, ...end, s.side * out);
+      guided.position.set(...end, s.side * out);
+      guided.rotation.z = slope;
     }
   };
 };

@@ -26,7 +26,7 @@ export function hopper(which: keyof typeof COATS): Car {
     pen.fill(0, pen.width, sill, top, body);
     pen.modelling(0.18);
     mark(pen, letter, figures, 1, top - 3.6, 1.7);
-    pen.text(number, 3.6, top - 5.8, 1.55, LETTERS, 5.4, 'hei');
+    pen.number(number, 3.6, top - 5.8, 1.55, LETTERS, 5.4);
     emblem(pen, pen.width / 2 + 3.4, 15.4, 1, LETTERS);
     pen.text('卸空后关好车门', pen.width / 2 - 10.2, 14.2, 1.1, LETTERS, undefined, 'hei');
     notes(pen, ['载重 70t', '自重 23.8t', '容积 75m³', '换长 1.3'], pen.width - 3.4, top - 4, 0.62, 0.85);

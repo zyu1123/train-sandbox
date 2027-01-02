@@ -2,8 +2,8 @@ import { type Livery, isLong, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
 import { curve, cutaway, openAt, over, st } from '../bullet';
-import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, loft, oval, singleArm, slabUp, tapered, twin } from '../kit';
-import { SILICONE, drawnOut, emblem, fin, folded, hood, post, railSign } from './crh';
+import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, loft, oval, movingArm, slabUp, tapered, twin } from '../kit';
+import { SILICONE, drawnOut, emblem, fin, hood, post, railSign } from './crh';
 import { onNose } from './sifang';
 
 /**
@@ -334,7 +334,7 @@ function cap(kit: Car, x: number, roof: number): void {
 }
 
 /** The pantograph at the rear end of a car, or at the front one if `way` is 1, on its red insulators, which stand on pedestals, with the arrester and the ends of the cable beside it. */
-function current(kit: Car, way: 1 | -1, roof: number, up: boolean): void {
+function current(kit: Car, way: 1 | -1, roof: number, when: 'ahead' | 'back'): void {
   const x = (d: number): number => way * (d - MIDDLE / 2);
   const [seat, foot] = [133.4, roof + 1.6];
   const grey = paint('#aaa79d');
@@ -347,8 +347,7 @@ function current(kit: Car, way: 1 | -1, roof: number, up: boolean): void {
     }
   }
   const top = foot + 1.7;
-  if (up) singleArm(kit, x(seat), top, -way as 1 | -1, 5.6);
-  else folded(kit, x(seat), top, -way as 1 | -1);
+  movingArm(kit, when, x(seat), top, -way as 1 | -1, 5.6);
   // an arrester of its own in front, a white one with ribs beside the arm, and bows of white cable
   kit.add(grey, box(1.4, 1.2, 1.4, x(125), roof + 0.5, 2.6));
   post(kit, x(125), roof + 1.1, 2.6, 2);
@@ -405,12 +404,12 @@ export function crh2a(model: string, livery: Livery): Car {
       if (kind === 'both') {
         // one at either end, joined by the cable along the roof
         for (const way of [1, -1] as const) {
-          current(kit, way, roof, way < 0);
+          current(kit, way, roof, way < 0 ? 'ahead' : 'back');
           cap(kit, way * 44.05, roof);
         }
         return cable(kit, x, roof, 32.6, L - 32.6);
       }
-      if (kind === 'pan') return current(kit, -1, roof, true);
+      if (kind === 'pan') return current(kit, -1, roof, 'ahead');
       if (kind === 'feed') {
         cap(kit, x(21.5), roof);
         cable(kit, x, roof, 23, 135);
@@ -421,7 +420,7 @@ export function crh2a(model: string, livery: Livery): Car {
         cowl(kit, x(0), 1, roof, 19, 3.6);
         cable(kit, x, roof, 18, 120.5);
         cap(kit, x(120.6), roof);
-        return current(kit, -1, roof, false);
+        return current(kit, -1, roof, 'back');
       }
       if (long) return;
       // the cable goes on to the cars behind, and dips under low covers between two of them

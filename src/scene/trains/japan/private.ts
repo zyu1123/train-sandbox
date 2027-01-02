@@ -55,6 +55,7 @@ function porthole(pen: SidePen, x: number, rx: number, ry = 3.86, y = 16.75, edg
   pen.poly(oval(x, y, rx + 0.24, ry + 0.24), edge);
   pen.poly(oval(x, y, rx, ry), '#55615f');
   pen.poly(oval(x, y, rx, ry).filter(([, h]) => h > y + 0.9), '#87949a');
+  pen.shineThrough(oval(x, y, rx, ry));
 }
 
 function sideRapit(pen: SidePen, livery: Livery, kind: string): void {

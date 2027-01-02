@@ -53,6 +53,9 @@ interface OldCoach {
   rods?: boolean;
 }
 
+/** The name of a coach that has so many of its kind in front of it: its number is as much higher. */
+export const further = (name: string, nth = 0): string => name.replace(/\d+$/, (number) => String(Number(number) + nth));
+
 const OLD: Record<string, OldCoach> = {
   // after オハ35 1109
   oha35: {
@@ -118,7 +121,7 @@ function sideOld(pen: SidePen, livery: Livery, coach: OldCoach): void {
   for (const [d0, d1] of coach.small) pen.pane(at(d1), at(d0), low + 0.5, high - 0.3, 0.2, frame, 0.2);
   const board = at(coach.board);
   pen.fill(board - 2, board + 2, coach.battens[0] - 1.2, coach.battens[0] - 0.4, '#efe9d8');
-  pen.text(coach.name(livery), at(coach.at), 8.8, 0.9, '#e9e0c8');
+  pen.text(further(coach.name(livery), livery.nth), at(coach.at), 8.8, 0.9, '#e9e0c8');
 }
 
 /** The end that nothing is coupled to: the way through to the next coach is shut. */

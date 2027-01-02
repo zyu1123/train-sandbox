@@ -1,14 +1,14 @@
-import { type TrainType, type Unit, lastOne } from './kinds';
+import { type TrainType, type Unit, lastOne, turnRound } from './kinds';
 
 /**
  * What a train behind an engine is made up of: whatever goods wagons anybody
- * likes, or coaches, which are made up in the same way. The wagons of a train
- * are written down as the names of their models, front first, and that list is
- * its load.
+ * likes, or coaches, which are made up in the same way and need not be of one
+ * set. The wagons of a train are written down as the names of their models,
+ * front first, and that list is its load.
  */
 
 /** Where in the shed a kind of wagon is found. Coaches are sorted by their colour. */
-export const SIDINGS = ['货车', '军列', '绿皮', '红皮', '蓝皮', '蓝白'] as const;
+export const SIDINGS = ['绿皮', '红皮', '蓝皮', '蓝白', '旧型客车', '蓝色列车', '北斗星', '暮光快车', '金色莱茵', '货车', '军列'] as const;
 export type Siding = (typeof SIDINGS)[number];
 
 /** A kind of wagon that can be coupled on. */
@@ -25,6 +25,8 @@ export interface Wagon {
   closes?: true;
   /** It has tail lamps, which are on where it is the last of a train. There is another model of it for that. */
   lamps?: true;
+  /** Of a coach: its model at the end of a train, where it is turned round and shows its lamps, if that has not the usual name; or that it is the same there and not turned. */
+  last?: string | 'same';
 }
 
 /** A way to make up a whole train, as there really are: the load of a train of so many wagons. */
@@ -41,6 +43,10 @@ export interface Goods {
   wagons: readonly Wagon[];
   /** The first one is what the train comes with. */
   makeUps: readonly MakeUp[];
+  /** They are coaches: they wear the colours of the train, each has a number of its own, and the last one shows its lamps. */
+  coaches?: true;
+  /** What comes with an engine of a certain colour, by the name of the make-up, if that is not the first one. */
+  own?: Readonly<Record<string, string>>;
 }
 
 export const wagonOf = ({ wagons }: Goods, model: string): Wagon | undefined => wagons.find(({ models }) => models.includes(model));
@@ -72,6 +78,24 @@ export function hauling(engine: readonly Unit[], gap: number, wagons: readonly W
         const unit = { model, ...shape, ...(closes && { turned: true }) };
         return [lamps && i === load.length - 1 ? { ...unit, ...lastOne(unit) } : unit];
       })),
+  };
+}
+
+/** A type that hauls coaches. The last of them has its lamps on, whichever it is, and runs turned round where they are at its front; and those of a kind are numbered one after the other. */
+export function coaching(engine: readonly Unit[], gap: number, coaches: readonly Wagon[], makeUps: readonly MakeUp[], own?: Goods['own']): Pick<TrainType, 'goods' | 'units'> {
+  const goods: Goods = { engine, gap, wagons: coaches, makeUps, coaches: true, ...(own && { own }) };
+  return {
+    goods,
+    units: (count, load = resizedLoad(goods, [], count - engine.length)) => {
+      const known = load.filter((model) => wagonOf(goods, model));
+      return coupled(engine, gap, known.map((model, i) => {
+        const nth = known.slice(0, i).filter((other) => other === model).length;
+        const unit = { model, ...wagonOf(goods, model)!.shape, ...(nth && { nth }) };
+        const { last = `${model}-last`, closes, lamps } = wagonOf(goods, model)!;
+        if (i < known.length - 1 || last === 'same') return unit;
+        return { ...(lamps ? lastOne(unit) : turnRound({ ...unit, model: closes ? model : last })), gap: unit.gap };
+      }));
+    },
   };
 }
 
@@ -133,6 +157,9 @@ export const exchanged = (load: readonly string[], at: number, wagon: Wagon): st
 
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((model, i) => model === b[i]);
 
+/** What an engine of that colour comes with. */
+export const ownMakeUp = ({ makeUps, own }: Goods, livery: string): MakeUp => makeUps.find(({ name }) => name === own?.[livery]) ?? makeUps[0];
+
 /** The way in which a load is made up, if it is one of those that there are. */
 export const makeUpOf = ({ makeUps }: Goods, load: readonly string[]): MakeUp | undefined => makeUps.find((way) => same(way.load(load.length), load));
 
@@ -142,10 +169,12 @@ export const makeUpOf = ({ makeUps }: Goods, load: readonly string[]): MakeUp | 
  * put there, and the van still behind them. It is never the van that is left
  * alone.
  */
-export function resizedLoad(goods: Goods, load: readonly string[], count: number): string[] {
-  const way = makeUpOf(goods, load) ?? (load.length ? undefined : goods.makeUps[0]);
-  if (way) return way.load(count);
-  let next = [...load];
+export function resizedLoad(goods: Goods, load: readonly string[], count: number, livery = ''): string[] {
+  const way = makeUpOf(goods, load) ?? (load.length ? undefined : ownMakeUp(goods, livery));
+  const made = way?.load(count) ?? [];
+  // some are a list of real coaches, and no longer than that
+  if (way && made.length === count) return made;
+  let next = [...(way && made.length > load.length ? made : load)];
   while (next.length > count) {
     const van = wagonOf(goods, next[next.length - 1])?.closes && next.length > 2;
     next.splice(van ? -2 : -1, 1);

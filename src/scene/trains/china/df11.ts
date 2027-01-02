@@ -45,8 +45,6 @@ interface Batch {
   plate: [d0: number, d1: number, y0: number, y1: number];
   /** Height of the rail below the windscreens. */
   rail: number;
-  /** How the two wipers are parked, as (a, y): the foot of the arm, the knee where the blade hangs on it, and the ends of the blade. */
-  wipers: [foot: Point, knee: Point, from: Point, to: Point][];
   /** The badge on the right side and on the left one, and how big it is. */
   badge: { x: Point; y: number; r: number; text: [y: number, size: number, wide: number] };
 }
@@ -61,7 +59,6 @@ const FIRST: Batch = {
   step: [10.05, 12.5],
   plate: [3.4, 7.45, 13.55, 14.5],
   rail: 16.1,
-  wipers: [[[4.55, 17.25], [4.23, 19.85], [5.16, 19.09], [2.77, 20.66]], [[-4.55, 17.25], [-6.47, 19.12], [-6.32, 20.77], [-6.7, 18.13]]],
   badge: { x: [-0.94, -0.3], y: 14.69, r: 1.063, text: [11.86, 0.98, 4] },
 };
 
@@ -75,7 +72,6 @@ const LATER: Batch = {
   step: [9.4, 11.85],
   plate: [3.3, 7.35, 13.87, 14.75],
   rail: 16.6,
-  wipers: [[[4.5, 17.35], [6.75, 19.85], [7.55, 20.87], [5.92, 18.8]], [[-4.55, 17.35], [-5.55, 19.4], [-6.76, 21.25], [-5.34, 18.95]]],
   badge: { x: [0.31, -0.4], y: 14.5, r: 1, text: [11.64, 1.06, 4.3] },
 };
 
@@ -97,11 +93,11 @@ interface Look {
   batch: Batch;
 }
 
-const LOOKS: Record<string, Look> = {
+const LOOKS: Record<string, Omit<Look, 'depot'>> = {
   // 0021, and the face after 0363
-  cream: { light: '#efe0b4', blue: '#0f3d96', line: '#1a4da0', roof: '#8597a5', deck: '#7a868f', apron: '#536579', rail: '#4a4a48', sill: '#77604f', slat: '#8b979c', open: [0.95, 0.3], depot: '广铁广段', batch: FIRST },
+  cream: { light: '#efe0b4', blue: '#0f3d96', line: '#1a4da0', roof: '#8597a5', deck: '#7a868f', apron: '#536579', rail: '#4a4a48', sill: '#77604f', slat: '#8b979c', open: [0.95, 0.3], batch: FIRST },
   // 0417
-  white: { light: '#ebe7dd', blue: '#0a41cc', line: '#0a45c4', roof: '#8b99ab', deck: '#7d7b7a', apron: '#6a7480', rail: '#d3d1ca', sill: '#b0342b', slat: '#b3aea4', open: [0, 0], depot: '京局京段', batch: LATER },
+  white: { light: '#ebe7dd', blue: '#0a41cc', line: '#0a45c4', roof: '#8b99ab', deck: '#7d7b7a', apron: '#6a7480', rail: '#d3d1ca', sill: '#b0342b', slat: '#b3aea4', open: [0, 0], batch: LATER },
 };
 
 const WHITE = '#eeece4';
@@ -306,7 +302,7 @@ function horn(kit: Car, coat: Paint, [x, foot, z]: Spot, y: number, way: 1 | -1,
 /** The big lamp and the pairs low down. */
 const LAMPS = { y: 14.13, white: 6.77, red: 5.1 };
 
-/** What stands out from the front: the moulding over it, rails, wipers, lamps, the plate, the step board. */
+/** What stands out from the front: the moulding over it, rails, lamps, the plate, the step board. */
 function fittings(kit: Car, p: Look, number: number): void {
   const { batch } = p;
   const blue = paint(p.blue);
@@ -320,8 +316,6 @@ function fittings(kit: Car, p: Look, number: number): void {
   kit.add(blue, SHELL.belt([[0, 10.42], [0.82, 10.12], [0.95, 10.1], [1, 10.2], [0.93, 10.3], [0, 10.6]].map(([off, y]) => ({ off, y, from: -7, to: 7 })), 0.4));
   for (const a of [-4.2, -1.4, 1.4, 4.2]) kit.add(blue, rod(0.14, 0.3, 'x', ...on(a, 10.68, 0.12), 8));
   for (const a of [-6.95, 6.95]) kit.add(blue, bar(on(a, 9.7, 0), on(a, 10.15, 0.9), 0.18));
-  // each wiper has an arm that is bent where the blade hangs on it
-  for (const [foot, knee, from, to] of batch.wipers) kit.add(M.black, bar(on(...foot, 0.1), on(...knee, 0.25), 0.12), bar(on(...from, 0.2), on(...to, 0.2), 0.16), rod(0.2, 0.3, 'x', ...on(...foot, 0.05), 10));
   const post = paint('#c3b7a4', 'bare');
   const top = batch === LATER ? 22.3 : 19.95;
   for (const s of [1, -1]) {
@@ -344,7 +338,7 @@ function plough(kit: Car, p: Look): void {
   const [low, high] = [0.97, 4.08];
   const back = (y: number): number => read([[0.95, 0.95], [4.1, 2.2]], y);
   const tall = Math.hypot(high - low, back(high) - back(low));
-  kit.sign(17, tall, (pen) => stripes(pen, shade(p.apron, 1.12), tall), (board) => board.rotateZ(Math.atan2(back(high) - back(low), high - low)).translate(HALF - back((low + high) / 2) + 0.05, (low + high) / 2, 0));
+  kit.sign(17, tall, (pen) => stripes(pen, shade(p.apron, 1.12), tall), (board) => board.rotateZ(Math.atan2(back(high) - back(low), high - low)).translate(HALF - back((low + high) / 2) + 0.2, (low + high) / 2, 0));
   kit.add(paint(p.sill), slab([[HALF - 1.3, 8.65], [HALF - 0.3, 8.65], [HALF + 0.25, 6.6], [HALF + 0.25, -6.6], [HALF - 0.3, -8.65], [HALF - 1.3, -8.65]], 0.7, 0.94));
 }
 
@@ -455,7 +449,7 @@ function threshold(kit: Car, p: Look, e: 1 | -1): void {
 }
 
 export function df11(livery: Livery): Car {
-  const p = LOOKS[livery.id] ?? LOOKS.cream;
+  const p = { ...(LOOKS[livery.id] ?? LOOKS.cream), depot: livery.depot ?? '' };
   const number = livery.number ?? 0;
   const body = new Car();
   SHELL.walls(body, (pen) => side(pen, p, number), (pen) => face(pen, p));

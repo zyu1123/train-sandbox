@@ -48,7 +48,7 @@ export type HornName =
   | 'high' | 'low' | 'emu' | 'metro' // China, and most of the mainland of Europe
   | 'twotone' | 'swiss' // Britain, and the Alps
   | 'honk' | 'five' | 'k5la' // America
-  | 'd51' | 'c62' | 'qj' | 'rm' | 'a3' | 'a4' | 'bigboy' | 'gs4' | 'j3a'; // steam
+  | 'd51' | 'c62' | 'qj' | 'rm' | 'a3' | 'a4' | 'bigboy' | 'gs4' | 'j3a' | 'baden'; // steam
 
 export interface Drive {
   horn: HornName;

@@ -19,6 +19,7 @@ import {
   roofAt,
   tank,
 } from '../kit';
+import { further } from './coaches';
 
 /**
  * The 24 series, which most of the blue trains were made up of, as three of
@@ -325,7 +326,7 @@ function side24(pen: SidePen, livery: Livery, look: Look, kind: string): void {
   for (const [d0, d1, y0 = 0, y1 = 0] of coach.frosted ?? []) pen.pane(at(d1), at(d0), y0, y1, 0.35, '#e4e2d6', 0.2);
   for (const [d0, d1, y0, y1] of coach.louvres ?? []) pen.louvre(at(d1), at(d0), y0, y1, Math.round((y1 - y0) / 0.42), dark, shade(body, 1.15));
   coach.more?.(pen, at, body);
-  pen.text(look.names?.[kind] ?? coach.name, at(coach.at), 9.3, 0.95, look.letters);
+  pen.text(further(look.names?.[kind] ?? coach.name, livery.nth), at(coach.at), 9.3, 0.95, look.letters);
 }
 
 /** An air conditioner on the roof: arched, upright at its outer end x and sloping down to the roof at the other. */
@@ -376,8 +377,13 @@ function shoulders(x0: number, x1: number, to: number, lift: number): THREE.Buff
   return [skin(right, x0, x1), skin(right.map(([z, y]): [number, number] => [-z, y]).reverse(), x0, x1)];
 }
 
-export function sleeper(kind: string, livery: Livery): Car {
-  if (kind === 'diner') return diner(livery);
+/** The lamps of one that has none of its own and is the last of a train, at the end that leads, as it runs turned round. */
+function lanterns(kit: Car, L: number): void {
+  for (const z of [-7.2, 7.2]) kit.add(M.dark, rod(0.75, 0.5, 'x', L / 2 + 0.2, 9.6, z, 16)).lamp('tail', 0.5, L / 2 + 0.5, 9.6, z);
+}
+
+export function sleeper(kind: string, livery: Livery, last = false): Car {
+  if (kind === 'diner') return diner(livery, last);
   const look = LOOKS[livery.id];
   const coach = COACHES[kind];
   const { length: L = LENGTH, face, lamps, sky } = coach;
@@ -410,6 +416,7 @@ export function sleeper(kind: string, livery: Livery): Car {
       kit.add(M.dark, tank(24, 14, 5, 1.6), hung(-14, 13, -5, 4.4, 4.6, 7.4), hung(6, 11, -5, 4.4, 4.2, 7.4), tank(25, 13, -5, 1.6));
       coupler(kit, -L / 2, -1);
       coupler(kit, L / 2, 1);
+      if (last && !face) lanterns(kit, L);
       if (!face || !lamps) return;
       const [y, across, size] = lamps;
       const x = nose(y, across);
@@ -430,7 +437,7 @@ export function sleeper(kind: string, livery: Livery): Car {
  * スシ24. The dining cars had been those of electric expresses, and kept their
  * rounder and lower bodies. The kitchen is at the end that leads.
  */
-function diner(livery: Livery): Car {
+function diner(livery: Livery, last: boolean): Car {
   const L = 133.3;
   const look = LOOKS[livery.id];
   const { body } = livery;
@@ -461,7 +468,7 @@ function diner(livery: Livery): Car {
         pen.seam(at(25.4), at(19.7), 7.4, 19.4, dark, 0.18);
         pen.pane(at(24.4), at(21.4), 15, 18.2, 0.4);
       }
-      pen.text(twilight ? 'スシ24 2' : 'スシ24 504', at(pen.far ? 72 : 54), 9.2, 0.95, look.letters);
+      pen.text(further(twilight ? 'スシ24 2' : 'スシ24 504', livery.nth), at(pen.far ? 72 : 54), 9.2, 0.95, look.letters);
       if (twilight) wings(pen, at(pen.far ? 129 : 12), 16);
       else pen.text('GRAND CHARIOT', at(10), 16.2, 0.9, GOLD, 9);
     },
@@ -476,6 +483,7 @@ function diner(livery: Livery): Car {
       kit.add(M.dark, box(L - 14, 0.8, 5, 0, 7.4, 0));
       coupler(kit, -L / 2, -1);
       coupler(kit, L / 2, 1);
+      if (last) lanterns(kit, L);
     },
   });
 }

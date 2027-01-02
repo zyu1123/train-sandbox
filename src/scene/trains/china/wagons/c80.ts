@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { bar, box, rod, shade } from '../../../drawing/build';
 import { type Paint, paint } from '../../../drawing/ink';
 import { madeUp } from '../../../drawing/makeup';
-import { type BogieStyle, Car, FacePen, M, type SidePen, bothSides, loft, slab } from '../../kit';
+import { type BogieStyle, Car, FacePen, M, type SidePen, bothSides, loft, numbered, slab } from '../../kit';
 import { type Place, atEnd, hose, knuckle, onSide, papered, pipe, stretched, wallOf } from '../modern';
 
 /**
@@ -69,6 +69,10 @@ function write(pen: SidePen, text: string, [u0, u1]: readonly [number, number], 
   });
 }
 
+/** Its own number in such a box, which is another one on each of them. */
+const counted = (pen: SidePen, [u0, u1]: readonly [number, number], [y0, y1]: readonly [number, number]): void =>
+  pen.number(NUMBER, pen.far ? L - (u0 + u1) / 2 : (u0 + u1) / 2, (y0 + y1) / 2, (y1 - y0) / 0.64, WHITE, u1 - u0);
+
 /** The drawing of a side: its sheets, one end bay in the bright paint, and all that is written on it. */
 function side(pen: SidePen): void {
   const span = (u0: number, u1: number): [number, number] => (pen.far ? [L - u1, L - u0] : [u0, u1]);
@@ -88,7 +92,7 @@ function side(pen: SidePen): void {
   write(pen, 'C', [14.65, 15.5], [18.8, 20]);
   write(pen, '80B', [15.6, 17.5], [18.8, 19.5]);
   write(pen, '414', [14.75, 17.65], [17.15, 18.3]);
-  write(pen, NUMBER, [19.2, 23.55], [17.1, 18.32]);
+  counted(pen, [19.2, 23.55], [17.1, 18.32]);
   write(pen, '大秦线运', [38.15, 41.75], [18.75, 19.65]);
   write(pen, '煤专用车', [44.45, 48], [18.75, 19.6]);
   write(pen, '配属', [38.05, 39.6], [16.5, 17.45], 0.95);
@@ -104,7 +108,7 @@ function side(pen: SidePen): void {
   write(pen, 'C', [50.7, 51.25], [6.95, 7.75]);
   write(pen, '80B', [51.3, 52.5], [6.95, 7.4]);
   write(pen, '414', [52.95, 54.7], [6.95, 7.75]);
-  write(pen, NUMBER, [56.35, 58.7], [6.9, 7.7]);
+  counted(pen, [56.35, 58.7], [6.9, 7.7]);
   for (const [u, y] of [[15.3, 8.65], [16.2, 8.65], [15.3, 8.35], [16.2, 8.35], [15.3, 7.95]]) pen.stripe(...span(u, u + 0.75), y, y + 0.18, WHITE);
   for (const u of [10.4, 57.6]) {
     const x = span(u, u)[0];
@@ -290,7 +294,10 @@ export function c80(loaded = true): Car {
   for (const u of POSTS.slice(2, 5)) hem.push([u - 0.75, HEM], [u - 0.75, FOOT], [u + 0.75, FOOT], [u + 0.75, HEM]);
   const half = [[EDGE, RAIL + 0.05], ...hem].map(([u, y]) => [u - L / 2, y] as const);
   const outline = [...half, ...[...half].reverse().map(([x, y]) => [-x, y] as const)];
-  const sides = bothSides(L, LOW, TOP, 18, (pen) => side(pen));
+  const sides = bothSides(L, LOW, TOP, 18, (pen) => {
+    side(pen);
+    numbered(kit, pen, -L / 2, () => (pen.far ? -SHEET : SHEET));
+  });
   ([1, -1] as const).forEach((s, i) => {
     kit.paste(sides[i], papered(wallOf(outline, SHEET, s), onSide(L, LOW, TOP, s)));
     flank(kit, s);

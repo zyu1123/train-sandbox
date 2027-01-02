@@ -3,7 +3,7 @@ import type { Livery } from '../../../data/trains';
 import { Assembly, bar, box, rod, shade } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
 import { type BogieStyle, Car, FacePen, GASKET, M, type SidePen, prism, slabUp, tapered } from '../kit';
-import { FITTINGS, REAR, type Row, Skin, type Spot, belly, coil, cornered, damper, emblem, frontSheet, grab, horn, hose, insulator, jumper, knuckle, lid, pantograph, plateNumber, rail, steps } from './shaoshan';
+import { FITTINGS, REAR, type Row, Skin, type Spot, belly, coil, cornered, damper, emblem, frontSheet, grab, horn, hose, insulator, jumper, knuckle, lid, WIRE, pantograph, plateNumber, rail, steps } from './shaoshan';
 
 // ---------------------------------------------------------------------------
 // SS8, measured from 0041 at Beijing West, 0001, 2001 and 0156 through the cameras of four photographs at once. The roof is after
@@ -51,23 +51,22 @@ interface Look {
   housing: Paint;
   horns: Paint;
   taps: Paint;
-  /** Where the blades of the two wipers end on the front, and what the frames under the sockets are painted. */
-  wipers: readonly [left: readonly [number, number], right: readonly [number, number]];
+  /** What the frames under the sockets are painted. */
   frames: Paint;
 }
 
-const LOOKS: Record<string, Look> = {
+const LOOKS: Record<string, Omit<Look, 'depot'>> = {
   beijing: {
-    sky: '#55a3d3', cream: '#ece1a9', navy: '#1f5798', apron: '#3f79b4', slats: '#2f6190', depot: '京局京段', mid: 3.85, figures: [1.27, 0.99, 0.06], badge: 1.4, sockets: ['供电插座', 6.78],
+    sky: '#55a3d3', cream: '#ece1a9', navy: '#1f5798', apron: '#3f79b4', slats: '#2f6190', mid: 3.85, figures: [1.27, 0.99, 0.06], badge: 1.4, sockets: ['供电插座', 6.78],
     aside: [6.62, 13.97, 1.27, 0.97, 0.07], cab: [5.5, '#7c4a8c'],
     deck: '#4f97c2', cooler: paint('#807d74'), tank: paint('#8a8478'), housing: paint('#7f7c76'), horns: paint('#4f97c2'), taps: paint('#b5382f'),
-    wipers: [[-3.3, 17.8], [7.2, 18.4]], frames: paint('#d9dedb'),
+    frames: paint('#d9dedb'),
   },
   guangzhou: {
-    sky: '#74c0e8', cream: '#ece7d6', navy: '#1c4f9f', apron: '#2f6fc6', slats: '#2268ae', depot: '广铁广段', mid: 1.1, figures: [1.5, 0.86, 0.1], badge: 1.02, sockets: ['列车供电', 7.03],
+    sky: '#74c0e8', cream: '#ece7d6', navy: '#1c4f9f', apron: '#2f6fc6', slats: '#2268ae', mid: 1.1, figures: [1.5, 0.86, 0.1], badge: 1.02, sockets: ['列车供电', 7.03],
     aside: [7.02, 13.95, 1.5, 0.855, 0.1], cab: [6.8, '#1c4f9f'],
     deck: '#66605b', cooler: paint('#5f636b'), tank: paint('#8ea3b4'), housing: paint('#8a3a30'), horns: M.brass, taps: paint('#d3a531'),
-    wipers: [[-7, 18.2], [1.7, 18]], frames: paint('#b5382f'),
+    frames: paint('#b5382f'),
   },
 };
 
@@ -92,6 +91,7 @@ function side(pen: SidePen, livery: Livery, p: Look): void {
     // the slanting window of the cab, in two panes
     pen.poly([[10.17, 21.1], [5.26, 21.1], [2.78, 16.06], [10.17, 16.06]].map(([d, y]) => on([d, y])), p.cream);
     pen.poly([[9.85, 20.76], [5.5, 20.76], [3.3, 16.42], [9.85, 16.42]].map(([d, y]) => on([d, y])), '#596461');
+    pen.lit();
     pen.line([[8.1, 20.8], [5.95, 16.4]].map(([d, y]) => on([d, y])), 0.3, p.cream);
     // the hollow above the steps, and the lid with a handle
     pen.round(...span(11.55, 14.1), 7.65, 8.67, 0.45, '#2b3336');
@@ -139,7 +139,6 @@ function face(pen: FacePen, livery: Livery, p: Look): void {
     pen.pane(...span(1.49, 7.3), 16.98, 20.87, 0.1, p.cream, 0.33);
     pen.text(p.sockets[0], s * 5.35 + 0.25, p.sockets[1], 0.32, '#e3e9ea', undefined, 'hei');
   }
-  p.wipers.forEach((tip, i) => pen.line([[i ? 4.1 : -4.3, 21.6], tip], 0.26, '#2a2f30'));
   emblem(pen, 0, p.badge > 1.2 ? 11.45 : 11.62, p.badge, RED, p.cream);
   const [size, step, bold] = p.figures;
   plateNumber(pen, '8', numberOf(livery), 0, 8.35, size, step, '#e6ebec', bold);
@@ -242,7 +241,7 @@ function underneath(kit: Car): void {
 }
 
 export function ss8(livery: Livery): Car {
-  const p = LOOKS[livery.id];
+  const p = { ...LOOKS[livery.id], depot: livery.depot ?? '' };
   const kit = new Car();
   const skin = new Skin(kit, L, LOW, ROOF, (pen) => side(pen, livery, p));
   const [edge, door, foot] = [10.4, 41.75, 36.85];
@@ -251,7 +250,7 @@ export function ss8(livery: Livery): Car {
   skin.corner([[4.17 + CORNER, GUTTER, cab(5.22)], [edge, GUTTER, HALF], [COVER, GUTTER, HALF], [COVER, ROOF, TOP], [5.08 + CORNER, EDGE, TOP]]);
   const span = L / 2 - COVER;
   skin.wall([[span, GUTTER, HALF], [span, ROOF, TOP], [-span, ROOF, TOP], [-span, GUTTER, HALF]]);
-  const drawn = new FacePen(Math.max(...FRONT.map(([, , half]) => half)), LOW, EDGE, 24);
+  const drawn = new FacePen(Math.max(...FRONT.map(([, , half]) => half)), LOW, EDGE, 24, true);
   face(drawn, livery, p);
   skin.fronts(drawn.canvas, frontSheet(L / 2, FRONT, cornered(CORNER)));
 
@@ -281,11 +280,10 @@ export function ss8(livery: Livery): Car {
   for (const d of [10.75, 15.3]) rail(end, L / 2 - d, 8.91, 18.05, HALF);
   steps(end, L / 2 - 12.9, 1.95, 2.2, 6.4, 9.1);
   kit.include(end, new THREE.Matrix4()).include(end, REAR);
-  // one of the two pantographs is up
-  const raised = new Assembly();
-  pantograph(raised, L / 2 - SHOE, ROOF, 11.6);
-  kit.include(raised, REAR);
-  pantograph(kit, L / 2 - SHOE, ROOF, 4.7);
+  // the one further back is up, whichever way it goes
+  for (const end of [1, -1] as const) {
+    pantograph(kit, end > 0 ? 'back' : 'ahead', L / 2 - SHOE, ROOF, WIRE, 4.7, end < 0);
+  }
   midRoof(kit, p);
 
   belly(kit, [[-L / 2 + 2, 4.1], [-L / 2 + 8, 4.35], [-foot, 6.87], [foot, 6.87], [L / 2 - 8, 4.35], [L / 2 - 2, 4.1]], 9.1);

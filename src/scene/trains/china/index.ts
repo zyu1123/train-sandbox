@@ -1,12 +1,13 @@
-import type { Livery } from '../../../data/trains';
-import type { BogieStyle, Car } from '../kit';
+import { type Livery, isOpen, litModels } from '../../../data/trains';
+import { COACH_MODELS } from '../../../data/trains/china/coaches';
+import { type BogieStyle, type Car, lampsOfRoom } from '../kit';
 import { type Stock, engine, fumes, pulling, set } from '../stock';
-import { coach, coachBogie } from './coaches';
+import { ROOMS, coach, coachBogie } from './coaches';
 import { COACH_BOGIE, ENGINE_BOGIE, cr200j } from './cr200j';
 import { cr200jc } from './cr200jc';
 import { cr300af } from './cr300af';
 import { cr300bf } from './cr300bf';
-import { cr400af } from './cr400af';
+import { ROOMS_AF, cr400af } from './cr400af';
 import { cr400afz } from './cr400afz';
 import { cr400bf } from './cr400bf';
 import { cr400bfz } from './cr400bfz';
@@ -46,8 +47,19 @@ const SHOD_BOGIE: BogieStyle = { ...SUBWAY_BOGIE, shoes: true };
 /** Under the first trains of the Shanghai metro: wheels of 850 mm, 2.5 m from axle to axle. */
 const METRO_BOGIE: BogieStyle = { base: 15.6, wheel: 2.66, frame: 'slim' };
 
-/** An engine with coaches behind it, whatever their class and colour. */
-const withCoaches = (first: Stock): Stock => pulling(first, coach, coachBogie);
+for (const { name, lamps, old } of ROOMS) lampsOfRoom(name, lamps, old ? { hue: '#ffd093', each: 0.9 } : { hue: '#e4efff', each: 0.96 });
+
+for (const { name, lamps } of ROOMS_AF) lampsOfRoom(name, lamps, { hue: '#eef3ff', each: 0.9 });
+
+/** What is behind the windows of these is only drawn. */
+const DRAWN = '-drawn';
+
+/** An engine with coaches behind it, whatever their class and colour. The last of them has its lamps on. */
+const withCoaches = (first: Stock): Stock => ({
+  ...pulling(first, (kind, livery) => coach(kind.replace(DRAWN, ''), kind.endsWith(DRAWN), livery), coachBogie),
+  alike: Object.fromEntries(COACH_MODELS.flatMap((kind) => [...litModels(kind), ...[kind, ...litModels(kind)].map((one) => one + DRAWN)].map((other) => [other, kind]))),
+  drawn: (kind) => (/-(seat|sleeper|soft|diner)(-last(-turned)?)?$/.test(kind) ? kind + DRAWN : null),
+});
 
 /** An engine with goods wagons behind it. */
 const withWagons = (first: Stock): Stock => pulling(first, wagon, wagonBogie);
@@ -81,7 +93,7 @@ const pushPull = (build: (kind: string, livery: Livery) => Car): Stock => ({
 
 /** How the trains of China are built, by the id of their type. */
 export const CHINESE: Record<string, Stock> = {
-  cr400af: set(cr400af, FUXING_BOGIE),
+  cr400af: { ...set(cr400af, FUXING_BOGIE), drawn: (kind) => (isOpen(kind) ? null : kind + DRAWN) },
   cr400bf: set(cr400bf, FUXING_BOGIE),
   cr400afz: set(cr400afz, FUXING_BOGIE, { 'pan-down': 'pan' }),
   cr400bfz: set(cr400bfz, FUXING_BOGIE, { 'pan-down': 'pan' }),

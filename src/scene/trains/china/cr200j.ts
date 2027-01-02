@@ -2,7 +2,7 @@ import { type Livery, isOpen, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
 import { curve, over, st } from '../bullet';
-import { type Car, type Hull, M, RAISED, type SidePen, type Station, buildStreamliner, loft, oval, slab, slabUp, twin } from '../kit';
+import { type Car, type Hull, M, RAISED, type SidePen, type Way, downOf, type Station, buildStreamliner, loft, oval, slab, slabUp, twin } from '../kit';
 import { BAND, DARK, ROOF, SECTION, SKIRT, WALL, WING, YELLOW, apron, bands, coach, cooler, door, ends, gap, joint, lettering, pane, shut, sign, skirts, split, under } from './coach200';
 import { crest, insulator, post, rooted } from './crh';
 
@@ -414,32 +414,34 @@ const RUST = paint('#7c3731');
 const RAIL = paint('#c2c5c1', 'bare');
 
 /** One of the two red pantographs, its head over the pair of posts at `x`. Its knee points to the rear end. */
-function pantograph(kit: Car, x: number, up: boolean): void {
+function pantograph(kit: Car, way: Way, x: number): void {
+  const [red, dark] = [paint(RED), paint('#3d3a37')];
   kit.dear(RAISED, () => {
-    const [red, dark] = [paint(RED), paint('#3d3a37')];
     for (const z of [-3.5, 3.5]) post(kit, x, DECK, z, 2.3, RUST);
     post(kit, x - 5.2, DECK, 0, 2.3, RUST);
     post(kit, x - 9.9, DECK, -4.3, 2.3, RUST);
     kit.add(red, box(0.6, 0.4, 7.6, x, 28.4, 0), box(4.6, 0.55, 3.7, x - 2.4, 28.35, 0), box(1.6, 0.35, 1.3, x - 5.3, 28.25, 0));
     kit.add(dark, rod(0.8, 1.6, 'x', x - 1.3, 28.72, 0.6, 16), box(1.7, 0.6, 1.2, x - 1.2, 28.75, -0.9));
-    const [foot, knee, head] = [[x - 2.9, 28.75], up ? [x - 11.1, 30.9] : [x - 14.5, 29.3], up ? [x - 0.2, 33.45] : [x - 0.1, 29.3]];
-    kit.add(red, bar([foot[0], foot[1], 0], [knee[0], knee[1], 0], 0.62), box(0.45, 0.42, 2.7, knee[0], knee[1], 0));
-    kit.add(dark, bar([foot[0] - 0.6, foot[1] - 0.25, 0.75], [knee[0] + 0.7, knee[1] - 0.35, 0.75], 0.2));
-    for (const s of [-1, 1]) kit.add(red, bar([knee[0], knee[1], s * 1.15], [head[0], head[1], s * 2.8], 0.28));
-    kit.add(red, box(0.26, 0.26, 5.9, head[0], head[1], 0));
-    const horn = [[3.7, 0], [4.8, -0.28], [5.5, -0.85], [5.95, -1.6], [6.1, -2.3]];
-    for (const dx of [-1.15, 1.15]) {
-      kit.add(dark, box(0.5, 0.24, 7.5, head[0] + dx, head[1] + 0.43, 0));
-      for (const s of [-1, 1]) {
-        horn.slice(1).forEach(([z, y], i) => kit.add(dark, bar([head[0] + dx, head[1] + 0.43 + horn[i][1], s * horn[i][0]], [head[0] + dx, head[1] + 0.43 + y, s * z], 0.22)));
-      }
-    }
-    for (const s of [-1, 1]) kit.add(dark, box(2.3, 0.16, 0.2, head[0], head[1] + 0.2, s * 3));
     // two pale cables in a loop down to the roof
     for (const long of [2.9, 6.6]) {
       const cable = [[x - 5.6, 28, 1.5], [x - 4.4 - long, 27.8, 1.7], [x - 5.4 - long, 27.2, 1.7], [x - 5.7 - long, DECK, 1.7]] as [number, number, number][];
       cable.slice(1).forEach((to, i) => kit.add(paint('#d3d0c5', 'bare'), bar(cable[i], to, 0.18)));
     }
+  });
+  const own = { shaft: [x - 2.9, 28.75], knee: [x - 11.1, 30.9], tip: [x - 0.2, 33.45] } as const;
+  const { shaft, knee, tip: [hx, hy] } = own;
+  kit.arm(way, { ...own, down: downOf(own, 3, 29.4), rod: { foot: [x - 3.5, 28.5, 0.75], holds: [knee[0] + 0.7, knee[1] - 0.35, 0.75], thick: 0.2 } }, dark, {
+    lower: (one) => void one.add(red, bar([...shaft, 0], [...knee, 0], 0.62), box(0.45, 0.42, 2.7, ...knee, 0)),
+    upper: (one) => void one.add(red, ...[-1, 1].map((s) => bar([...knee, s * 1.15], [hx, hy, s * 2.8], 0.28))),
+    head: (one) => {
+      one.add(red, box(0.26, 0.26, 5.9, hx, hy, 0));
+      const horn = [[3.7, 0], [4.8, -0.28], [5.5, -0.85], [5.95, -1.6], [6.1, -2.3]];
+      for (const dx of [-1.15, 1.15]) {
+        one.add(dark, box(0.5, 0.24, 7.5, hx + dx, hy + 0.43, 0));
+        for (const s of [-1, 1]) horn.slice(1).forEach(([z, y], i) => one.add(dark, bar([hx + dx, hy + 0.43 + horn[i][1], s * horn[i][0]], [hx + dx, hy + 0.43 + y, s * z], 0.22)));
+      }
+      for (const s of [-1, 1]) one.add(dark, box(2.3, 0.16, 0.2, hx, hy + 0.2, s * 3));
+    },
   });
 }
 
@@ -453,8 +455,7 @@ function deck(kit: Car, livery: Livery): void {
   const L = ENGINE / 2;
   const at = (d: number): number => L - d;
   for (const d of [119.4, 89.2, 58.2, 32.3]) kit.add(paint('#54595b', 'bare'), box(0.12, 0.05, 14.6, at(d), DECK + 0.01, 0));
-  pantograph(kit, at(40.2), false);
-  pantograph(kit, at(98.1), true);
+  for (const [d, way] of [[40.2, 'back'], [98.1, 'ahead']] as const) pantograph(kit, way, at(d));
   // the current goes in by an insulator that slants back from a red foot, and at the rear by a thick upright one
   kit.add(paint(RED), slabUp([[at(48.6), DECK - 0.1], [at(45.6), DECK - 0.1], [at(45.6), DECK + 0.95], [at(46.6), DECK + 0.95]], 0.5, 2.7));
   insulator(kit, [at(46.6), DECK + 0.7, 2.7], [at(48.4), DECK + 2.9, 2.55], 0.5, RUST);

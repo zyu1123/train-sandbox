@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Assembly, bar, box, facePolygon, rod } from '../../drawing/build';
+import { Assembly, bar, box, rod } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
-import { SKIN, cells, madeUp } from '../../drawing/makeup';
-import { type Car, type FacePen, M, SidePen, loft, oval, slabUp } from '../kit';
+import { madeUp } from '../../drawing/makeup';
+import { BACK, type Car, type Cut, type FacePen, M, SidePen, belt, cast, cut, loft, opening, slabUp, spoked, spun } from '../kit';
 import type { Gear, Reach } from '../rods';
 
+export { belt, type Cut };
+
 /**
- * What the big Chinese steam engines have in common. Places are (x, y, z) in an
+ * What the big steam engines on tracks of the standard gauge have in common. Places are (x, y, z) in an
  * engine's own frame; `side` is 1 on its right-hand side and -1 on its left.
  */
 
@@ -50,6 +52,28 @@ export const pipe = (thick: number, ...points: Spot[]): THREE.BufferGeometry[] =
     return stick([a.x, a.y, a.z], [b.x, b.y, b.z], thick / 2, 8);
   });
 
+/** The same points with every corner between them rounded off, as far as there is room for it. A pipe is bent, not broken. */
+export function rounded(r: number, ...points: Spot[]): Spot[] {
+  const at = points.map((p) => new THREE.Vector3(...p));
+  return points.flatMap((p, i): Spot[] => {
+    if (!i || i === points.length - 1) return [p];
+    const [back, on] = [at[i - 1].clone().sub(at[i]), at[i + 1].clone().sub(at[i])];
+    const turn = Math.PI - back.angleTo(on);
+    if (turn < 0.12) return [p];
+    const cut = Math.min(r * Math.tan(turn / 2), 0.48 * back.length(), 0.48 * on.length());
+    const [a, b] = [at[i].clone().add(back.setLength(cut)), at[i].clone().add(on.setLength(cut))];
+    const steps = turn > 1 ? 6 : 3;
+    return Array.from({ length: steps + 1 }, (_, k): Spot => {
+      const u = k / steps;
+      const q = a.clone().multiplyScalar((1 - u) ** 2).addScaledVector(at[i], 2 * u * (1 - u)).addScaledVector(b, u * u);
+      return [q.x, q.y, q.z];
+    });
+  });
+}
+
+/** A pipe with round bends. */
+export const bent = (thick: number, r: number, ...points: Spot[]): THREE.BufferGeometry[] => pipe(thick, ...rounded(r, ...points));
+
 /** The same on the other side of the engine if `side` says so. */
 export const over = (side: Side, ...points: Spot[]): Spot[] => points.map(([x, y, z]) => [x, y, side * z]);
 
@@ -68,10 +92,6 @@ export function turned(points: [r: number, x: number][], y: number, z = 0, sides
   return spun(line, sides).rotateZ(-Math.PI / 2).translate(0, y, z);
 }
 
-/** The same upright. */
-const spun = (line: THREE.Vector2[], sides: number): THREE.BufferGeometry =>
-  madeUp(toCreasedNormals(new THREE.LatheGeometry(line, sides), 0.6), { nets: [cells(0, sides, line.length - 1, [0, 1, 3, 2])], play: SKIN });
-
 /** An outline of (z, y) points, perhaps with openings in it, stretched along x and rounded where it bends only a little. */
 export function drawn(outline: Point[], x0: number, x1: number, holes: Point[][] = []): THREE.BufferGeometry {
   const seen = (points: Point[]): Point[] => points.map(([z, y]) => [-z, y]);
@@ -83,13 +103,6 @@ export function drawn(outline: Point[], x0: number, x1: number, holes: Point[][]
 export const pierced = (outline: Point[], holes: Point[][], half: number, z = 0): THREE.BufferGeometry =>
   new THREE.ExtrudeGeometry(cut(outline, holes), { depth: half * 2, bevelEnabled: false }).translate(0, 0, z - half);
 
-function cut(outline: Point[], holes: Point[][]): THREE.Shape {
-  const line = (points: Point[]): THREE.Vector2[] => points.map(([a, b]) => new THREE.Vector2(a, b));
-  const shape = new THREE.Shape(line(outline));
-  shape.holes.push(...holes.map((hole) => new THREE.Path(line(hole))));
-  return shape;
-}
-
 /** A thin star with its points `r` from its middle, seen from the right-hand side. */
 export function star(r: number): THREE.BufferGeometry {
   const tips = Array.from({ length: 10 }, (_, i): Point => {
@@ -97,20 +110,6 @@ export function star(r: number): THREE.BufferGeometry {
     return [(i % 2 ? 0.4 : 1) * r * Math.sin(a), (i % 2 ? 0.4 : 1) * r * Math.cos(a)];
   });
   return pierced(tips, [], 0.05);
-}
-
-type Circle = [z: number, y: number, r: number];
-
-/** The outline of a belt laid round two circles. */
-export function belt([z0, y0, r0]: Circle, [z1, y1, r1]: Circle): Point[] {
-  const way = Math.atan2(y1 - y0, z1 - z0);
-  const open = Math.acos((r0 - r1) / Math.hypot(z1 - z0, y1 - y0));
-  const arc = (z: number, y: number, r: number, from: number, to: number): Point[] =>
-    Array.from({ length: 19 }, (_, i) => {
-      const a = from + ((to - from) * i) / 18;
-      return [z + r * Math.cos(a), y + r * Math.sin(a)];
-    });
-  return [...arc(z0, y0, r0, way + open, way + 2 * Math.PI - open), ...arc(z1, y1, r1, way - open, way + open)];
 }
 
 /** One line along a sheet of metal: its height, where it begins and ends, and how far out it is. */
@@ -217,9 +216,6 @@ export function papered(kit: Car, drawing: HTMLCanvasElement, outline: Point[], 
 // ---------------------------------------------------------------------------
 // Wheels and rods
 
-/** An opening in the disc of a driver, seen with the crank pin at angle 0: where, how long outwards from the hub and how wide. */
-export type Cut = { angle: number; at: number; long: number; wide: number };
-
 /** A coupling or main rod: how high it is, how much of that is a channel along it, the radius of its eyes if they are round, and the oil cups on them. */
 interface Bar {
   high: number;
@@ -228,15 +224,47 @@ interface Bar {
   cup?: readonly [wide: number, high: number];
 }
 
+/** A balance weight: the radius that it reaches out to, and its inner edge from one end to the other, seen on the right-hand side with the crank pin at angle 0. */
+export interface Weight {
+  rim: number;
+  edge: Point[];
+}
+
+/** The same weight so many degrees further round, seen from the right-hand side. */
+export const shifted = ({ rim, edge }: Weight, degrees: number): Weight => {
+  const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  return { rim, edge: edge.map(([x, y]): Point => [x * c - y * s, x * s + y * c]) };
+};
+
+/** A weight whose inner edge is part of a circle of radius `bow` and comes no nearer to the axle than `from`. */
+export function bowed(from: number, bow: number, rim: number): Weight {
+  const middle = bow - from;
+  const spread = Math.acos((bow ** 2 - middle ** 2 - rim ** 2) / (2 * middle * rim));
+  const half = Math.asin((rim * Math.sin(spread)) / bow);
+  return { rim, edge: Array.from({ length: 13 }, (_, i) => Math.PI - half + (half * i) / 6).map((a) => [middle + bow * Math.cos(a), bow * Math.sin(a)]) };
+}
+
+/** One that is given as no more than how near to the axle it comes. */
+function plainWeight(from: number, { wheel, bow }: Pick<Works, 'wheel' | 'bow'>): Weight {
+  const rim = wheel * 0.87;
+  if (bow) return bowed(from, bow, rim);
+  const half = Math.sqrt(rim ** 2 - from ** 2);
+  return { rim, edge: [[-from, half], [-from, -half]] };
+}
+
 /** An engine's gear, with what the eye can tell apart on it. */
 export interface Works extends Omit<Gear, 'holes'> {
   reach: Reach;
   cuts: Cut[];
+  /** How many thin spokes its wheels have, if they are not discs with openings. */
+  spokes?: number;
+  /** Where the tyre of such a wheel begins, as a part of its radius. */
+  rim?: number;
   /** Those of the wheel that the main rod turns, if its weight leaves less room for them. */
   mainCuts?: Cut[];
-  /** Balance weights opposite the crank: how far from the axle they begin, on the wheel that the main rod turns and on the others. */
-  weights: [main: number, others: number];
-  /** Radius of the inner edges of the weights, if they are not straight. */
+  /** Balance weights opposite the crank, on the wheel that the main rod turns, on the others, and on the last one if it has another. */
+  weights: [main: Weight | number, others: Weight | number, last?: Weight | number];
+  /** The radius of the circle that their inner edges are a part of, if they are given as no more than how near to the axle these come. Without it those are straight. */
   bow?: number;
   hub: number;
   bars: { coupling: Bar; main: Bar };
@@ -247,34 +275,49 @@ export interface Works extends Omit<Gear, 'holes'> {
   colours: { disc: string; tyre: string; hub: string; rods: string; /** The groove along the main rod. */ groove: string; /** The crosshead, if it is painted. */ cross?: string };
 }
 
+/** How far out the disc of a driver is: it stands out at the hub and falls away to the rim like a flat cone, where it lies a little deeper than the tyre. */
+const [AT_HUB, AT_RIM] = [0.8, 0.27];
+/** The same for the face of the tyre. */
+const FACE = 0.45;
+
 /** A wheel of cast steel with a painted tyre, its crank pin at angle 0. The main one carries the return crank as well. */
-function driver(g: Works, side: Side, main: boolean): THREE.Mesh {
-  const { wheel: r, crank, weights, bow, hub, colours, reach } = g;
+function driver(g: Works, side: Side, main: boolean, weight: Weight): THREE.Mesh {
+  const { wheel: r, crank, hub, colours, reach } = g;
   const { out } = reach;
   const kit = new Assembly();
   const disc = (coating: Paint, x: number, y: number, size: number, z0: number, z1: number, sides = 16): void => {
     kit.add(coating, rod(size, z1 - z0, 'z', x, y, (side * (z0 + z1)) / 2, sides));
   };
   const [red, steel] = [paint(colours.disc), paint(colours.rods, 'bare')];
-  disc(M.tyre, 0, 0, r, -0.45, 0.4, 44);
-  // what lies flat on it is no more than a face
-  const face = (x: number, long: number, wide: number, z: number, sides: number): THREE.BufferGeometry => facePolygon(oval(0, 0, long, wide, sides), 0).rotateY((-side * Math.PI) / 2).translate(x, 0, side * z);
-  kit.add(paint(colours.tyre, 'bare'), face(0, r * 0.985, r * 0.985, 0.45, 44));
-  kit.add(red, face(0, r * 0.885, r * 0.885, 0.52, 44));
-  for (const { angle, at, long, wide } of (main && g.mainCuts) || g.cuts) kit.add(DARK, face(at, long / 2, wide / 2, 0.57, 16).rotateZ((angle * Math.PI) / 180));
-  // the weight fills the rim on the far side from the crank
-  const [from, rim] = [weights[main ? 0 : 1], r * 0.87];
-  const middle = bow ? bow - from : 0;
-  const spread = Math.acos(bow ? (bow ** 2 - middle ** 2 - rim ** 2) / (2 * middle * rim) : from / rim);
-  const shape = new THREE.Shape().absarc(0, 0, rim, Math.PI - spread, Math.PI + spread);
-  if (bow) {
-    const half = Math.asin((rim * Math.sin(spread)) / bow);
-    shape.absarc(middle, 0, bow, Math.PI + half, Math.PI - half, true);
+  // what weighs against the rods of one side also makes up a little for those of the other, whose crank is a quarter turn behind here and ahead there
+  const other = ([x, y]: Point): Point => [x, side * y];
+  if (g.spokes) spoked(kit, { r, spokes: g.spokes, hub: hub * 1.1, thin: 0.19, rim: g.rim }, [colours.tyre, colours.disc], side);
+  else {
+    /** Turned about the axle: points are (radius, how far out), from the outside inwards. */
+    const round = (coating: Paint, ...line: Point[]): void => {
+      kit.add(coating, spun(line.map(([at, z]) => new THREE.Vector2(at, z)), 44).rotateX((side * Math.PI) / 2));
+    };
+    const [foot, edge] = [hub * 1.3, r * 0.855];
+    const deep = (at: number): number => AT_HUB + (AT_RIM - AT_HUB) * THREE.MathUtils.clamp((at - foot) / (edge - foot), 0, 1);
+    round(M.tyre, [r * 0.896, FACE - 0.05], [r * 0.896, -0.45], [r, -0.45], [r, FACE - 0.05], [r * 0.985, FACE - 0.05]);
+    round(paint(colours.tyre, 'bare'), [r * 0.985, 0.19], [r * 0.985, FACE], [r * 0.895, FACE], [r * 0.895, 0.19]);
+    // a lip inside the tyre, and from its foot the cone up to the hub
+    round(red, [r * 0.896, 0.19], [r * 0.896, FACE + 0.03], [r * 0.868, FACE + 0.03], [edge, AT_RIM]);
+    const holes = ((main && g.mainCuts) || g.cuts).map((one) => opening({ ...one, angle: side * one.angle }));
+    kit.add(red, cast(foot * 0.97, edge * 1.01, holes, side, deep));
+    disc(red, 0, 0, foot, -0.45, AT_HUB - 0.02, 44);
   }
-  kit.add(red, new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false, curveSegments: 12 }).translate(0, 0, side > 0 ? 0.52 : -0.74));
-  disc(red, 0, 0, hub * 1.3, 0.4, 0.8, 26);
+  // the weight fills the rim on the far side from the crank. It is thick, but the rods have to pass it
+  const top = Math.min(0.95, out.coupling - out.wheel - 0.26);
+  const inside = weight.edge;
+  const [first, last] = [inside[0], inside[inside.length - 1]].map(([x, y]) => (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI));
+  const outside = Array.from({ length: 25 }, (_, i) => last + ((first - last) * i) / 24).map((a): Point => [weight.rim * Math.cos(a), weight.rim * Math.sin(a)]);
+  const shape = cut([...inside, ...outside].map(other), []);
+  const block = new THREE.ExtrudeGeometry(shape, { depth: top - BACK - 0.02, bevelEnabled: false });
+  kit.add(red, toCreasedNormals(block, 0.6).translate(0, 0, side > 0 ? BACK + 0.02 : -top));
+  disc(red, 0, 0, hub * 1.14, 0.4, 0.84, 26);
   disc(paint(colours.hub, 'bare'), 0, 0, hub, 0.6, 0.95, 24);
-  disc(red, crank, 0, 1.05, 0.4, 0.85, 20);
+  disc(red, crank, 0, 1.05, BACK + 0.02, 0.85, 20);
   const pin = (main ? out.eccentric : out.coupling + 0.25) - out.wheel;
   disc(steel, crank, 0, 0.5, 0.4, pin, 14);
   if (main) {
@@ -298,9 +341,10 @@ export function fitRods(engine: THREE.Group, g: Works): void {
     engine.add(part);
   };
   for (const side of SIDES) {
-    const plain = driver(g, side, false);
+    const [heavy, usual, light = usual] = g.weights.map((one) => (typeof one === 'number' ? plainWeight(one, g) : one)) as [Weight, Weight, Weight?];
+    const plain = driver(g, side, false, usual);
     axles.forEach((x, i) => {
-      const wheel = i === main ? driver(g, side, true) : plain.clone();
+      const wheel = i === main ? driver(g, side, true, heavy) : i === axles.length - 1 && light !== usual ? driver(g, side, false, light) : plain.clone();
       wheel.position.set(x, g.wheel, side * out.wheel);
       wheel.name = `wheel:${i}:${side}`;
       engine.add(wheel);
@@ -439,8 +483,11 @@ export function drape(corners: Spot[]): THREE.BufferGeometry {
 export function lookouts(kit: Car, x: number, [z0, z1]: Point, [y0, y1]: Point): void {
   for (const side of SIDES) {
     const [y, z] = [(y0 + y1) / 2, (side * (z0 + z1)) / 2];
-    kit.add(IRON, box(0.24, y1 - y0 + 0.5, z1 - z0 + 0.5, x, y, z));
-    kit.add(GLASS, box(0.3, y1 - y0, z1 - z0, x, y, z));
+    const [high, wide] = [(y1 - y0) / 2, (z1 - z0) / 2];
+    const frame = (more: number): Point[] => [[z - wide - more, y - high - more], [z + wide + more, y - high - more], [z + wide + more, y + high + more], [z - wide - more, y + high + more]];
+    kit.add(IRON, drawn(frame(0.25), x - 0.12, x + 0.12, [frame(0).reverse()]));
+    // whoever is inside looks through it
+    kit.add(GLASS, new THREE.PlaneGeometry(z1 - z0, y1 - y0).rotateY(Math.PI / 2).translate(x + 0.05, y, z));
   }
 }
 

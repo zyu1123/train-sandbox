@@ -3,7 +3,7 @@ import type { Livery } from '../../../data/trains';
 import { Assembly, bar, box, rod, shade } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
 import { type BogieStyle, Car, FacePen, GASKET, M, type SidePen, loft, prism, rounded, slab, slabUp, tapered } from '../kit';
-import { FITTINGS, REAR, RED_GLAZE, type Recess, type Row, Skin, type Spot, backAt, belly, coil, cornered, damper, emblem, frontSheet, horn, insulator, knuckle, lid, pantograph, plateNumber, rail, tube, wayAlong } from './shaoshan';
+import { FITTINGS, REAR, RED_GLAZE, type Recess, type Row, Skin, type Spot, backAt, belly, coil, cornered, damper, emblem, frontSheet, horn, insulator, knuckle, lid, WIRE, pantograph, plateNumber, rail, tube, wayAlong } from './shaoshan';
 
 // ---------------------------------------------------------------------------
 // SS1, measured through the cameras of four photographs at once: 0681 from the left, 1249, 0675 and 1245 from the right. The two
@@ -43,8 +43,7 @@ interface Look {
   /** The ridges of the big panel and the grooves between them. */
   ridge: string;
   groove: string;
-  /** The depot: its two halves on either side of the badge of the railways, and how large they are written. */
-  depot: readonly [string, string];
+  /** How large the depot is written. */
   letters: number;
   /** The ring round the number of the cab: its colour, place and size. */
   ring: readonly [color: string, d: number, y: number, r: number];
@@ -56,8 +55,6 @@ interface Look {
   warning: readonly [a: number, y: number, apart: number];
   /** What is written beside the coupler. */
   label: string;
-  /** The two wipers seen from in front: where they turn, and the two ends of the blade. */
-  wipers: readonly (readonly (readonly [number, number])[])[];
   /** Two panes in the side window, of which one slides. */
   sliding: boolean;
   roof: Paint;
@@ -72,7 +69,7 @@ interface Look {
   wire: readonly (readonly [d: number, y: number, a: number])[];
   /** Whether the bushing of the transformer can be seen, and what type of pantograph the engine has. */
   bushing: boolean;
-  arms: Parameters<typeof pantograph>[5];
+  arms: Parameters<typeof pantograph>[8];
 }
 
 const RED = '#b23a3e';
@@ -80,7 +77,7 @@ const digitsOf = (livery: Livery): string => String(livery.number).padStart(4, '
 
 const LOOKS: Record<string, Look> = {
   tangshan: {
-    upper: '#9fcbbd', green: '#33594f', white: '#e6e5dc', ridge: '#46575a', groove: '#2f4044', depot: ['京局', '唐段'], letters: 1.1,
+    upper: '#9fcbbd', green: '#33594f', white: '#e6e5dc', ridge: '#46575a', groove: '#2f4044', letters: 1.1,
     ring: ['#bcd6da', 10.3, 12.56, 0.6], plate: [8.2, 12.45, 13.32, 14.6], shield: [6, 1.36, 8.74, 0.25],
     // the name is written in two narrow characters
     number: (pen, livery, x, y, size) => {
@@ -88,17 +85,17 @@ const LOOKS: Record<string, Look> = {
       const places = [-1.68, -1.04, -0.55, 0, 0.72, 1.5];
       [...'韶山', ...digitsOf(livery)].forEach((c, i) => pen.text(c, x + way * places[i] * size, y, (i < 2 ? 0.92 : 1.12) * size, WHITE, (i < 2 ? 0.62 : 0.72) * size, 'hei'));
     },
-    warning: [6.53, 13.5, 0.72], label: '', wipers: [[[-4.2, 22], [-4.78, 20.96], [-7.69, 18.7]], [[4.25, 22], [4.14, 21.65], [5.14, 18.84]]], sliding: true,
+    warning: [6.53, 13.5, 0.72], label: '', sliding: true,
     roof: paint('#8d9298'), glaze: RED_GLAZE, rim: paint('#9a9c98'), rails: paint('#4a4f50'), slats: [11, 0.17], onCab: flatCooler,
     posts: [[46.6, -3, 28.1, 0.55], [56.4, -0.3, 27.9, 0.6], [58.5, 0, 28.5, 0.55], [63.6, 0, 29.2, 0.6], [67.4, 0, 27.7, 0.6]],
     wire: [[34, 27.5, 0], [46.6, 28.25, -3], [58.5, 28.65, 0], [63.6, 29.35, 0], [67.4, 27.85, 0], [87.2, 27.5, 0]],
     bushing: false, arms: { ahead: 1.55, lower: 10.4, upper: 12.58, knee: 1.4, strips: 1.85 },
   },
   taiyuan: {
-    upper: '#b7c2c7', green: '#3a7f6a', white: '#e9e9e2', ridge: '#79b19c', groove: '#1f5546', depot: ['太局', '太段'], letters: 0.95,
+    upper: '#b7c2c7', green: '#3a7f6a', white: '#e9e9e2', ridge: '#79b19c', groove: '#1f5546', letters: 0.95,
     ring: ['#e9e9e2', 10.1, 11.85, 0.52], plate: [7.7, 12.65, 13.4, 14.64], shield: [6.85, 1.42, 8.78, 0.5],
     number: (pen, livery, x, y, size) => plateNumber(pen, '1', digitsOf(livery), x, y, size * 1.12, size * 0.67, WHITE, 0.08),
-    warning: [7.42, 13.9, 1.05], label: '总风管', wipers: [[[-4.2, 21.9], [-4.1, 21.4], [-3.34, 17.4]], [[4.4, 22], [5.45, 20.3], [6.8, 17.6]]], sliding: false,
+    warning: [7.42, 13.9, 1.05], label: '总风管', sliding: false,
     roof: paint('#969da3'), glaze: paint('#5a5e61'), rim: paint('#eceae2'), rails: paint('#8f8574'), slats: [14, 0.08], onCab: tallCooler,
     posts: [[49, -3, 27.9, 0.4], [56.9, -0.4, 28.1, 0.72], [58.9, 0, 28.5, 0.58], [76.4, 0, 28.45, 0.74]],
     wire: [[34, 27.5, 0], [41, 28.45, 0], [58.9, 28.65, 0], [76.4, 28.6, 0], [84, 28.4, 0], [87.2, 27.5, 0]],
@@ -137,7 +134,10 @@ function side(pen: SidePen, livery: Livery, p: Look): void {
   }
   for (const x of [-31.7, -19, -6.33, 6.33, 19, 31.7]) pen.pane(L / 2 + x - 1.66, L / 2 + x + 1.66, 20.38, 21.62, 0.5, GASKET, 0.24);
   const way = pen.far ? -1 : 1;
-  p.depot.forEach((half, i) => pen.text(half, L / 2 + way * (i * 2 - 1) * p.letters * 1.82, 11.5, p.letters, p.white, undefined, 'hei'));
+  // its two halves are on either side of the badge of the railways
+  const depot = livery.depot ?? '';
+  const middle = Math.ceil(depot.length / 2);
+  [depot.slice(0, middle), depot.slice(middle)].forEach((half, i) => pen.text(half, L / 2 + way * (i * 2 - 1) * p.letters * 1.82, 11.5, p.letters, p.white, p.letters * 2.1, 'hei'));
   emblem(pen, L / 2, 11.48, p.letters * 0.62, p.white, p.green);
   pen.fill(L / 2 - 1.4, L / 2 + 1.4, 6.78, 8.42, p.white);
   pen.fill(L / 2 - 1.28, L / 2 + 1.28, 6.9, 8.3, RED);
@@ -164,10 +164,6 @@ function face(pen: FacePen, p: Look): void {
     ['电化', '区段', '严禁', '攀登'].forEach((words, i) => pen.text(words, s * out + (i % 2 ? 0.62 : -0.62), y + (i < 2 ? apart / 2 : -apart / 2), 0.46, p.white, undefined, 'hei'));
     pen.poly([[0.16, 0.42], [-0.2, -0.04], [0.02, -0.04], [-0.12, -0.42], [0.22, 0.08], [0, 0.08]].map(([a, b]) => [s * out + a, y + b]), p.white);
     pen.quiet(s * out - 0.35, s * out + 0.35, y - 0.5, y + 0.5);
-  }
-  for (const [hinge, from, to] of p.wipers) {
-    pen.line([hinge, from, to], 0.2, '#24292b');
-    pen.disc(hinge[0], hinge[1], 0.24, '#24292b');
   }
   pen.fill(-2.45, 2.45, 3.9, 6.2, '#2c3533');
   if (p.label) pen.text(p.label, 2.92, 5.1, 0.36, p.white, undefined, 'hei');
@@ -314,18 +310,17 @@ function bushing(kit: Assembly, p: Look): void {
   leaning(kit, aloft(67.9, 26.7, 0), 3.4, 1.25, 0.75, p.glaze);
 }
 
-function roof(kit: Assembly, p: Look): void {
+function roof(kit: Car, p: Look): void {
   const rim = brow(GUTTER, 0.32);
   kit.add(p.roof, slab([...rim, ...rim.map(([x, z]): [number, number] => [-x, -z])], GUTTER, GUTTER + 0.3));
   const arch: [number, number][] = [[9.6, 22.85], [8.05, 23.75], [6, 24.1], [0, 24.3]];
   kit.add(p.roof, prism([...arch, ...arch.slice(0, -1).reverse().map(([z, y]): [number, number] => [-z, y])], 12.4 - L / 2, L / 2 - 12.4));
   walkway(kit, p);
   roofGear(kit, p);
-  // the knees of both pantographs point to the middle of the engine, and the rear one is up
-  const folded = new Assembly();
-  pantograph(folded, SHOE - L / 2, DECK, 4.3, p.glaze, p.arms);
-  kit.include(folded, REAR);
-  pantograph(kit, SHOE - L / 2, DECK, 11.6, p.glaze, p.arms);
+  // the knees of both pantographs point to the middle of the engine, and the one further back is up
+  for (const end of [1, -1] as const) {
+    pantograph(kit, end > 0 ? 'ahead' : 'back', SHOE - L / 2, DECK, WIRE, 4.3, end < 0, p.glaze, p.arms);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -398,7 +393,7 @@ export function ss1(livery: Livery): Car {
   );
   const span = L / 2 - part;
   skin.wall([[span, 5.55, HALF], [span, GUTTER, HALF], [-span, GUTTER, HALF], [-span, 5.55, HALF]]);
-  const drawn = new FacePen(GIRTH, LOW, GUTTER, 24);
+  const drawn = new FacePen(GIRTH, LOW, GUTTER, 24, true);
   face(drawn, p);
   skin.fronts(drawn.canvas, frontSheet(L / 2, FRONT, plan, undefined, 0.3, true));
   marks(kit, livery, p);

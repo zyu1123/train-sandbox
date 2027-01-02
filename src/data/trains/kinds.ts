@@ -23,6 +23,16 @@ export interface Livery {
   run?: string;
   /** Car number painted on the sides, shared by the whole set. */
   number?: number;
+  /** The depot that its engine belongs to, as it is written on that. */
+  depot?: string;
+  /** The depot that its coaches belong to, which is not that of the engine. */
+  home?: string;
+  /** Of a single coach: how far its number is from that of the first one of its kind. */
+  nth?: number;
+  /** The stations on the boards of its coaches, and the number of the train in the timetable. */
+  from?: string;
+  to?: string;
+  service?: string;
   /** The most vehicles that trains in these colours had, where others of the type were longer. */
   most?: number;
   /** The lengths that they really had, where those were not the same for the whole type. */
@@ -57,6 +67,8 @@ export interface Unit {
   of?: { type: string; livery: string };
   /** It belongs to the second of two engines. */
   mate?: true;
+  /** How many others of its kind there are in front of it in the train, if it has a number of its own. */
+  nth?: number;
 }
 
 /** The countries whose trains there are, in the order that the train shed has them in. */
@@ -122,6 +134,10 @@ export const MANNER: Record<Family, Manner> = {
 export const mannerOf = ({ family, tilt }: TrainType): Manner =>
   tilt ? { ...MANNER[family], lean: -1.4 * tilt } : MANNER[family];
 
+/** What can be lit in a train, each by a switch of its own: the lamps at its ends, without which it is not in use and nobody is in its cab, the fire, which flickers, a lamp under the roof of the cab, those along the passage beside the diesel, those over the wheels and rods, and in its coaches the light of the passengers. */
+export const EXTRAS = ['lamps', 'fire', 'cab', 'hall', 'gear', 'saloon', 'folk'] as const;
+export type Extra = (typeof EXTRAS)[number];
+
 export interface TrainType {
   id: string;
   /** Somebody has brought it along. This is the type of ours that it runs and sounds like. */
@@ -134,17 +150,29 @@ export interface TrainType {
   scale: 148 | 150 | 160;
   /** A sentence or two for the card in the train shed. */
   about: string;
+  /** Its lamps are lanterns, which are there to be seen and throw hardly any light ahead. */
+  lanterns?: true;
+  /** Each of its tail lights is made up of many small ones, and shines so little round them that one can tell them apart. */
+  dots?: true;
+  /** Its coaches in which one can sit and look out, the best first. */
+  saloons?: readonly string[];
+  /** What its vehicles are called, by their models, where they are not all alike. */
+  names?: Readonly<Record<string, string>>;
+  /** Of an engine with cylinders between its frames: the middle of these works ahead of its own, and how high they are, for whoever wants to see it cut open there. */
+  works?: readonly [ahead: number, up: number];
   /** Gap between coupled vehicles. */
   gap: number;
   /** Degrees that the bodies tip into a curve by themselves, on trains built to do so. */
   tilt?: number;
-  /** How many vehicles a train may have; `usual` is what it starts with, `step` how many of them cannot be parted, and `runs` are the lengths of the real ones. */
-  cars: { min: number; max: number; usual: number; step?: number; runs?: readonly Run[] };
+  /** How many vehicles a train may have; `usual` is what it starts with, `step` how many of them cannot be parted, `runs` are the lengths of the real ones, and `engine` how many at the front are the engine and its tender, where only the coaches behind are counted aloud. */
+  cars: { min: number; max: number; usual: number; step?: number; runs?: readonly Run[]; engine?: number };
   liveries: Livery[];
   /** Of a train whose wagons or coaches can be chosen: what there is to choose from. */
   goods?: Goods;
   /** The vehicles of a train of `count`, front first. Behind an engine they are those of a load, if one is given. */
   units(count: number, load?: readonly string[]): Unit[];
+  /** Which of these its engine has. */
+  extras?: readonly Extra[];
   /** What it can be coupled to, if the real one ever was. */
   couples?: Coupling;
   /** Of trains that two engines pulled at times: how many vehicles one of them is, and the gap that two of them leave between them. */

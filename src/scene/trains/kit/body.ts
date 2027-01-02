@@ -4,7 +4,8 @@ import type { Paint } from '../../drawing/ink';
 import { SKIN, grid, madeUp } from '../../drawing/makeup';
 import { Car } from './car';
 import { M } from './materials';
-import { FacePen, SidePen, bothSides } from './pen';
+import { FacePen, SidePen, bothSides, numbered } from './pen';
+import { type Outline, cutOut } from './solids';
 
 /** A cross-section: straight sides, perhaps drawn in towards the bottom, under an arched roof. */
 export interface Shape {
@@ -184,14 +185,42 @@ function endGeometry(s: Shape, length: number, front: Front | undefined): THREE.
   return madeUp(g, { nets: [grid(0, rows.length - 1, across)], play: SKIN });
 }
 
+/** A side with openings in it, which has to be upright and flat. What is drawn on it goes on as on any other. */
+const openWall = (s: Shape, length: number, side: 1 | -1, openings: Outline[]): THREE.BufferGeometry => wallPiece(s, length, side, [0, s.half], [length, s.half], openings);
+
+/** A piece of such a side, from one distance from the rear to another, and how far out it is at either end of it. */
+export function wallPiece(s: Shape, length: number, side: 1 | -1, [x0, z0]: readonly [number, number], [x1, z1]: readonly [number, number], openings: Outline[] = []): THREE.BufferGeometry {
+  const points = (line: Outline): THREE.Vector2[] => line.map(([x, y]) => new THREE.Vector2(x - length / 2, y));
+  const shape = new THREE.Shape(points([[x0, s.bottom], [x1, s.bottom], [x1, s.gutter], [x0, s.gutter]]));
+  shape.holes.push(...openings.map((line) => new THREE.Path(points(line))));
+  const g = new THREE.ShapeGeometry(shape);
+  const { position, normal, uv } = g.attributes;
+  const [long, back] = [x1 - x0, z0 - z1];
+  const whole = Math.hypot(long, back);
+  for (let i = 0; i < position.count; i++) {
+    const u = position.getX(i) / length + 0.5;
+    uv.setXY(i, side > 0 ? u : 1 - u, (position.getY(i) - s.bottom) / (s.gutter - s.bottom));
+    position.setZ(i, side * (z0 - (back * (u * length - x0)) / long));
+    normal.setXYZ(i, back / whole, 0, (side * long) / whole);
+  }
+  if (side < 0) g.setIndex([...g.index!.array].reverse());
+  return g;
+}
+
 export interface CarPlan {
   length: number;
   shape: Shape;
+  /** Openings in both sides that one can look through, as distances from the rear. */
+  openings?: Outline[];
+  /** One in both ends, which are flat then: how far to the side, and how high. */
+  through?: Outline;
   side(pen: SidePen): void;
   /** The driving end. Without it both ends are plain. */
   face?(pen: FacePen): void;
   /** How that end leans and curves. Without it, it is flat. */
   front?: Front;
+  /** It is an engine, and the light in its cab is seen through the windows of that end. */
+  cab?: boolean;
   /** There is a cab at the rear as well. */
   bothEnds?: boolean;
   end(pen: FacePen): void;
@@ -212,20 +241,25 @@ export function buildCar(plan: CarPlan): Car {
   const front = plan.face && plan.front;
   const rear = plan.bothEnds ? front : undefined;
   const kit = new Car();
-  bothSides(length, shape.bottom, shape.gutter, px, (pen) => plan.side(pen)).forEach((drawing, i) => {
-    kit.paste(drawing, wallGeometry(shape, length, i ? -1 : 1, front, rear));
+  const out = (y: number): number => readAt(wall(shape).map(([z, at]) => [at, z] as const), y);
+  bothSides(length, shape.bottom, shape.gutter, px, (pen) => {
+    plan.side(pen);
+    numbered(kit, pen, -length / 2, (y) => (pen.far ? -out(y) : out(y)));
+  }).forEach((drawing, i) => {
+    kit.paste(drawing, plan.openings ? openWall(shape, length, i ? -1 : 1, plan.openings) : wallGeometry(shape, length, i ? -1 : 1, front, rear));
   });
 
   const wide = Math.max(...wall(shape).map(([z]) => z));
-  const drawn = (draw: (pen: FacePen) => void): HTMLCanvasElement => {
-    const pen = new FacePen(wide, shape.bottom, crown(shape), 24);
+  const drawn = (draw: (pen: FacePen) => void, cab?: boolean): HTMLCanvasElement => {
+    const pen = new FacePen(wide, shape.bottom, crown(shape), 24, cab);
     draw(pen);
     return pen.canvas;
   };
-  const face = plan.face && drawn(plan.face);
+  const face = plan.face && drawn(plan.face, plan.cab);
   const plain = face && plan.bothEnds ? face : drawn(plan.end);
-  kit.paste(face ?? plain, endGeometry(shape, length, front));
-  kit.paste(plain, endGeometry(shape, length, rear).rotateY(Math.PI));
+  const opened = (end: THREE.BufferGeometry): THREE.BufferGeometry => (plan.through ? cutOut(end, plan.through, (_, y, z) => [z, y], () => true) : end);
+  kit.paste(face ?? plain, opened(endGeometry(shape, length, front)));
+  kit.paste(plain, opened(endGeometry(shape, length, rear).rotateY(Math.PI)));
 
   const nose = (y: number, z = 0): number => length / 2 - setback(shape, front, y, z);
   kit.add(

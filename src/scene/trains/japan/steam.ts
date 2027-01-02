@@ -400,7 +400,7 @@ export function c62(livery: Livery): THREE.Group {
     kit.paste(drawing, wall);
   });
   kit.add(IRON, box(13.3, 10.6, 18.6, (front + back) / 2, 17.5, 0), box(5, 2, 18.6, -43.4, 11.9, 0));
-  for (const z of [-7.9, 7.9]) kit.add(M.grille, box(0.2, 3.2, 1.7, front + 0.05, 19.8, z));
+  for (const z of [-7.9, 7.9]) kit.add(M.grille, new THREE.PlaneGeometry(1.7, 3.2).rotateY(Math.PI / 2).translate(front + 0.15, 19.8, z)); // whoever is inside looks through it
   const roof = Array.from({ length: 17 }, (_, i): [number, number] => {
     const z = 9.75 * Math.cos((Math.PI * i) / 16);
     return [z, 22.75 + 2.8 * Math.sqrt(Math.max(1 - (z / 9.8) ** 2, 0))];

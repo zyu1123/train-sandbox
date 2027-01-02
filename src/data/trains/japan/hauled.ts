@@ -1,5 +1,6 @@
-import { MOST_WAGONS, type Ranked, hauling } from '../goods';
+import { MOST_WAGONS, hauling } from '../goods';
 import { type TrainType, type Unit, turnRound } from '../kinds';
+import { all, withJapanCoaches } from './coaches';
 import { BOXES_FIRST, JAPAN_WAGONS, MIXED_FIRST } from './wagons';
 
 /** `count` vehicles of one shape, the last of them another model with its closed end behind. */
@@ -8,23 +9,6 @@ export function rake(count: number, shape: Omit<Unit, 'model'>, middle: (i: numb
     i === count - 1 ? turnRound({ ...shape, model: last }) : { ...shape, model: middle(i) },
   );
 }
-
-/** The coaches of a blue train. */
-const blue = (model: string): Unit => {
-  const of = (length: number, inset: number): Unit => ({ model, length, width: 19.33, insets: [inset, inset] });
-  if (model.startsWith('power')) return of(130, 18);
-  return model === 'diner' ? of(133.3, 20) : of(138.7, 19.7);
-};
-
-/** The `count` coaches that matter most, in the order that they run in. The last one closes the train. */
-const formation = (count: number, coaches: readonly Ranked[]): Unit[] => {
-  const units = coaches.filter(([, rank]) => rank <= count).map(([model]) => blue(model));
-  return units.map((unit, i) => (i === units.length - 1 ? turnRound(unit) : unit));
-};
-
-/** A coach of the old kind, and the observation car that closes the best of the expresses. */
-const COACH = { length: 130, width: 18.7, insets: [18.3, 18.3] } as const;
-const OBSERVATION = turnRound({ model: 'observation', length: 128, width: 18.7, insets: [22.2, 18.1] });
 
 /** C62 with its tender. */
 const C62: Unit[] = [
@@ -53,11 +37,10 @@ export const HAULED: TrainType[] = [
       { id: 'brown', name: '葡萄色客车', body: '#5d4334', number: 200 },
       { id: 'blue', name: '蓝色客车', body: '#2c4a72', number: 498 },
     ],
-    units: (count) => [
+    ...withJapanCoaches([
       { model: 'engine', length: 81.5, width: 18.5, insets: [25.2, 25.2], trucks: [6.3, 68.4] },
       { model: 'tender', length: 48, width: 18, insets: [11.4, 11.4] },
-      ...rake(count - 2, COACH, () => 'coach', 'coach-tail'),
-    ],
+    ], 2.4, { 葡萄色客车: all('brown-oha35'), 蓝色客车: all('navy-oha35') }, { blue: '蓝色客车' }),
     pairs: { engine: 2, gap: 2.4 },
   },
   {
@@ -71,7 +54,7 @@ export const HAULED: TrainType[] = [
     gap: 2.4,
     cars: { min: 2, max: 14, usual: 6 },
     liveries: [{ id: 'niseko', name: '急行“ニセコ”', body: '#2c4a72', number: 2 }],
-    units: (count) => [...C62, ...rake(count - 2, COACH, () => 'coach', 'coach-tail')],
+    ...withJapanCoaches(C62, 2.4, { 图定编组: all('navy-suha45') }),
     // number 3 used to help number 2 across the mountains between Oshamambe and Otaru
     pairs: { engine: 2, gap: 0.45 },
     ends: C62_ENDS,
@@ -87,7 +70,7 @@ export const HAULED: TrainType[] = [
     gap: 2.4,
     cars: { min: 2, max: 15, usual: 6, runs: [{ cars: 15, note: '五十年代，机车后面 13 节' }] },
     liveries: [{ id: 'tsubame', name: '特急“つばめ”', body: '#5d4334', number: 17 }],
-    units: (count) => [...C62, ...(count > 2 ? [...Array.from({ length: count - 3 }, () => ({ model: 'coach', ...COACH })), OBSERVATION] : [])],
+    ...withJapanCoaches(C62, 2.4, { 图定编组: [...Array.from({ length: 12 }, (_, i) => ['brown-suha44', i + 2] as const), ['brown-observation', 1]] }),
     ends: C62_ENDS,
   },
   {
@@ -101,10 +84,9 @@ export const HAULED: TrainType[] = [
     gap: 3.6,
     cars: { min: 1, max: 15, usual: 5, runs: [{ cars: 15, note: '“はやぶさ”，连电源车 14 节' }] },
     liveries: [{ id: 'blue', name: '特急色', body: '#2b559c', number: 501 }],
-    units: (count) => [
+    ...withJapanCoaches([
       { model: 'engine', length: 102.7, width: 18.7, insets: [17, 17], trucks: [51.35] },
-      ...formation(count - 1, [['power', 2], ...Array.from({ length: 12 }, (_, i): Ranked => ['sleeper', i + 3]), ['sleeper-tail', 1]]),
-    ],
+    ], 3.6, { 图定编组: [['blue-power', 2], ...all('blue-sleeper', 13).map(([model, rank]) => [model, rank === 1 ? 1 : rank + 1] as const)] }),
   },
   {
     id: 'ef210',
@@ -130,10 +112,9 @@ export const HAULED: TrainType[] = [
     gap: 3.6,
     cars: { min: 1, max: 11, usual: 6, runs: [{ cars: 11, note: '连电源车 10 节' }] },
     liveries: [{ id: 'twilight', name: 'トワイライトエクスプレス', body: '#2f5140', number: 103 }],
-    units: (count) => [
+    ...withJapanCoaches([
       { model: 'engine', length: 118.7, width: 19.33, insets: [20.35, 20.35], trucks: [59.35] },
-      ...formation(count - 1, [['power', 2], ['guard', 7], ['twin', 5], ['twin', 8], ['twin', 9], ['twin', 10], ['salon', 3], ['diner', 4], ['suite', 6], ['suite-tail', 1]]),
-    ],
+    ], 3.6, { 图定编组: [['twilight-power', 2], ['twilight-guard', 7], ['twilight-twin', 5], ['twilight-twin', 8], ['twilight-twin', 9], ['twilight-twin', 10], ['twilight-salon', 3], ['twilight-diner', 4], ['twilight-suite', 6], ['twilight-suite', 1]] }),
   },
   {
     id: 'dd51',
@@ -158,14 +139,13 @@ export const HAULED: TrainType[] = [
     scale: 150,
     about: '青函隧道开通那天诞生的卧铺特急，从上野直达札幌。过了函馆，由两台涂成同样蓝色的 DD51 重联牵引，往北跑完最后一段。',
     gap: 3.6,
-    cars: { min: 4, max: 14, usual: 7, runs: [{ cars: 14, note: '连电源车 12 节' }] },
+    cars: { min: 2, max: 14, usual: 7, runs: [{ cars: 14, note: '连电源车 12 节' }] },
     liveries: [{ id: 'hokutosei', name: '北斗星色', body: '#2a5ca6', number: 1137 }],
-    units: (count) => [
+    ...withJapanCoaches([
       { ...DD51, gap: 5.6 },
       { ...DD51, model: 'second' },
-      ...formation(count - 2, [
-        ['power-500', 2], ['sleeper', 5], ['sleeper', 7], ['sleeper', 9], ['sleeper', 11], ['diner', 3], ['lobby', 4], ['sleeper', 6], ['sleeper', 8], ['sleeper', 10], ['sleeper', 12], ['sleeper-tail', 1],
-      ]),
-    ],
+    ], 5.6, { 图定编组: [
+      ['hokutosei-power-500', 2], ['hokutosei-sleeper', 5], ['hokutosei-sleeper', 7], ['hokutosei-sleeper', 9], ['hokutosei-sleeper', 11], ['hokutosei-diner', 3], ['hokutosei-lobby', 4], ['hokutosei-sleeper', 6], ['hokutosei-sleeper', 8], ['hokutosei-sleeper', 10], ['hokutosei-sleeper', 12], ['hokutosei-sleeper', 1],
+    ] }),
   },
 ];

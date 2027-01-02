@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { TRAINS, type TrainType, driveOf, plainModel } from '.';
 import { CHINESE_DRIVES } from './china/drives';
+import { EUROPEAN_DRIVES } from './europe/drives';
 import { JAPANESE_DRIVES } from './japan/drives';
 import { WESTERN_DRIVES } from './west/drives';
 
 describe('what makes the trains go', () => {
   it('is known of every type, and of none that there is not', () => {
-    expect([JAPANESE_DRIVES, CHINESE_DRIVES, WESTERN_DRIVES].flatMap(Object.keys).sort()).toEqual(TRAINS.map(({ id }) => id).sort());
+    expect([JAPANESE_DRIVES, CHINESE_DRIVES, WESTERN_DRIVES, EUROPEAN_DRIVES].flatMap(Object.keys).sort()).toEqual(TRAINS.map(({ id }) => id).sort());
     for (const type of TRAINS) {
       const { motors, diesel, steam } = driveOf(type);
       expect(motors ?? diesel ?? steam, type.id).toBeTruthy();

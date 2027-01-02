@@ -63,7 +63,7 @@ const ASIDE = 10;
 export function useWagonPortrait(id: string, livery: string, model: string, view: WagonPose): string | null {
   const type = trainType(id);
   const wagon = type.goods && wagonOf(type.goods, model);
-  return usePicture(`${wagon ? id : `${id}:${livery}`}:${model}:${view}`, () => {
+  return usePicture(`${wagon && !type.goods?.coaches ? id : `${id}:${livery}`}:${model}:${view}`, () => {
     const units = wagon ? [{ model, ...wagon.shape }] : [...(type.goods?.engine ?? type.units(type.cars.min))];
     const span = consistLength(units, type.gap);
     const size = view === 'shelf' ? ([264, 116] as const) : ([Math.round(span * RAKE.scale) + ASIDE, RAKE.high] as const);
@@ -95,10 +95,10 @@ export function useOwnPortrait(id: string, livery: string, role: Role): string |
 }
 
 function* sit(type: TrainType, units: Unit[], livery: string, span: number, from: THREE.Vector3): Generator<Pause, Sitting> {
-  yield* prepare(type, units, livery);
+  yield* prepare(type, units, { livery });
 
   const placed = placeTrain(topo, {}, FRONT, consistLength(units, type.gap));
-  const train = new TrainModel(type, units, livery);
+  const train = new TrainModel(type, units, { livery });
   if (placed) train.place(carPoses(topo, placed.train, units, type.gap));
   train.light(1);
   const model = new THREE.Group().add(train.group);

@@ -1,4 +1,4 @@
-import { SidePen } from './pen';
+import { SidePen, numbered } from './pen';
 import { loft } from './solids';
 import type { Half } from './wagon';
 
@@ -46,6 +46,10 @@ export function halfBarrel(half: Half, barrel: Barrel, draw: (pen: SidePen, on: 
   const [u0, u1] = [from - deep, to + deep];
   const pen = new SidePen(u1 - u0, low, high, false, 16);
   draw(pen, (u) => u - u0);
+  numbered(half, pen, half.x(u0), (y) => {
+    const middle = barrel.at((from + to) / 2);
+    return Math.sqrt(middle.r ** 2 - Math.max(Math.abs(y - middle.y) - 0.6, 0) ** 2);
+  });
   const rows: number[] = [];
   for (let i = 0; i <= 8; i++) rows.push(from - deep * Math.cos((Math.PI / 2) * (i / 8)));
   for (let i = 1; i <= steps; i++) rows.push(from + ((to - from) * i) / steps);

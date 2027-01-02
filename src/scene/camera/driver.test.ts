@@ -34,7 +34,7 @@ function aboard(type: string, cars: number, wide = WINDOWS[0]) {
     const { spec } = chosenTrain(useStore.getState())!;
     const units = unitsOf(spec);
     const poses = carPoses(useStore.getState().topo, moving(id).at, units, trainType(type).gap);
-    running.set(id, { spec, units, poses, leans: leans ?? units.map(() => 0), travelled: 0, axles: [] });
+    running.set(id, { spec, units, poses, leans: leans ?? units.map(() => 0), travelled: 0, axles: [], model: { bodyOf: () => new THREE.Object3D(), enter: () => undefined } });
     return { units, poses };
   };
   /** Looks for so long, and tells whether the picture would go on changing. */

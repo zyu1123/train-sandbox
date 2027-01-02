@@ -1,4 +1,4 @@
-import { type Face, letter, sheet } from '../../drawing/build';
+import { type Assembly, type Face, type Figures, letter, sheet } from '../../drawing/build';
 
 type Fill = string | CanvasGradient;
 
@@ -20,6 +20,32 @@ class Pen {
     const made = sheet(width, high - low, pxPerMm);
     this.canvas = made.canvas;
     this.ctx = made.ctx;
+  }
+
+  /** Is there a room behind the windows that are drawn with it, in which there may be light? */
+  protected readonly hasRooms: boolean = false;
+  /** So many windows have been drawn. */
+  private windows = 0;
+
+  /**
+   * Make a hole in the paint where the glass is that has just been drawn. How
+   * much is left tells the card that this is glass, and how bright it is in
+   * there: see `uCabin` in drawing/ink.ts.
+   */
+  lit(bright = 0.6 + 0.4 * (((this.windows++ * 7) % 11) / 10)): void {
+    if (!this.hasRooms) return;
+    this.ctx.save();
+    this.ctx.globalCompositeOperation = 'destination-out';
+    this.ctx.fillStyle = `rgba(0, 0, 0, ${(0.6 + 0.2 * bright).toFixed(3)})`;
+    this.ctx.fill();
+    this.ctx.restore();
+  }
+
+  /** The same for glass of any shape that has been painted over since, by what is mirrored in it. */
+  shineThrough(points: ReadonlyArray<readonly [number, number]>, bright?: number): void {
+    this.trace(points);
+    this.ctx.closePath();
+    this.lit(bright);
   }
 
   /** Where a distance along the sheet falls on the canvas. */
@@ -73,6 +99,13 @@ class Pen {
     letter(this.ctx, text, this.at(x), y - this.low, size, color, maxWidth, face);
   }
 
+  /** The numbers that are to be written, where they are along the sheet and how high. */
+  readonly numbers: (Omit<Figures, 'at' | 'way'> & { x: number; y: number })[] = [];
+  /** A number that is another one on every vehicle. It is not drawn, but laid on top: see figures.ts. */
+  number(text: string, x: number, y: number, size: number, color: string, max?: number, part?: readonly [from: number, to: number]): void {
+    this.numbers.push({ text, x, y, size, color, max, part });
+  }
+
   /** Keep the pen off a patch: thin markings on it stay paint, and are not outlined. */
   quiet(x0: number, x1: number, y0: number, y1: number): void {
     this.ctx.save();
@@ -95,27 +128,24 @@ class Pen {
     return g;
   }
 
-  /** Where there is a lamp behind the glass at night: the least bit of it is taken away again, which nobody can see. */
-  protected lamplit(glass: () => void): void {
-    glass();
-    const { ctx } = this;
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.0157)';
-    ctx.fill();
-    ctx.restore();
-  }
-
   /** A window: glass inside a frame `rim` wide. */
   pane(x0: number, x1: number, y0: number, y1: number, r = 0.5, frame = GASKET, rim = 0.15): void {
     if (rim) this.round(x0 - rim, x1 + rim, y0 - rim, y1 + rim, r + rim, frame);
-    this.lamplit(() => this.round(x0, x1, y0, y1, r, this.glassFill(y0, y1)));
+    this.round(x0, x1, y0, y1, r, this.glassFill(y0, y1));
+    this.lit();
+  }
+
+  /** White glass, which glows a little less than clear glass. */
+  milky(x0: number, x1: number, y0: number, y1: number, r: number, color: string): void {
+    this.round(x0, x1, y0, y1, r, color);
+    this.lit(0.8);
   }
 
   /** A window of any shape in a thin frame. */
   glazed(points: ReadonlyArray<readonly [number, number]>, frame = GASKET, rim = 0.16): void {
     const heights = points.map(([, y]) => y);
-    this.lamplit(() => this.poly(points, this.glassFill(Math.min(...heights), Math.max(...heights))));
+    this.poly(points, this.glassFill(Math.min(...heights), Math.max(...heights)));
+    this.lit();
     this.line([...points, points[0], points[1]], rim, frame);
   }
 
@@ -125,7 +155,8 @@ class Pen {
     this.fill(x0 - 0.3, x0 + total + 0.3, y0 - 0.3, y1 + 0.3, frame);
     for (let i = 0; i < count; i++) {
       const a = x0 + i * (each + post);
-      this.lamplit(() => this.round(a, a + each, y0, y1, 0, this.glassFill(y0, y1)));
+      this.round(a, a + each, y0, y1, 0, this.glassFill(y0, y1));
+      this.lit();
       this.fill(a, a + each, (y0 + y1) / 2 - 0.14, (y0 + y1) / 2 + 0.14, frame);
     }
   }
@@ -165,6 +196,8 @@ class Pen {
 
 /** The side of a vehicle. Distances run from its rear end to its front, on either side of it. */
 export class SidePen extends Pen {
+  protected override readonly hasRooms = true;
+
   constructor(
     length: number,
     low: number,
@@ -188,17 +221,13 @@ export class SidePen extends Pen {
 
 /** An end of a vehicle as seen from in front. Distances are from the middle, positive to the viewer's right. */
 export class FacePen extends Pen {
-  constructor(half: number, low: number, high: number, pxPerMm: number) {
+  /** With a cab behind it there may be light behind its windows. */
+  constructor(half: number, low: number, high: number, pxPerMm: number, protected override readonly hasRooms = false) {
     super(half * 2, low, high, pxPerMm);
   }
 
   protected override at(x: number): number {
     return x + this.width / 2;
-  }
-
-  // whoever drives a train has it dark round about, or there would be nothing to be seen of the line
-  protected override lamplit(glass: () => void): void {
-    glass();
   }
 }
 
@@ -240,4 +269,15 @@ export function plainEnd(pen: FacePen, body: string, windows = true): void {
   pen.pane(-1.8, 1.8, pen.low + 7.8, pen.low + 12.4, 0.2, SASH, 0.15);
   if (!windows) return;
   for (const x of [-6.6, 3.8]) pen.pane(x, x + 2.8, pen.low + 7.4, pen.low + 12.8, 0.2, SASH, 0.2);
+}
+
+/** How far in front of a wall its number is. */
+const OVER = 0.03;
+/** Have the numbers on a vehicle that somebody wanted on its side, which begins at `x0` and is at `z` at some height. */
+export function numbered(kit: Assembly, { numbers }: SidePen, x0: number, z: (y: number) => number): void {
+  for (const { x, y, ...one } of numbers) {
+    const out = z(y);
+    const way = out < 0 ? -1 : 1;
+    kit.figures.push({ ...one, at: [x0 + x, y, out + way * OVER], way });
+  }
 }

@@ -112,7 +112,7 @@ const wideAt = (y: number): number => HALF - (Math.max(y - WALL, 0) * (HALF - FL
 
 const at: Place = (d, y, a) => [L / 2 - d, y, a];
 
-function side(pen: SidePen, number: string, half: 'A' | 'B'): void {
+function side(pen: SidePen, number: string, depot: string, half: 'A' | 'B'): void {
   const span = (d0: number, d1: number): [number, number] => [L - d1, L - d0];
   /** Where something begins for its reader: the two sides have their fronts at different hands. */
   const from = (left: number, right: number): number => (pen.far ? left : L - right);
@@ -130,14 +130,14 @@ function side(pen: SidePen, number: string, half: 'A' | 'B'): void {
   hexie(pen, '谐', sign + 9.2, sign + 17.1, 12.5, 17.6, RED);
   numbered(pen, { digits: `1${number}`, letters: [sign + 17.55, sign + 20.2, 1.65], d: [sign + 20.6, sign + 21.2, 0.85], number: [sign + 21.9, sign + 32.6, 2.55] }, 12.5, '#94525a');
   pen.quiet(...(pen.far ? [L - sign - 32.4, L - sign] : [sign, sign + 32.4]) as [number, number], 12.4, 17.7);
-  cabSide(pen, number, half, span, from(5.29, 10.05));
+  cabSide(pen, number, depot, half, span, from(5.29, 10.05));
   sill(pen, span);
 }
 
 type Span = (d0: number, d1: number) => [number, number];
 
 /** The driver's window, the door behind it, and what is written there. */
-function cabSide(pen: SidePen, number: string, half: 'A' | 'B', span: Span, sign: number): void {
+function cabSide(pen: SidePen, number: string, depot: string, half: 'A' | 'B', span: Span, sign: number): void {
   pen.round(...span(6.68, 10.68), 17.5, 21.38, 0.65, '#36342f');
   pen.pane(...span(7.02, 10.36), 17.85, 21.1, 0.45, GASKET, 0);
   pen.line([[11.55, 10.6], [11.55, 21.4], [11.8, 21.6], [15.3, 21.6], [15.65, 21.2], [15.65, 10.6], [11.55, 10.6]].map(([d, y]): [number, number] => [L - d, y]), 0.12, shade(BLUE, 0.45));
@@ -149,7 +149,7 @@ function cabSide(pen: SidePen, number: string, half: 'A' | 'B', span: Span, sign
   numbered(pen, { digits: `1${number}`, letters: [sign, sign + 1.16, 0.72], d: [sign + 1.18, sign + 1.48, 0.42], number: [sign + 1.72, sign + 4.32, 0.8] }, 16.05, RED);
   const last = sign + 4.6;
   pen.text(half, pen.far ? L - last : last, 16.27, 0.68, RED, 0.34, 'song');
-  pen.text('太局湖段', L - 7.88, 14.2, 1.08, RED, 4.18, 'song');
+  pen.text(depot, L - 7.88, 14.2, 1.08, RED, 4.18, 'song');
 }
 
 /** The grey sill: holes to lift it by, a step let into it, its power and small notices. */
@@ -221,11 +221,11 @@ function slope(pen: FacePen, X: (d: number) => number, panels: Panel[]): void {
 }
 
 /** The body: walls, corners, face, slopes and roof, and the frame at the end where the other half begins. */
-function shell(kit: Car, number: string, half: 'A' | 'B'): void {
+function shell(kit: Car, number: string, depot: string, half: 'A' | 'B'): void {
   const outline = [[END, WALL], [END, FOOT], [12.2, FOOT], [12.2, LOW], [FOLD, LOW], [FOLD, WALL]].map(([d, y]): [number, number] => [L / 2 - d, y]);
   const middle = (FOLD + END) / 2;
   const high = Math.hypot(TOP - WALL, HALF - FLAT);
-  const sides = bothSides(L, LOW, TOP, 14, (pen) => side(pen, number, half));
+  const sides = bothSides(L, LOW, TOP, 14, (pen) => side(pen, number, depot, half));
   ([1, -1] as const).forEach((s, i) => {
     const on = onSide(L, LOW, TOP, s);
     /** A row of points from the outside inwards, put in the order that a loft wants. */
@@ -238,7 +238,7 @@ function shell(kit: Car, number: string, half: 'A' | 'B'): void {
     const rows = [END, FOLD].map((d) => row([at(d, WALL, s * HALF), at(d, TOP, s * FLAT)]));
     kit.paste(pen.canvas, papered(loft(rows), (x, y) => [0.5 + (s * (x - L / 2 + middle)) / (END - FOLD), (y - WALL) / (TOP - WALL)]));
   });
-  const pen = new FacePen(FACE, CHIN, TOP, 28);
+  const pen = new FacePen(FACE, CHIN, TOP, 28, true);
   face(pen, number);
   kit.paste(pen.canvas, papered(faceOf(EDGES.filter(([y]) => y >= CHIN), L), onFace(FACE, CHIN, TOP, 1)));
   const plate = (coat: Paint, d0: number, d1: number, y = TOP): void => {
@@ -259,14 +259,13 @@ function shell(kit: Car, number: string, half: 'A' | 'B'): void {
   kit.add(M.bellows, box(2.6, 15.8, 12.4, -L / 2 - 0.9, 15.6, 0));
 }
 
-/** The lamps, wipers and rails on the face, and the camera beside the badge. */
+/** The lamps and rails on the face, and the camera beside the badge. */
 function front(kit: Car): void {
   const tilt = 0.62;
   for (const s of [-1, 1]) {
     kit.lens('head', rod(0.48, 0.3, 'x', 0, 0, 0, 20).rotateZ(tilt).translate(...at(3.92, 23.5, s * 0.7)));
     kit.lamp('head', 0.5, ...at(0.22, 11.25, s * 5.7)).lamp('tail', 0.5, ...at(0.22, 11.25, s * 4.34));
     kit.add(M.grille, rod(0.32, 0.5, 'x', ...at(0.15, 15.5, s * 3.62), 12));
-    kit.add(RAIL, bar(at(0.05, 15.5, s * 3.62), at(1.4, 19.24, s * 0.6), 0.24), bar(at(0.5, 17, s * 0.56), at(2.45, 21.4, s * 0.52), 0.17));
     kit.add(RAIL, ...pipe([at(0, 15.5, s * 3.62), at(-0.15, 15.45, s * 4.4), at(-0.15, 15.06, s * 5.13)], 0.2));
     kit.add(GRIP, ...pipe([at(2.35, 16.85, s * 8.15), at(1.95, 16.65, s * 8.35), at(1.34, 14.1, s * 8.37), at(1.75, 10.6, s * 8.4), at(2.05, 10.15, s * 8.1)], 0.2));
   }
@@ -354,11 +353,12 @@ function cooler(kit: Car): void {
   kit.paste(pen.canvas, papered(loft([75.4, 65.7].map((d) => [at(d, 28.85, -7.39), at(d, 25.85, -6.84)])), (x, y) => [(L / 2 - x - 65.7) / 9.7, (y - 25.85) / 3]));
 }
 
-const FOLDED: Arm = { shaft: [79.9, 28.55], knee: [71, 28.95], head: [85.6, 29.7], half: 6.1 };
-const RAISED: Arm = { shaft: [79.9, 28.55], knee: [72.2, 33.3], head: [86.2, 35.4], half: 6.1 };
+/** How high its head is when it is down. */
+const FOLDED = 29.7;
+const RAISED: Arm = { shaft: [79.9, 28.55], knee: [72.53, 33.8], head: [86.2, 37.5], half: 6.1 };
 
 /** The pantograph on its red frame with three insulators, and the bellows that lifts it. */
-function pantograph(kit: Car, raised: boolean): void {
+function pantograph(kit: Car, half: 'A' | 'B'): void {
   const feet: [number, number][] = [[78.3, 0], [88.4, 4.8], [88.8, -4.2]];
   for (const [d, a] of [...feet, [93.4, 2.4]]) kit.add(GLAZE, ...ribbed(L / 2 - d, TOP, 27.4, a, 0.85, 5));
   feet.forEach(([d, a], i) => {
@@ -368,7 +368,7 @@ function pantograph(kit: Car, raised: boolean): void {
   kit.add(FRAME, bar(at(88.4, 27.65, 2.4), at(94.8, 27.55, 2.4), 0.4), box(3.4, 0.7, 2.6, ...at(80.3, 28, 0)));
   kit.add(CAGE, rod(0.95, 4.2, 'x', ...at(92.7, 28.6, 2.4), 16));
   kit.add(GEAR, rod(0.6, 4.7, 'x', ...at(92.7, 28.6, 2.4), 12), bar(at(90.4, 28.5, 2.4), at(80.6, 28.2, 0.8), 0.22));
-  singleArm(kit, at, raised ? RAISED : FOLDED);
+  singleArm(kit, half === 'B' ? 'ahead' : 'back', at, RAISED, FOLDED);
 }
 
 /** What carries the current behind the pantograph: the arrester, the breaker that lies across, and the bars between them and to the other half. */
@@ -537,17 +537,17 @@ function arm(kit: Car, d: number, s: number): void {
   kit.add(DUST, ...[-0.27, 0.27].map((dx) => stretched(cheek, x + dx - 0.05, x + dx + 0.05)), box(0.5, 2.1, 0.12, x, 5.75, s * 8.56), box(0.64, 0.1, 0.6, x, 4.72, s * 8.78));
 }
 
-/** The half that leads is A; B is the same turned round, and it is the one whose pantograph is raised. */
+/** The half that leads is A; B is the same turned round, and it is the one whose pantograph is raised on the way ahead. */
 export function hxd1(livery: Livery, half: 'A' | 'B'): Car {
   const kit = new Car();
-  shell(kit, String(livery.number).padStart(4, '0'), half);
+  shell(kit, String(livery.number).padStart(4, '0'), livery.depot ?? '', half);
   front(kit);
   under(kit);
   rails(kit);
   belly(kit);
   roofGear(kit);
   cooler(kit);
-  pantograph(kit, half === 'B');
+  pantograph(kit, half);
   current(kit);
   return kit;
 }

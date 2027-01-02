@@ -27,7 +27,7 @@ export function caboose(): Car {
     pen.fill(10.8 - from, 18.4 - from, 14.95, 18.7, body);
     emblem(pen, 14.8 - from, 17.5, 0.9, LETTERS);
     mark(pen, 'S', '13', 11.5 - from, 15.6, 1.2);
-    pen.text('9032334', 15.7 - from, 15.6, 1.2, LETTERS, 4.4, 'hei');
+    pen.number('9032334', 15.7 - from, 15.6, 1.2, LETTERS, 4.4);
     notes(pen, ['自重 17.5t', '换长 1.0'], 46 - from, 9.25, 0.5, 0.55);
   });
   for (const u of [from + 0.3, to - 0.3]) half.plate(coat, u - 0.3, u + 0.3, sole, eaves, wide - 0.2, wide + 0.2);

@@ -21,7 +21,7 @@ export const MODERN: TrainType[] = [
     about: '六轴的客运机车，额定功率 7200 千瓦。一身红漆，车迷叫它“番茄”。',
     gap: 5.9,
     cars: { min: 1, usual: 5, ...LONG_HAUL },
-    liveries: [{ id: 'red', name: '红色', body: '#a9242f', number: 250 }],
+    liveries: [{ id: 'red', name: '红色', body: '#a9242f', from: '北京', to: '哈尔滨', home: '哈局哈段', number: 250, depot: '京局京段' }],
     ...withCoaches([HXD3D], 5.9, 'green25'),
   },
   {
@@ -47,7 +47,7 @@ export const MODERN: TrainType[] = [
     about: '两节同样的四轴机车背靠背连成一台，持续功率 9600 千瓦。大秦铁路上两万吨的运煤列车，有两台就拉得动。',
     gap: 6.9,
     cars: { min: 2, max: 2 + MOST_WAGONS, usual: 7, runs: [{ cars: 107, note: '大秦线的万吨列车，机车后面 105 节 C80' }] },
-    liveries: [{ id: 'daqin', name: '太局湖段', body: '#33609c', number: 16 }],
+    liveries: [{ id: 'daqin', name: '太局湖段', body: '#33609c', number: 16, depot: '太局湖段' }],
     ...hauling([HXD1, turnRound({ ...HXD1, model: 'half-b' })], 2.3, CHINA_WAGONS, HEAVY),
     pairs: { engine: 2, gap: 5.75 },
   },

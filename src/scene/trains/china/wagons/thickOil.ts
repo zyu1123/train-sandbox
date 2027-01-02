@@ -24,7 +24,7 @@ export function thickOil(which: keyof typeof COATS): Car {
     pen.line([[0, 15.4], [pen.width, 15.4]], 0.12, shade(body, 0.75));
     emblem(pen, at(14.6), 19.6, 0.95, ink);
     mark(pen, letter, figures, at(16.2), 19.4, 1.7, ink);
-    pen.text(number, at(18.4), 17, 1.7, ink, 6.4, 'hei');
+    pen.number(number, at(18.4), 17, 1.7, ink, 6.4);
     pen.text(what, at(52.4), 19.2, 1.5, ink, undefined, 'hei');
     notes(pen, ['载重 60t', '自重 20.5t', '容积 60m³', '换长 1.1'], at(52.4), 16.6, 0.75, 1, ink);
   });
@@ -32,7 +32,8 @@ export function thickOil(which: keyof typeof COATS): Car {
   half.plate(frame, 0, L, 5.1, sill, hz - 0.5, hz);
   half.wall(L - 13, L - 5, 5.2, sill - 0.1, hz + 0.03, (pen) => {
     pen.fill(0, 8, 5, sill, '#5a554e');
-    pen.text(`${letter}${figures} ${number}`, 4, 6, 0.85, '#e9e4d6', 7.4, 'hei');
+    pen.text(`${letter}${figures}`, 2.3, 6, 0.85, '#e9e4d6', 2.4, 'hei');
+    pen.number(number, 5.3, 6, 0.85, '#e9e4d6', 3.2);
   });
   for (const u of [0.6, L - 3]) half.ladder(u, u + 2.2, 2.6, sill, hz, 2);
   // the straps that hold it down at both of its saddles, with the bolts that draw them tight

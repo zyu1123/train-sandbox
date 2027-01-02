@@ -6,7 +6,7 @@ import { LAID, SKIN, cells, fused, grid, madeUp } from '../../drawing/makeup';
 import { Car } from './car';
 import { M } from './materials';
 import { SidePen, bothSides } from './pen';
-import { type Outline, laidOn, prism } from './solids';
+import { type Outline, cutOut, laidOn, prism } from './solids';
 
 /** The section of a streamlined body at one distance back from its tip. */
 export interface Station {
@@ -185,9 +185,9 @@ export class Hull {
   }
 
   /** Something seen from above, such as a windscreen that lies back. Points are (d, a), with d back from the tip. */
-  onTop(outline: Outline): THREE.BufferGeometry {
-    const seen = outline.map(([d, a]) => [-a, -d] as const);
-    return this.lay(seen, undefined, (z, x) => [this.length / 2 + x, this.topAt(-x, z), z]);
+  onTop(outline: Outline, hole?: Outline): THREE.BufferGeometry {
+    const [seen, open] = [outline, hole].map((line) => line?.map(([d, a]) => [-a, -d] as const));
+    return this.lay(seen!, open, (z, x) => [this.length / 2 + x, this.topAt(-x, z), z]);
   }
 
   /** Something seen from the side. Points are (d, y), with d back from the tip. */
@@ -294,6 +294,10 @@ export interface StreamPlan {
   lip?: Lip;
   /** The mouth has no lower edge: it goes on in what hangs under the nose. */
   deep?: boolean;
+  /** Holes in the skin of its upper side, which are there on both sides of it and seen from above: points (d, a). From where a speck is so large nobody sees that they are holes. */
+  pits?: { lines: readonly Outline[]; until: number };
+  /** Openings with something behind them: windows in both sides, points (d, y), and a windscreen, half of it seen from above, points (d, a). */
+  openings?: { sides: readonly Outline[]; top?: Outline };
   px?: number;
 }
 
@@ -357,7 +361,7 @@ function lipped(stations: Station[], cuts: readonly number[], open: number, lip:
  * anything drawn above the outline, such as a windscreen, wraps over the top.
  */
 export function buildStreamliner(plan: StreamPlan): Car {
-  const { length, stations, wells, open, lip, deep, px = 12 } = plan;
+  const { length, stations, wells, open, lip, deep, pits, openings, px = 12 } = plan;
   const kit = new Car();
   const full = stations[stations.length - 1];
   const nosed = stations.length > 1 && stations[0].half < full.half;
@@ -408,7 +412,7 @@ export function buildStreamliner(plan: StreamPlan): Car {
       g.setIndex(index);
       return madeUp(toCreasedNormals(g, CREASE), { nets: [cells(0, index.length / 6 / (per - 1), per - 1, side > 0 ? [0, 5, 2, 1] : [0, 4, 1, 2])], play: SKIN });
     });
-    const smooth = parts.length > 1 ? fused(...parts) : parts[0];
+    let smooth = parts.length > 1 ? fused(...parts) : parts[0];
     // the two halves meet along the centre line without a crease
     const [p, n] = [smooth.attributes.position, smooth.attributes.normal];
     for (let i = 0; i < p.count; i++) {
@@ -416,7 +420,14 @@ export function buildStreamliner(plan: StreamPlan): Car {
       const len = Math.hypot(n.getX(i), n.getY(i)) || 1;
       n.setXYZ(i, n.getX(i) / len, n.getY(i) / len, 0);
     }
-    kit.paste(drawings[k], smooth);
+    if (openings) {
+      const back = (x: number): number => length / 2 - x;
+      for (const line of openings.sides) smooth = cutOut(smooth, line, (x, y) => [back(x), y], () => true);
+      if (openings.top) smooth = cutOut(smooth, openings.top, (x, _, z) => [back(x), Math.abs(z)], (x, y) => y > stationAt(stations, back(x)).belt + 1);
+    }
+    if (!pits) return void kit.paste(drawings[k], smooth);
+    const pitted = pits.lines.reduce((skin, line) => cutOut(skin, line, (x, _, z) => [length / 2 - x, Math.abs(z)], (x, y) => y > stationAt(stations, length / 2 - x).belt + 1), smooth);
+    kit.afar(pits.until, () => void kit.paste(drawings[k], pitted), () => void kit.paste(drawings[k], smooth));
   });
 
   const cap = (s: Station): [number, number][] => {

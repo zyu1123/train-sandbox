@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { Assembly, bar, box, rod } from '../../drawing/build';
 import { fused } from '../../drawing/makeup';
+import type { Car } from './car';
 import { M } from './materials';
+import type { Way } from './moving';
 
 /** Hang a box under the floor: centred at x, `length` long, at `z` across, `depth` wide and `height` tall. */
 export function hung(x: number, length: number, z: number, depth: number, height = 4.8, floor = 7.8): THREE.BufferGeometry {
@@ -44,6 +46,29 @@ export function diamond(kit: Assembly, x: number, top: number, reach = 8.3, spre
         kit.add(M.steel, bar([x + side * 0.9, head + 0.2, z * 4.7], [x + side * 0.9, head - 0.9, z * 5.9], 0.28));
       }
     }
+  });
+}
+
+/** The same one as `singleArm` makes, but it can come down: `way` says when it is up. */
+export function movingArm(kit: Car, way: Way, x: number, top: number, towards: 1 | -1 = 1, reach = 8.3): void {
+  const at = (along: number): number => x + towards * along;
+  const base = top + 1;
+  const [shaft, knee, head] = [[at(-2.6), base + 0.2], [at(6.2), top + reach * 0.5], top + reach] as const;
+  for (const dx of [-3.4, 3.4]) {
+    for (const z of [-2.6, 2.6]) kit.add(M.insulator, rod(0.45, 1, 'y', x + dx, top + 0.4, z, 8));
+    kit.add(M.steel, box(0.35, 0.35, 5.6, x + dx, base, 0));
+  }
+  kit.add(M.steel, box(7.4, 0.35, 0.8, x, base, 0));
+  kit.arm(way, { shaft, knee, tip: [x, head], down: [at(-0.6), top + 2.6], rod: { foot: [at(-1.2), base + 0.1, 0.7], holds: [knee[0] - towards * 0.5, knee[1] - 0.7, 0.7], thick: 0.2 } }, M.steel, {
+    lower: (one) => void one.add(M.steel, bar([...shaft, 0], [...knee, 0], 0.55), rod(0.3, 1.6, 'z', ...shaft, 0, 8)),
+    upper: (one) => void one.add(M.steel, bar([...knee, 0], [x, head, 0], 0.4), bar([...knee, 0.35], [knee[0] - towards * 0.5, knee[1] - 0.7, 0.6], 0.2)),
+    head: (one) => {
+      one.add(M.steel, box(2, 0.24, 0.5, x, head + 0.04, 0));
+      for (const dx of [-0.9, 0.9]) {
+        one.add(M.steel, box(0.32, 0.28, 8.2, x + dx, head + 0.2, 0));
+        for (const z of [-1, 1]) one.add(M.steel, bar([x + dx, head + 0.2, z * 4.1], [x + dx, head - 1, z * 5.6], 0.24));
+      }
+    },
   });
 }
 

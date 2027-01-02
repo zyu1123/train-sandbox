@@ -61,7 +61,6 @@ function face65(pen: FacePen, livery: Livery): void {
   pen.pane(-8.8, -0.7, 17.6, 21.3, 0.5, GASKET, 0.25);
   pen.pane(0.7, 8.8, 17.6, 21.3, 0.5, GASKET, 0.25);
   for (const s of [-1, 1]) pen.fill(s * 6.9 - 0.12, s * 6.9 + 0.12, 17.6, 21.3, '#3a4044');
-  for (const [x0, x1] of [[-5, -4.2], [3.2, 4]]) pen.line([[x0, 21.4], [x1, 18.4]], 0.16, '#30363a');
   // the stainless strips either side of the number
   for (const s of [-1, 1]) pen.poly([[s * 9.3, 14.3], [s * 9.3, 15.3], [s * 4.4, 15.3], [s * 4.9, 14.3]], '#aab0b4');
   pen.text(`EF65 ${livery.number}`, 0, 14.75, 1.5, '#7d8388');
@@ -77,6 +76,7 @@ export function ef65(livery: Livery): Car {
     length: L,
     shape: S65,
     bothEnds: true,
+    cab: true,
     roof: paint('#5d7394'),
     side: (pen) => side65(pen, livery),
     face: (pen) => face65(pen, livery),
@@ -220,7 +220,6 @@ function face210(pen: FacePen, livery: Livery): void {
   pen.fill(-10, 10, 14.4, pen.high, '#23272b');
   pen.pane(-9.2, -0.35, 16.6, 21.4, 0.4, '#15181a', 0.2);
   pen.pane(0.35, 9.2, 16.6, 21.4, 0.4, '#15181a', 0.2);
-  for (const [x0, x1] of [[-4.6, -2.6], [4.4, 2.6]]) pen.line([[x0, 16.2], [x1, 19.4]], 0.2, '#0f1112');
   pen.fill(-7.4, 7.4, 15.9, 16.1, '#0f1112');
   pen.text(`EF210-${livery.number}`, 5.6, 15.2, 1.15, '#eef0ec');
   for (const a of [-8.4, 4.2]) {
@@ -237,6 +236,7 @@ export function ef210(livery: Livery): Car {
     length: L,
     shape: S210,
     bothEnds: true,
+    cab: true,
     roof: paint('#928d82'),
     side: (pen) => side210(pen, livery),
     face: (pen) => face210(pen, livery),
@@ -325,7 +325,6 @@ function face81(pen: FacePen, livery: Livery, p: Paint81): void {
   for (const s of [-1, 1]) {
     pen.pane(...((s < 0 ? [-9.6, -0.85] : [0.85, 9.6]) as [number, number]), 17.85, 21.35, 0.55, GASKET, 0.25);
     pen.fill(s * 7.1 - 0.12, s * 7.1 + 0.12, 17.85, 21.35, '#31383a');
-    pen.line([[s * 5.2, 21.5], [s * 3.4, 18.7]], 0.16, '#2a2f30');
     pen.poly([[s * 9.7, 14.7], [s * 9.7, 15.8], [s * 2.75, 15.8], [s * 3.2, 14.7]], p.strip);
     pen.line([[s * 9.2, 16.7], [s * 0.6, 16.7]], 0.18, dark);
     pen.line([[s * 7.6, 9.6], [s * 7.6, 12.6]], 0.14, '#b9c3b9');
@@ -341,6 +340,7 @@ export function ef81(livery: Livery): Car {
     length: L,
     shape: S81,
     bothEnds: true,
+    cab: true,
     roof: paint(p.roof),
     side: (pen) => side81(pen, livery, p),
     face: (pen) => face81(pen, livery, p),

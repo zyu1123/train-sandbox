@@ -7,7 +7,7 @@ import { driven } from '../rods';
 import { type Stock, steam } from '../stock';
 import {
   BLACK, CHALK, type Cut, DARK, GILT, GOLD, IRON, type Line, type Point, RED, SCARLET, SIDES, type Side, type Spot, WHITE, type Works,
-  badge, belt, buckeye, button, cladding, coal, drape, drawn, fitRods, headlamp, lathed, lookouts, manhole, over, papered, pierced, pipe, plate, sheet, star, stick, strip, tenderEnd, turned,
+  badge, belt, bowed, buckeye, button, cladding, coal, drape, drawn, fitRods, headlamp, lathed, lookouts, manhole, over, papered, pierced, pipe, plate, sheet, star, stick, strip, tenderEnd, turned,
 } from './engines';
 
 /**
@@ -47,8 +47,7 @@ const WORKS: Works = {
   reach: { foot: 3.75, back: 1.85, trail: 1.62, union: [4.2, 0.4], out: { wheel: 5.1, coupling: 6.1, main: 6.75, cross: 6.75, eccentric: 7.6, link: 7.7, lever: 8 } },
   cuts: paired([...BESIDE_PIN, [120, 3.1, 2.4, 1.25], [150, 3.1, 1.7, 1], [180, 2.8, 1.9, 1]]),
   mainCuts: paired([...BESIDE_PIN, [120, 3.1, 1.25, 1], [150, 2.3, 0.55, 0.5]]),
-  weights: [2.88, 3.85],
-  bow: 11.5,
+  weights: [bowed(2.88, 11.5, 4.84), bowed(3.85, 11.5, 4.84)],
   hub: 1.27,
   bars: { coupling: { high: 1, channel: 0.62, eye: 0.65, cup: [0.28, 0.9] }, main: { high: 1.12, channel: 0.68, eye: 1.15, cup: [1.1, 0.7] } },
   joints: { at: [at(37.4)], size: 0.45 },
@@ -803,8 +802,8 @@ function fourWheels(kit: Assembly): void {
   kit.add(M.dark, box(2.6, 1.2, 12.8, 0, 5.2, 0));
 }
 
-const LEADING: BogieStyle = { base: 12.72, wheel: 2.62, frame: 'none', wheels: [WHITE, '#5a564f', '#8d877c'], spokes: 9 };
-const POLISHED: BogieStyle = { base: 12.72, wheel: 2.62, frame: 'none', wheels: [WHITE, RED, GOLD] };
+const LEADING: BogieStyle = { base: 12.72, wheel: 2.62, frame: 'none', wheels: [WHITE, '#5a564f', '#8d877c'], holes: 9 };
+const POLISHED: BogieStyle = { base: 12.72, wheel: 2.62, frame: 'none', wheels: [WHITE, RED, GOLD], holes: 9 };
 const TRAILING: BogieStyle = { base: 0, wheel: 3.3, frame: 'none', wheels: [WHITE, '#5a564f', '#8d877c'], own: trailing };
 const FOUR: BogieStyle = { base: 11.46, wheel: 2.87, frame: 'none', wheels: [WHITE, '#5a564f', '#8d877c'], own: fourWheels };
 

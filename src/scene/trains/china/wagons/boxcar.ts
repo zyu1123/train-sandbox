@@ -33,10 +33,11 @@ export function boxcar(): Car {
     for (const [u0, u1, y0, y1] of [[12.4, 16.6, 14.4, 20.2], [17.9, 21.8, 14.4, 20.2], [79.9, 85, 13.4, 17.4]]) pen.fill(u0, u1, y0, y1, body);
     mark(pen, 'P', '64K', 12.7, 19, 1.75);
     emblem(pen, 19.8, 18.9, 0.85, LETTERS);
-    pen.text('3406', 14.5, 15.5, 1.75, LETTERS, 3.9, 'hei');
-    pen.text('784', 19.8, 15.5, 1.75, LETTERS, 3, 'hei');
+    pen.number('3406784', 14.5, 15.5, 1.75, LETTERS, 3.9, [0, 4]);
+    pen.number('3406784', 19.8, 15.5, 1.75, LETTERS, 3, [4, 7]);
     notes(pen, ['载重 60t', '自重 25.8t', '容积 116m³', '换长 1.5'], 82.5, 16.9);
-    pen.text('P64K 3406784', 82.4, 7.6, 0.85, LETTERS, 4.4, 'hei');
+    pen.text('P64K', 81, 7.6, 0.85, LETTERS, 1.6, 'hei');
+    pen.number('3406784', 83.2, 7.6, 0.85, LETTERS, 2.7);
   });
   for (const u of posts) half.plate(coat, u - 0.5, u + 0.5, sole, eaves - 0.2, wide, 10);
   for (const u of [0.35, L - 0.35]) half.plate(coat, u - 0.35, u + 0.35, sole, eaves - 0.2, wide, 9.9);

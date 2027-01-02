@@ -44,6 +44,7 @@ export const FUXING: TrainType[] = [
     about: '青岛造，2017 年 6 月 26 日与 CR400BF 一起在京沪高铁首发。“红神龙”一道红线贴着窗带向前，到车头展开成一片红；“蓝海豚”是 2015 年下线的样车，驾驶室后面少一扇侧窗；雅万高铁的在印尼跑，绰号“红色科莫多”。',
     gap: 3.1,
     cars: { min: 2, max: 16, usual: 4, runs: [{ cars: 8 }, { cars: 16, note: 'CR400AF-A' }] },
+    saloons: ['mid', 'pan', 'mid-long', 'pan-long', 'cab', 'cab-long', 'cab-open', 'cab-long-open'],
     liveries: [
       { id: 'red', name: '红神龙', body: '#b3303a', number: 2064 },
       { id: 'blue', name: '蓝海豚', body: '#4a70b3', number: 207, ...EIGHT },

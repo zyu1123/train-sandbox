@@ -43,22 +43,43 @@ const THREE_TRUCKS = [LOCO_BOGIE, LOCO_BOGIE, LOCO_BOGIE];
 /** One DD51, or the two of them in front of a night train, whose chimneys have hoods. */
 const dd51s = (hooded: boolean): Stock => ({ body: (kind, livery) => dd51(kind, livery).body(), trucks: () => TRUCKS51, stacks: fumes(() => stacks51(hooded)) });
 
-/** An engine with sleeping cars behind it. */
-const withSleepers = (first: Stock): Stock => pulling(first, sleeper, () => CAST);
+/** What the coaches wear, by the name of their set, whatever engine they are behind. */
+const SETS: Record<string, Livery> = {
+  brown: { id: 'brown', name: '葡萄色', body: '#5d4334', number: 1109 },
+  navy: { id: 'navy', name: '蓝色', body: '#2c4a72', number: 1109 },
+  blue: { id: 'blue', name: '特急色', body: '#2b559c' },
+  hokutosei: { id: 'hokutosei', name: '北斗星色', body: '#2a5ca6' },
+  twilight: { id: 'twilight', name: '暮光快车', body: '#2f5140' },
+};
+
+/** A coach by the name of its set and what it is. The last of a train shows its lamps. */
+function coach(name: string, { nth }: Livery): Car {
+  const last = name.endsWith('-last');
+  const [set, ...rest] = name.replace('-last', '').split('-');
+  const [kind, livery] = [rest.join('-'), { ...SETS[set], nth }];
+  if (kind === 'observation') return maite49(livery);
+  // the last of some kinds has a closed end, or a room for the guard
+  if (kind === 'suha45') return oldCoach(last ? 'suhafu44' : kind, livery, last);
+  if (/^(oha|suha)/.test(kind)) return oldCoach(kind, livery, last);
+  return sleeper(last && /^(sleeper|suite)$/.test(kind) ? `${kind}-tail` : kind, livery, last);
+}
+const under = (name: string): BogieStyle => (name.endsWith('observation') ? TR73 : name.includes('oha35') ? TR23 : name.includes('suha') ? TR47 : CAST);
+
+/** An engine with coaches behind it. */
+const withCoaches = (first: Stock): Stock => pulling(first, coach, under);
 /** An engine with goods wagons behind it. */
 const withWagons = (first: Stock): Stock => pulling(first, wagon, wagonBogie);
 
-/** C62 with its tender, and a train of coaches behind. */
-const swallow = (load: (kind: string, livery: Livery) => Car): Stock => ({
-  body: (kind, livery) => (kind === 'engine' ? c62(livery) : (kind === 'tender' ? tenderC62() : load(kind, livery)).body()),
+/** C62 with its tender. */
+const SWALLOW: Stock = {
+  body: (kind, livery) => (kind === 'engine' ? c62(livery) : tenderC62().body()),
   trucks: (kind) => {
     if (kind === 'engine') return [null, null, { base: 14.6, wheel: 2.87, frame: 'none' }, { base: 9, wheel: 2.87, frame: 'cast' }];
-    if (kind === 'tender') return [C62_TENDER, C62_TENDER];
-    return kind === 'observation' ? [TR73, TR73] : [TR47, TR47];
+    return [C62_TENDER, C62_TENDER];
   },
   ...wheelsC62,
   stacks: steam([30.1, 26.45, 0], 9.16, [32.9, 2.9, 7.9]),
-});
+};
 
 /** Where the cars with motors differ from those without only by a pantograph, or by what is under the floor. */
 const MOTORS = { motor: 'plain' };
@@ -105,23 +126,22 @@ export const JAPANESE: Record<string, Stock> = {
   kiha58: { ...set(kiha58, CAST), stacks: fumes(stacks58) },
   kiha85: { ...set(kiha85, SLIM), stacks: fumes(stacks85) },
 
-  d51: {
+  d51: withCoaches({
     body: (kind, livery) => {
-      if (kind === 'engine') return d51(livery);
-      return (kind === 'tender' ? tenderD51() : oldCoach('oha35', livery, kind === 'coach-tail')).body();
+      return kind === 'engine' ? d51(livery) : tenderD51().body();
     },
     trucks: (kind) => {
       if (kind === 'engine') return [null, null, PONY, PONY];
-      return kind === 'tender' ? [D51_TENDER, D51_TENDER] : [TR23, TR23];
+      return [D51_TENDER, D51_TENDER];
     },
     ...wheelsD51,
     stacks: steam([26, 25.85, 0], 7.3, [31.5, 2.2, 7.9]),
-  },
-  c62: swallow((kind, livery) => oldCoach(kind === 'coach-tail' ? 'suhafu44' : 'suha45', livery, kind === 'coach-tail')),
-  tsubame: swallow((kind, livery) => (kind === 'observation' ? maite49(livery) : oldCoach('suha44', livery, false))),
-  ef65: withSleepers(engine(ef65, THREE_TRUCKS)),
-  ef81: withSleepers(engine(ef81, THREE_TRUCKS)),
+  }),
+  c62: withCoaches(SWALLOW),
+  tsubame: withCoaches(SWALLOW),
+  ef65: withCoaches(engine(ef65, THREE_TRUCKS)),
+  ef81: withCoaches(engine(ef81, THREE_TRUCKS)),
   ef210: withWagons(engine(ef210, THREE_TRUCKS)),
   dd51: withWagons(dd51s(false)),
-  hokutosei: withSleepers(dd51s(true)),
+  hokutosei: withCoaches(dd51s(true)),
 };

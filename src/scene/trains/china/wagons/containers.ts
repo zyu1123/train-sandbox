@@ -93,7 +93,7 @@ export function containers(load: string): Car {
     pen.line([[0, 4.85], [L, 4.85]], 0.14, shade(body, 0.6));
     emblem(pen, 21.2, 5.8, 0.72, LETTERS);
     mark(pen, 'X', '70', 22.6, 5.7, 1.5);
-    pen.text('5249278', 28.9, 5.7, 1.65, LETTERS, 6.9, 'hei');
+    pen.number('5249278', 28.9, 5.7, 1.65, LETTERS, 6.9);
     pen.text('X70型 集装箱专用平车', 46.2, 5.8, 1.1, LETTERS, 10.4, 'hei');
     notes(pen, ['载重 70t  自重 22t', '换长 1.2'], 69, 6.15, 0.6, 0.75);
     for (const [a, b] of [[18.6, 19.8], [58, 59.1]]) pen.seam(a, b, 5.2, 6.4, shade(body, 0.55));

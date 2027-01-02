@@ -1,9 +1,10 @@
+import * as THREE from 'three';
 import { type Livery, isLong, plainModel } from '../../../data/trains';
 import { bar, box, rod } from '../../drawing/build';
 import { paint } from '../../drawing/ink';
-import { curve, cutaway, openAt, over, st } from '../bullet';
-import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, halfSection, loft, oval, singleArm, slabUp, stationAt, twin } from '../kit';
-import { cableEnd, fin, folded, post } from './crh';
+import { along, curve, cutaway, openAt, over, st } from '../bullet';
+import { type Car, type Hull, M, type SidePen, type Station, buildStreamliner, halfSection, loft, movingArm, oval, slabUp, stationAt, twin } from '../kit';
+import { cableEnd, fin, post } from './crh';
 import { LOOKS, type Look, WHITE } from './crh380a-looks';
 
 /**
@@ -113,8 +114,11 @@ const LAMP = [
   ...curve([[30.8, 6.6], [30, 6.72], [28.2, 6.65], [26.2, 6.45], [24.9, 6.05], [23, 5.6], [21.4, 5.1], [19.7, 4.5], [17.4, 3.3], [16.6, 2.6]], 2),
 ] as const;
 const INNER = LAMP.map(([d, a]) => [23.7 + (d - 23.7) * 0.94, 4.75 + (a - 4.75) * 0.8 + (d - 23.7) * 0.045] as const);
-/** The part of a lamp that is red at the rear of a train. */
-const REAR_LAMP = [[26.3, 5.35], [28.2, 5.92], [29.9, 6.36], [29.8, 6.5], [28.2, 6.42], [26.6, 6.2]] as const;
+/** Where its clear cover ends, whose edges the nose has a hole along: the one next to the middle, and the outer one, from the front. */
+const HALFWAY = 15;
+const [NEAR_EDGE, OUTER_EDGE] = [INNER.slice(0, HALFWAY), INNER.slice(HALFWAY).reverse()];
+/** From where a speck is so large the lamps are flat. */
+const FLAT = 1;
 /** Half the plough from above: at its foot, at its neck, and where it goes up into the nose. */
 const PLOUGH_FOOT = [[5, 0], [5.2, 0.9], [5.75, 1.6], [6.55, 2.2], [7.6, 2.8], [9, 3.5], [11, 4.35], [13, 5.12], [15.4, 5.8]] as const;
 const PLOUGH_NECK = [[6.1, 0], [6.25, 0.9], [6.6, 1.5], [7.2, 2.05], [8.1, 2.6], [9.4, 3.3], [11.2, 4.5], [13.1, 5.75], [15.4, 6.79]] as const;
@@ -122,22 +126,169 @@ const PLOUGH_TOP = [[6.6, 0], [6.75, 1], [7.1, 1.8], [7.7, 2.5], [8.6, 3.25], [9
 /** Half the edge of the cover over the coupler, seen from in front, from the top down. */
 const COVER = curve([[0, 9.42], [1.1, 9.36], [2, 9.18], [3, 8.8], [4, 8.05], [4.6, 7.1], [4.83, 6.1], [4.72, 5.2], [4.4, 4.45], [4, 3.9], [3.4, 3.4], [2.6, 3.06], [1.4, 2.92], [0, 2.88]], 3);
 
+/**
+ * The three lamps on either side: how far back they are, how far off the
+ * middle, how large, and how far it is from the middle of each to the edge of
+ * the plate that it is in. The plates look straight ahead, and have five
+ * corners. The nose falls away so slowly in front of them that they can be no
+ * larger than this, or its edge would hide their lower half from in front. The
+ * third is not a headlight.
+ */
+const LAMPS = [{ d: 22.5, a: 4.06, r: 0.385, half: 0.435 }, { d: 24.9, a: 4.92, r: 0.375, half: 0.425 }, { d: 26.6, a: 5.66, r: 0.2, half: 0.36 }] as const;
+const HEADLIGHTS = 2;
+/** How far under the cover the tops of those plates are, and what is behind the last. */
+const [UNDER, DEEP] = [0.08, 0.13];
+/** What is behind the clear cover of the lamps on one side: three plates that look ahead, the housings that go straight back from them as far as the next, and a floor beside those. */
+function lampHouse(kit: Car, hull: Hull, s: 1 | -1): void {
+  const HAIR = 0.004;
+  const skin = (d: number, a: number): number => hull.crown(d, s * a).y;
+  const lamps = LAMPS.map(({ d, a, r, half }) => {
+    const highest = Array.from({ length: 13 }, (_, i) => (i * Math.PI) / 12).map((t) => skin(d, a + half * Math.cos(t)) - UNDER - half * Math.sin(t));
+    const y = Math.min(...highest);
+    // its shoulder on the side next to the middle, its highest corner, and the outer side
+    const marks = [a - half - 0.1, a - half * 0.45, a + half + 0.01] as const;
+    // the last is as wide as all that is under the cover, and highest next to the middle
+    const all = [along(NEAR_EDGE, d) + 0.02, along(NEAR_EDGE, d) + 0.16, along(OUTER_EDGE, d) - 0.02] as const;
+    return { d, a, r, y, foot: y - half, marks: r < 0.3 ? all : marks };
+  });
+  type Lamp = (typeof lamps)[number];
+  /** How high a plate is, or its housing further back, which goes on as wide and right under the cover: nothing beside it. */
+  const top = ({ d: front, marks: [near, peak, outer] }: Lamp, d: number, a: number): number => {
+    if (a > outer) return -Infinity;
+    // the shoulder of the plate goes over into the cover behind it, and between it and the edge next to the middle there is no gap
+    const low = 0.3 * Math.max(0, 1 - (d - front) / 1.2) ** 2;
+    const part = a < near ? Math.max(0, 1 - (near - a) / 0.2) : Math.max(0, (peak - a) / (peak - near));
+    return skin(d, a) - UNDER - low * part;
+  };
+  /** One flat thing that is all in the same light, as if it were the skin above it: what is down there gets its light through the cover. */
+  const flat = (position: number[], index: number[], facing: THREE.Vector3): THREE.BufferGeometry => {
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3)).setIndex(index).toNonIndexed();
+    const { count } = g.attributes.position;
+    return g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => facing.toArray()).flat(), 3));
+  };
+  type Row = { d: number; high: (a: number) => number };
+  const across = (rows: Row[], marks: readonly number[] = [], back = 0): THREE.BufferGeometry => {
+    const position: number[] = [];
+    const index: number[] = [];
+    let per = 0;
+    rows.forEach(({ d, high }, i) => {
+      const [a0, a1] = [along(NEAR_EDGE, d), along(OUTER_EDGE, d)];
+      const ends = [a0, ...marks.map((a) => Math.min(Math.max(a, a0), a1)), a1];
+      const all = ends.flatMap((a, k) => (k === ends.length - 1 ? [a] : [0, 1, 2, 3].map((t) => a + ((ends[k + 1] - a) * t) / 4)));
+      per = all.length;
+      all.forEach((a, k) => {
+        position.push(CAB / 2 - d, high(a), s * a);
+        if (!i || !k) return;
+        const [p, q, u, v] = [(i - 1) * per + k - 1, (i - 1) * per + k, i * per + k, i * per + k - 1];
+        index.push(...(s > 0 ? [p, u, q, p, v, u] : [p, q, u, p, u, v]));
+      });
+    });
+    return flat(position, index, new THREE.Vector3(0.1 - back, 0.9, s * 0.25).normalize());
+  };
+  const [bright, floor] = [paint('#f4f6f4', 'bare'), paint('#919a9c', 'bare')];
+  lamps.forEach((lamp, i) => {
+    const { d, a, r, y, foot, marks } = lamp;
+    const [near, peak, outer] = marks;
+    const before = lamps[i - 1];
+    const from = before?.d ?? NEAR_EDGE[0][0] + 0.05;
+    const rows = Array.from({ length: 9 }, (_, k): Row => {
+      const [t, at] = [k / 8, from + ((d - from) * k) / 8];
+      const low = before ? before.foot * (1 - t) + foot * t : foot;
+      // next to the middle it goes up to the edge of the cover
+      const a0 = along(NEAR_EDGE, at);
+      const up = (b: number): number => {
+        // in a smooth curve, which is steep beside the plate and gets wider ahead
+        const wide = (near - a0) * (0.25 + 0.75 * Math.min(1, (d - at) / 2.5));
+        const part = before ? 0 : Math.min(Math.max((near - b) / wide, 0), 1);
+        return low + (skin(at, b) - UNDER - low) * part * part * (3 - 2 * part);
+      };
+      return { d: at, high: (b) => Math.min(skin(at, b) - UNDER, before ? Math.max(top(before, at, b), up(b)) : up(b)) };
+    });
+    kit.add(floor, across(rows, !before ? [near - 0.6, near - 0.3, near - 0.1, near] : [before.marks[0], before.marks[1], before.marks[2], before.marks[2] + HAIR], 0.55));
+    const x = CAB / 2 - d;
+    const z = s * a;
+    const roof = [near, peak, ...[1, 2, 3, 4].map((k) => peak + ((outer - peak) * k) / 4)];
+    const low = (b: number): number => Math.min(foot, top(lamp, d, b));
+    const corners = [[near, low(near)], ...roof.map((b) => [b, top(lamp, d, b)]), [outer, low(outer)]];
+    const fan = corners.slice(2).flatMap((_, k) => (s > 0 ? [0, k + 1, k + 2] : [0, k + 2, k + 1]));
+    const plate = corners.flatMap(([b, h]) => [x + 0.01, h, s * b]);
+    kit.add(bright, flat(plate, fan, new THREE.Vector3(0.45, 0.85, s * 0.2).normalize()));
+    // the mirror, with a fine dark line round it
+    const ahead = new THREE.Vector3(0.45, 0.85, s * 0.2).normalize();
+    [r + 0.03, r].forEach((wide, k) => {
+      const disc = new THREE.CircleGeometry(wide, 28).rotateY(Math.PI / 2).translate(x + 0.02 + 0.01 * k, y, z);
+      kit.add(paint(k ? '#fbfcfa' : '#7d8688', 'bare'), flat([...disc.attributes.position.array], [...disc.index!.array], ahead));
+    });
+    const dome = new THREE.SphereGeometry(r * 0.78, 20, 8, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, 0.4, 1).rotateZ(-Math.PI / 2).translate(x + 0.04, y, z);
+    if (i < HEADLIGHTS) kit.lens('head', dome);
+    else kit.add(paint('#70797a', 'bare'), dome);
+  });
+  const [{ d: behind, foot }] = lamps.slice(-1);
+  const end = Math.max(NEAR_EDGE[NEAR_EDGE.length - 1][0], OUTER_EDGE[OUTER_EDGE.length - 1][0]);
+  const high = (d: number) => (b: number) => skin(d, b) - DEEP;
+  kit.add(floor, across([{ d: behind, high: (b) => Math.min(foot, high(behind)(b)) }, { d: behind, high: high(behind) }]));
+  // the ground of the red lamp
+  kit.add(floor, across(Array.from({ length: 10 }, (_, k): Row => {
+    const d = behind + ((end - behind) * k) / 9;
+    return { d, high: high(d) };
+  })));
+  // the gap between all that and the edge of the hole
+  const rim = (edge: ReadonlyArray<readonly [number, number]>, way: number): THREE.BufferGeometry => {
+    const line = edge.map(([d, a]) => [CAB / 2 - d, skin(d, a), s * a]);
+    const faces = line.slice(1).flatMap((q, i) => {
+      const p = line[i];
+      const [low, deep] = [[p[0], p[1] - RIM, p[2]], [q[0], q[1] - RIM, q[2]]];
+      return way > 0 ? [p, q, low, q, deep, low] : [p, low, q, q, low, deep];
+    });
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(faces.flat(), 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  kit.add(paint('#7d878c', 'bare'), rim(NEAR_EDGE, s), rim(OUTER_EDGE, -s), rim([OUTER_EDGE[0], NEAR_EDGE[0]], s), rim([NEAR_EDGE[NEAR_EDGE.length - 1], OUTER_EDGE[OUTER_EDGE.length - 1]], s));
+}
+/** As deep as the floor is anywhere beside the edge. */
+const RIM = 1.5;
+
+/** How many lights there are in each row of a red lamp, from the edge next to the last plate, which the rows are parallel to, to the rear tip. */
+const ROWS = [8, 8, 7, 6, 5, 4, 3, 2, 1] as const;
+
+/** The red lamp on one side, which has all of the corner behind the last plate. Every one of its lights is to be seen for itself. */
+function redLamp(kit: Car, hull: Hull, s: 1 | -1): void {
+  const [long, edge] = [0.125, 0.085];
+  const from = LAMPS[2].d + 0.2;
+  const to = NEAR_EDGE[NEAR_EDGE.length - 1][0] - 0.2;
+  ROWS.forEach((count, i) => {
+    const d = from + ((to - from) * i) / (ROWS.length - 1);
+    const [low, high] = [along(NEAR_EDGE, d) + edge, along(OUTER_EDGE, d) - edge];
+    // as large as they can be without touching one another
+    const wide = Math.min(0.062, count > 1 ? (0.4 * (high - low)) / (count - 1) : 1);
+    for (let k = 0; k < count; k++) {
+      const a = count > 1 ? low + ((high - low) * k) / (count - 1) : (low + high) / 2;
+      const dot = (more: number): THREE.BufferGeometry => hull.onTop(oval(d, s * a, long + more, wide + more, 10));
+      kit.add(paint('#4a5053', 'bare'), dot(0).translate(0, -0.085, 0));
+      kit.lens('tail', dot(0.004).translate(0, -0.05, 0), true);
+    }
+  });
+}
+
 function face(kit: Car, hull: Hull, look: Look, open: boolean): void {
   const dark = paint('#33383d');
   const glass = paint('#5b6d74');
   const { rise } = look;
-  look.nose(kit, hull);
+  look.nose(kit, hull, INNER);
   kit.add(dark, over(hull.onTop(twin(look.hood)), rise));
   kit.add(glass, over(hull.onTop(twin(GLASS)), rise + 0.08));
   const [frame, lens, rubber, fine] = [paint('#8f999e'), paint('#d9dfdc'), paint('#23272a', 'bare'), paint('#7d878c', 'bare')];
   for (const s of [1, -1] as const) {
     const on = (half: ReadonlyArray<readonly [number, number]>) => half.map(([d, a]) => [d, s * a] as const);
     kit.add(glass, over(hull.onTop(on(QUARTER)), rise + 0.08));
-    kit.add(frame, over(hull.onTop(on(LAMP)), rise));
-    kit.add(lens, over(hull.onTop(on(INNER)), rise + 0.06));
-    kit.lens('head', over(hull.onTop(oval(23.7, s * 4.95, 0.62, 0.5, 18)), rise + 0.12));
-    kit.lens('head', over(hull.onTop(oval(20.9, s * 3.95, 0.55, 0.42, 18)), rise + 0.12));
-    kit.lens('tail', over(hull.onTop(on(REAR_LAMP)), rise + 0.1), true);
+    kit.add(frame, over(hull.onTop(on(LAMP), on(INNER)), rise));
+    kit.afar(FLAT, () => lampHouse(kit, hull, s), () => {
+      kit.add(lens, over(hull.onTop(on(INNER)), rise));
+      for (const { d, a, r } of LAMPS.slice(0, HEADLIGHTS)) kit.add(paint('#fdfcf6', 'bare'), over(hull.onTop(oval(d, s * a, r, r, 14)), rise + 0.06));
+    });
+    kit.lens('glass', over(hull.onTop(on(INNER)), rise + 0.03));
+    redLamp(kit, hull, s);
     if (!open) kit.add(rubber, hull.seam(COVER.map(([a, y]) => [s * a, y] as const), 0.15));
     if (look.joint) kit.add(rubber, hull.seam(halfSection(stationAt(SHAPE, look.joint)).map(([a, y]) => [s * a, y] as const), 0.13));
   }
@@ -176,14 +327,13 @@ function walls(kit: Car, x: (d: number) => number, way: 1 | -1): void {
 }
 
 /** A pantograph between its walls at the rear end of a car, or at the front one if `way` is 1, with what the current passes through beside it. */
-function current(kit: Car, way: 1 | -1, up: boolean, onwards: boolean): void {
+function current(kit: Car, way: 1 | -1, when: 'ahead' | 'back', onwards: boolean): void {
   const roof = FULL.top;
   const x = (d: number): number => way * (d - MIDDLE / 2);
   walls(kit, x, way);
   kit.add(paint('#a9aca9'), box(30, 0.5, 11, x(134), roof + 0.15, 0));
   const seat = x(132);
-  if (up) singleArm(kit, seat, roof + 0.4, -way as 1 | -1, 8.3);
-  else folded(kit, seat, roof + 0.4, -way as 1 | -1);
+  movingArm(kit, when, seat, roof + 0.4, -way as 1 | -1, 8.3);
   for (const [d, z] of [[141.4, -2.6], [141.4, 2.2], [146, -2.6]] as const) post(kit, x(d), roof + 0.4, z, 2.2);
   kit.add(M.grille, box(3, 1.1, 2.6, x(145.6), roof + 0.9, 2.4), box(2.4, 0.9, 3.2, x(121), roof + 0.8, 1.6));
   kit.add(M.steel, bar([x(141.4), roof + 2.9, -2.6], [x(146), roof + 2.9, -2.6], 0.24), bar([x(141.4), roof + 2.9, 2.2], [x(136), roof + 1.6, 1.4], 0.24));
@@ -210,6 +360,7 @@ export function crh380a(model: string, livery: Livery): Car {
     hood: '#cfcabd',
     px: cab ? 16 : 12,
     open,
+    ...(cab && { pits: { lines: [INNER], until: FLAT } }),
     side: (pen) => side(pen, look, livery.number ?? 0, kind, isLong(model)),
     fit: (kit, hull) => {
       const x = (d: number): number => L / 2 - d;
@@ -234,10 +385,10 @@ export function crh380a(model: string, livery: Livery): Car {
         kit.add(paint(WHITE), slabUp([[x(9) - 1.6, roof + 0.5], [x(9) + 1.6, roof + 0.5], [x(9) + 1, roof + 2.5], [x(9) - 1, roof + 2.5]], 1.1, 4.2));
         return;
       }
-      if (kind !== 'both') return current(kit, -1, kind === 'pan', true);
+      if (kind !== 'both') return current(kit, -1, kind === 'pan' ? 'ahead' : 'back', true);
       // in a train of sixteen two of the cars have a pantograph at either end, of which one is up
-      current(kit, -1, true, false);
-      current(kit, 1, false, false);
+      current(kit, -1, 'ahead', false);
+      current(kit, 1, 'back', false);
       cable(kit, 42.6);
       for (const x of [44.4, -44.4]) {
         post(kit, x, roof + 0.4, -4, 2.2);

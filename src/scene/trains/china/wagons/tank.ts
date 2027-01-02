@@ -25,7 +25,7 @@ export function tankWagon(): Car {
     emblem(pen, at(9.2), 19.7, 0.85, black);
     pen.text('GQ', at(13.2), 19.2, 1.7, black, 2.2, 'hei');
     pen.text('70', at(15), 18.9, 1.05, black, 1.4, 'hei');
-    pen.text('6611245', at(15.1), 17.3, 1.75, black, 6, 'hei');
+    pen.number('6611245', at(15.1), 17.3, 1.75, black, 6);
     pen.text('轻油', at(54.6), 19.1, 1.3, black, 3, 'hei');
     pen.text('易燃', at(54.6), 17.3, 1.3, black, 3, 'hei');
     notes(pen, ['载重 70t', '自重 23.4t', '容积 78.7m³', '换长 1.1'], at(54.6), 15.6, 0.78, 1.05, black);
@@ -42,7 +42,8 @@ export function tankWagon(): Car {
     if (s) plate(sill, 0, 4.6, 6.05, 7.15, 9.2, 9.75);
     else half.wall(L - 11.3, L - 4.6, 6.05, 7.15, 9.78, (on) => {
       on.fill(0, on.width, 6, 7.2, white);
-      on.text('GQ70 6611245', on.width / 2, 6.6, 0.95, black, 5.8, 'hei');
+      on.text('GQ70', on.width / 2 - 2, 6.6, 0.95, black, 1.9, 'hei');
+      on.number('6611245', on.width / 2 + 1.1, 6.6, 0.95, black, 3.5);
     });
     plate(sill, 3.3, 4.6, 5.75, 7.2, 9.3, 9.95);
     half.add(paint('#b9b7ad'), bar([half.x(v(9.3)), 7.1, 9.75], [half.x(v(9.25)), 12, 9.75], 0.8));

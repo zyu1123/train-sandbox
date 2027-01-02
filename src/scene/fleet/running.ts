@@ -1,9 +1,12 @@
 import type { Seen } from '../../sound';
+import type { TrainModel } from './trainModel';
 
 /** A train as it is in the frame being drawn, front car first. */
 export interface Running extends Seen {
   /** How far each body leans to the right, in radians. */
   leans: readonly number[];
+  /** Its bodies, for whoever gets in. */
+  model: Pick<TrainModel, 'bodyOf' | 'enter'>;
 }
 
 /**

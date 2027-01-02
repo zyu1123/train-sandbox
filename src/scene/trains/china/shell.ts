@@ -162,13 +162,14 @@ export class Shell {
 
   /** Such a strip as a plate, painted on its outer side and dark on the inner one, where one can look behind it. */
   plate(kit: Car, coat: Paint, section: Parameters<Shell['belt']>[0]): void {
-    kit.add(coat, this.belt(section)).add(M.dark, this.belt([...section].reverse()));
+    // the back of it is a little behind it: an engine whose cab one looks into is drawn from both sides, and the two would flicker through each other
+    kit.add(coat, this.belt(section)).add(M.dark, this.belt([...section].reverse().map((line) => ({ ...line, off: line.off - 0.15 }))));
   }
 
   /** The walls, papered with a drawing of each side and one of the fronts, and a floor that closes them. */
   walls(kit: Car, side: (pen: SidePen) => void, face: (pen: FacePen) => void): void {
     const { length, foot } = this.plan;
-    const front = new FacePen(this.edge, foot, this.high, 26);
+    const front = new FacePen(this.edge, foot, this.high, 26, true);
     face(front);
     kit.paste(front.canvas, this.front(1)).paste(front.canvas, this.front(-1));
     for (const z of [1, -1] as const) {
@@ -241,7 +242,8 @@ export class Shell {
   private flank(z: 1 | -1): THREE.BufferGeometry {
     const { length, profile, half, eaves } = this.plan;
     const last = length / 2;
-    const on = (x: number): number => (z > 0 ? x / length + 0.5 : 0.5 - x / length);
+    // the way round a corner may be longer than the drawing, beyond whose edge lies another one
+    const on = (x: number): number => Math.min(Math.max(z > 0 ? x / length + 0.5 : 0.5 - x / length, 0), 1);
     // the columns of one end from its corner backwards; `turned` as it looks from there, with the other side to its right
     const columns = (end: 1 | -1) => {
       const line = [

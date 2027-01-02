@@ -26,8 +26,8 @@ export const CHINA_STEAM: TrainType[] = [
     gap: 2.4,
     cars: { min: 2, max: 2 + MOST_WAGONS, usual: 7 },
     liveries: [
-      { id: '6200', name: '前进 6200', body: '#36456a', number: 6200 },
-      { id: '1043', name: '前进 1043“青年号”', body: '#a83f33', number: 1043, mate: { livery: '6200' } },
+      { id: '6200', name: '前进 6200', body: '#36456a', number: 6200, depot: '沈局沈段' },
+      { id: '1043', name: '前进 1043“青年号”', body: '#a83f33', number: 1043, depot: '沈局沈段', mate: { livery: '6200' } },
     ],
     // the wagons that were about while it was at work
     ...hauling(QJ, 0, CHINA_WAGONS, mixed([
@@ -46,8 +46,8 @@ export const CHINA_STEAM: TrainType[] = [
     gap: 2.4,
     cars: { min: 2, max: 2 + MOST_COACHES, usual: 6 },
     liveries: [
-      { id: '1257', name: '人民 1257', body: '#7d6c34', number: 1257 },
-      { id: '1091', name: '人民 1091', body: '#3f5a3a', number: 1091 },
+      { id: '1257', name: '人民 1257', body: '#7d6c34', from: '北京', to: '哈尔滨', home: '哈局哈段', number: 1257 },
+      { id: '1091', name: '人民 1091', body: '#3f5a3a', from: '北京', to: '哈尔滨', home: '哈局哈段', number: 1091 },
     ],
     ...withCoaches(RM, 0, 'green22', [
       ['seat', 1], ['seat', 2], ['seat', 4], ['seat', 7], ['seat', 9], ['seat', 11], ['seat', 13], ['seat', 15], ['seat', 17], ['seat', 19], ['seat', 21], ['seat', 23],

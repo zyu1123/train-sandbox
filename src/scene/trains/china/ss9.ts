@@ -3,7 +3,7 @@ import type { Livery } from '../../../data/trains';
 import { Assembly, bar, box, rod, shade } from '../../drawing/build';
 import { type Paint, paint } from '../../drawing/ink';
 import { type BogieStyle, Car, FacePen, GASKET, M, type SidePen, slabUp, tapered } from '../kit';
-import { FITTINGS, REAR, type Row, Skin, type Spot, backAt, belly, coil, cornered, damper, emblem, frontSheet, grab, hose, insulator, jumper, knuckle, lid, pantograph, plateNumber, rail, steps } from './shaoshan';
+import { FITTINGS, REAR, type Row, Skin, type Spot, backAt, belly, coil, cornered, damper, emblem, frontSheet, grab, hose, insulator, jumper, knuckle, lid, WIRE, pantograph, plateNumber, rail, steps } from './shaoshan';
 
 // ---------------------------------------------------------------------------
 // SS9G, measured through the cameras of six photographs at once: 0203 from the left, 0119 from the right, 0099 from in front, 0186
@@ -30,12 +30,10 @@ interface Look {
   /** Whether the caps over the hollows behind the fronts are still there. All engines have lost them since. */
   capped: boolean;
   /** The name of the depot: how far apart its characters stand, how high, and their size. */
-  depot: readonly [name: string, step: number, y: number, size: number];
+  depot: readonly [step: number, y: number, size: number];
   /** On the front, seen from there: the badge, and the middle of the number and how far apart its characters stand. */
   badge: readonly [y: number, r: number];
   figures: readonly [x: number, y: number, step: number];
-  /** A wiper turns about its foot; its arm reaches to a joint on the blade, which has two ends. */
-  wipers: readonly (readonly [foot: Dot, joint: Dot, low: Dot, high: Dot])[];
   /** On the side: the number, and the mark of the cab below it, both counted from the end. */
   aside: readonly [d: number, y: number, step: number];
   cab: readonly [d: number, y: number, size: number];
@@ -47,17 +45,13 @@ interface Look {
   plate: readonly [string, string, string];
 }
 
-type Dot = readonly [number, number];
-
 const LOOKS: Record<string, Look> = {
   guangzhou: {
-    red: '#bb3a3b', skirt: '#454a50', capped: true, depot: ['广铁广段', 1.66, 10.69, 1.04], badge: [14.3, 0.84], figures: [0.05, 8.47, 0.86],
-    wipers: [[[3.96, 16.43], [1.38, 18.66], [1.79, 17.23], [1.16, 20.02]], [[-4.03, 16.48], [-6.4, 18.57], [-6.49, 17.37], [-6.53, 20.15]]],
+    red: '#bb3a3b', skirt: '#454a50', capped: true, depot: [1.66, 10.69, 1.04], badge: [14.3, 0.84], figures: [0.05, 8.47, 0.86],
     aside: [8.6, 14.95, 0.86], cab: [8.58, 13.2, 1], warned: true, grab: [9.1, 14.2], plate: ['#a8a28c', '#686c60', '#cfcbb7'],
   },
   shenyang: {
-    red: '#c5433c', skirt: '#515c65', capped: false, depot: ['沈局沈段', 1.14, 10.6, 1.14], badge: [14.8, 0.88], figures: [0.35, 8.36, 0.81],
-    wipers: [[[4.06, 16.45], [5.9, 18.75], [5.9, 17.5], [5.95, 19.9]], [[-4.06, 16.45], [-5.9, 18.75], [-5.9, 17.5], [-5.95, 19.9]]],
+    red: '#c5433c', skirt: '#515c65', capped: false, depot: [1.14, 10.6, 1.14], badge: [14.8, 0.88], figures: [0.35, 8.36, 0.81],
     aside: [9.17, 14.95, 0.92], cab: [9.23, 13.38, 0.85], warned: false, grab: [8.5, 13.6], plate: ['#d3b173', '#9c2f2b', '#e6cf98'],
   },
 };
@@ -67,6 +61,7 @@ const FRONT: Row[] = [
   [FOOT, 2.6, HALF], [5.8, 1.85, HALF], [HEM, 1.27, HALF], [8.6, 0.68, HALF], [9.62, 0.24, HALF], [10.4, 0.04, HALF], [11.2, 0, HALF], [12.5, 0.14, HALF], [13.6, 0.5, HALF],
   [14.8, 1, HALF], [15.8, 1.46, HALF], [16.67, 1.91, HALF], [19.2, 3.49, HALF], [21.78, 5.11, HALF], [GUTTER, 5.6, HALF], [23, 6.05, 9.39], [ROOF, 8.05, TOP], [PARAPET, 10.85, CREST],
 ];
+const CAP = paint('#c23a34', 'bare');
 const bowed = cornered(CORNER, BOW);
 /** Where the side begins behind the middle of the front, which depends on the width there. */
 const behind = (half: number): number => bowed(half).at(-1)?.[1] ?? 0;
@@ -97,6 +92,7 @@ function side(pen: SidePen, livery: Livery, p: Look): void {
     // two windows: one that slants with the front, and one to open
     pen.poly(path([[7.5, 20.33], [9, 20.33], [9, 16.96], [6.3, 16.96]]), GASKET);
     pen.poly(path([[7.62, 20.05], [8.72, 20.05], [8.72, 17.24], [6.7, 17.24]]), '#5c6864');
+    pen.lit();
     pen.round(...span(9.46, 12.8), 16.59, 20.62, 0.85, GASKET);
     pen.pane(...span(10.05, 12.21), 17.2, 20.02, 0.3, WHITE, 0.27);
     // the hollow above the steps
@@ -123,8 +119,8 @@ function side(pen: SidePen, livery: Livery, p: Look): void {
     pen.quiet(x0 + 0.5, x1 - 0.5, 14.8, 20.95);
     pen.fill(x0 + 0.6, x1 - 0.6, 14.2, 14.32, '#8d918b');
   }
-  const [name, step, y, size] = p.depot;
-  [...name].forEach((c, i) => pen.text(c, L / 2 + way * (i - 1.5) * step, y, size, WHITE, undefined, 'hei'));
+  const [step, y, size] = p.depot;
+  [...(livery.depot ?? '')].forEach((c, i, { length }) => pen.text(c, L / 2 + way * (i - (length - 1) / 2) * step, y, size, WHITE, undefined, 'hei'));
   const [rim, ground, letters] = p.plate;
   pen.fill(L / 2 - 1.45, L / 2 + 1.45, 7.88, 8.94, rim);
   pen.fill(L / 2 - 1.33, L / 2 + 1.33, 8, 8.82, ground);
@@ -147,17 +143,11 @@ function face(pen: FacePen, livery: Livery, p: Look): void {
   for (const s of [-1, 1]) {
     const span = (a: number, b: number): [number, number] => (s < 0 ? [-b, -a] : [a, b]);
     pen.pane(...span(0.72, 7.17), 17.03, 21.4, 0.05, '#373f42', 0.38);
-    // two lamps behind glass
+    // two lamps behind glass: the white one outside, the red one inside
     pen.fill(...span(4.33, 7.62), 10.12, 11.96, '#4d5250');
     pen.fill(...span(4.58, 7.37), 10.36, 11.72, '#8b8c83');
-    pen.disc(s * 5.18, 11.04, 0.6, '#4a4b48');
     for (const a of [4.78, 5.75]) pen.disc(s * a, 8.95, 0.42, '#5b5450');
     pen.text('列车供电', s * 5.44, 7.02, 0.4, '#dfe3e2', undefined, 'hei');
-  }
-  for (const [foot, joint, low, high] of p.wipers) {
-    pen.line([foot, joint], 0.17, '#24292b');
-    pen.line([low, high], 0.24, '#24292b');
-    pen.disc(foot[0], foot[1], 0.3, '#24292b');
   }
   pen.seam(-2.45, 2.45, 10.12, 11.95, '#a9aaa2', 0.1);
   for (let i = 0; i < 7; i++) pen.fill(-2.2, 2.2, 10.36 + i * 0.205, 10.45 + i * 0.205, '#6d6c65');
@@ -321,7 +311,7 @@ export function ss9(livery: Livery): Car {
   skin.corner([...edges.slice(upTo(ROOF)), [18.2, PARAPET, CREST], [34.4, ROOF, TOP]]);
   const span = L / 2 - part;
   skin.wall([[span, HEM, HALF], [span, GUTTER, HALF], [-span, GUTTER, HALF], [-span, HEM, HALF]]).wall([[span, GUTTER, HALF], [span, ROOF, TOP], [-span, ROOF, TOP], [-span, GUTTER, HALF]]);
-  const drawn = new FacePen(HALF, FOOT, PARAPET, 24);
+  const drawn = new FacePen(HALF, FOOT, PARAPET, 24, true);
   face(drawn, livery, p);
   skin.fronts(drawn.canvas, frontSheet(L / 2, FRONT, bowed));
 
@@ -334,11 +324,10 @@ export function ss9(livery: Livery): Car {
   if (p.capped) cap(end, paint(p.red));
   beam(end, p);
   kit.include(end, new THREE.Matrix4()).include(end, REAR);
-  // one of the two pantographs is up
-  const raised = new Assembly();
-  pantograph(raised, L / 2 - SHOE, ROOF, 11.6);
-  kit.include(raised, REAR);
-  pantograph(kit, L / 2 - SHOE, ROOF, 4.7);
+  // the one further back is up, whichever way it goes
+  for (const end of [1, -1] as const) {
+    pantograph(kit, end > 0 ? 'back' : 'ahead', L / 2 - SHOE, ROOF, WIRE, 4.7, end < 0);
+  }
   roofGear(kit);
   for (const x of [-56, -38, -20, 0, 20, 38, 56]) kit.add(GEAR, ...[-7.6, 7.6].map((z) => box(0.4, 0.45, 0.2, x, ROOF + 0.2, z)));
 
@@ -350,7 +339,9 @@ export function ss9(livery: Livery): Car {
       rod(r, 0.24, 'x', 0, 0, 0, 20).rotateZ(tilt).translate(L / 2 - backAt(FRONT, y) - BOW * z ** 2 + out, y, z).rotateY(turn);
     for (const z of [-1, 1]) {
       kit.lens(`${name}head`, lens(0.6, 0, 0.02, 11.04, z * 6.7));
-      for (const at of [4.78, 5.75]) kit.lens(`${name}tail`, lens(0.27, -0.45, 0.2, 8.95, z * at));
+      kit.lens(`${name}tail`, lens(0.6, 0, 0.02, 11.04, z * 5.18));
+      // the two sockets for the cables below them have red caps, which are no lamps
+      for (const at of [4.78, 5.75]) kit.add(CAP, lens(0.27, -0.45, 0.2, 8.95, z * at));
     }
     kit.lens(`${name}head`, lens(0.8, 0.75, 0.04, 24.15, 0));
   }

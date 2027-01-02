@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { type Goods, MOST_WAGONS, TRAINS, exchanged, makeUpOf, ranked, resizedLoad, trainType, wagonOf, withWagon } from '.';
 
-const HAULERS = TRAINS.flatMap((type) => (type.goods ? [{ type, goods: type.goods }] : []));
+const ALL = TRAINS.flatMap((type) => (type.goods ? [{ type, goods: type.goods }] : []));
+const HAULERS = ALL.filter(({ goods }) => !goods.coaches);
+const EXPRESSES = ALL.filter(({ goods }) => goods.coaches);
 /** Those that have certain sidings to choose from, by their names. */
-const from = (siding: string): string[] => HAULERS.filter(({ goods: { wagons } }) => wagons.some((w) => w.siding === siding)).map(({ type }) => type.id).sort();
+const from = (siding: string): string[] => ALL.filter(({ goods: { wagons } }) => wagons.some((w) => w.siding === siding)).map(({ type }) => type.id).sort();
 const { goods } = trainType('df4b') as { goods: Goods };
 const wagon = (name: string) => goods.wagons.find((w) => w.name === name)!;
 const way = (name: string) => goods.makeUps.find((w) => w.name === name)!;
@@ -154,5 +156,31 @@ describe('a longer or a shorter train', () => {
     expect(resizedLoad(goods, own, 0)).toEqual([]);
     expect(resizedLoad(goods, ['c80', 'army-coach'], 4)).toEqual(['c80', 'army-coach', 'army-coach', 'army-coach']);
     for (const model of resizedLoad(goods, own, 11)) expect(wagonOf(goods, model)).toBeDefined();
+  });
+});
+
+describe('the coaches there are', () => {
+  it('are all those of their country behind every engine, its own set first', () => {
+    const behind = (id: string): string[] => trainType(id).goods!.wagons.flatMap(({ models }) => models);
+    for (const id of ['ss9', 'hxd3d', 'df4bk', 'df11', 'df11g', 'rm']) expect(behind(id).sort(), id).toEqual(behind('ss8').sort());
+    for (const id of ['d51', 'tsubame', 'ef65', 'ef81', 'hokutosei']) expect(behind(id).sort(), id).toEqual(behind('c62').sort());
+    expect(trainType('ss9').goods!.wagons[0].siding).toBe('25T 白皮');
+    expect(behind('ss8').some((model) => behind('c62').includes(model))).toBe(false);
+  });
+
+  it('are numbered by kind, and the last one is turned round to show its lamps', () => {
+    const units = trainType('ss9').units(5, ['green22-seat', 'white25-sleeper', 'green22-seat', 'green22-seat']);
+    expect(units.map(({ model }) => model)).toEqual(['engine', 'green22-seat', 'white25-sleeper', 'green22-seat', 'green22-seat-last']);
+    expect(units.map(({ nth = 0 }) => nth)).toEqual([0, 0, 0, 1, 2]);
+    expect(units.map(({ turned }) => !!turned)).toEqual([false, false, false, false, true]);
+  });
+
+  it('make up a train of any length, also a longer one than there really was', () => {
+    for (const { type, goods } of EXPRESSES) {
+      expect(type.cars.min, type.id).toBe(goods.engine.length);
+      let load: string[] = [];
+      for (let count = 0; count <= type.cars.max - goods.engine.length; count++) expect((load = resizedLoad(goods, load, count)), `${type.id} ${count}`).toHaveLength(count);
+      for (let count = load.length; count >= 0; count--) expect((load = resizedLoad(goods, load, count)), `${type.id} ${count}`).toHaveLength(count);
+    }
   });
 });

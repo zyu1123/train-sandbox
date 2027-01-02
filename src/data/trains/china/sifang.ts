@@ -58,6 +58,7 @@ export const SIFANG: TrainType[] = [
   },
   {
     id: 'crh380a',
+    dots: true,
     name: 'CRH380A 和谐号',
     family: '动车组',
     since: 2010,
