@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AIR } from './air';
 import { LAMPLIGHT } from './beams';
 import { PAINT } from './look';
+import { STARS } from './stars';
 import { BLOCK } from './survey';
 import { TOWNLIGHT } from './town';
 
@@ -25,14 +26,17 @@ interface Hour {
   ground: Rgb;
   mist: Rgb;
   lamps: number;
+  /** What is seen of the sky just above the horizon, and high up. */
+  low: Rgb;
+  high: Rgb;
 }
 
 /** These are the numbers to turn for another light. At night there is more of it than there would be, and it is bluer, or nobody could see the trains. */
 const HOURS: readonly Hour[] = [
-  { night: 0, direct: [1.34, 1.2, 0.96], sky: [0.235, 0.3, 0.4], overcast: [0.44, 0.49, 0.555], ground: [0.15, 0.13, 0.1], mist: [0.62, 0.64, 0.64], lamps: 0.35 },
-  { night: 0.45, direct: [1.02, 0.7, 0.42], sky: [0.19, 0.225, 0.315], overcast: [0.27, 0.285, 0.33], ground: [0.095, 0.075, 0.06], mist: [0.56, 0.45, 0.37], lamps: 0.7 },
-  { night: 0.8, direct: [0.6, 0.29, 0.13], sky: [0.088, 0.09, 0.165], overcast: [0.115, 0.115, 0.155], ground: [0.045, 0.033, 0.03], mist: [0.2, 0.14, 0.15], lamps: 1.05 },
-  { night: 1, direct: [0.033, 0.05, 0.098], sky: [0.011, 0.017, 0.037], overcast: [0.011, 0.017, 0.037], ground: [0.006, 0.007, 0.011], mist: [0.022, 0.03, 0.05], lamps: 1.25 },
+  { night: 0, direct: [1.34, 1.2, 0.96], sky: [0.235, 0.3, 0.4], overcast: [0.44, 0.49, 0.555], ground: [0.15, 0.13, 0.1], mist: [0.62, 0.64, 0.64], lamps: 0.35, low: [0.8, 0.9, 0.96], high: [0.4, 0.66, 0.91] },
+  { night: 0.45, direct: [1.02, 0.7, 0.42], sky: [0.19, 0.225, 0.315], overcast: [0.27, 0.285, 0.33], ground: [0.095, 0.075, 0.06], mist: [0.56, 0.45, 0.37], lamps: 0.7, low: [0.97, 0.81, 0.67], high: [0.56, 0.68, 0.84] },
+  { night: 0.8, direct: [0.6, 0.29, 0.13], sky: [0.088, 0.09, 0.165], overcast: [0.115, 0.115, 0.155], ground: [0.045, 0.033, 0.03], mist: [0.2, 0.14, 0.15], lamps: 1.05, low: [0.9, 0.53, 0.34], high: [0.27, 0.29, 0.47] },
+  { night: 1, direct: [0.033, 0.05, 0.098], sky: [0.011, 0.017, 0.037], overcast: [0.011, 0.017, 0.037], ground: [0.006, 0.007, 0.011], mist: [0.022, 0.03, 0.05], lamps: 1.25, low: [0.125, 0.165, 0.27], high: [0.035, 0.055, 0.13] },
 ];
 
 const three = (): { value: THREE.Vector3 } => ({ value: new THREE.Vector3() });
@@ -47,6 +51,8 @@ export const daylight = {
   uOvercast: three(),
   uBounced: three(),
   uMist: three(),
+  uLowSky: three(),
+  uHighSky: three(),
   uLamps: { value: 0 },
   uLying: AIR.uLying,
 };
@@ -61,13 +67,15 @@ export function lookUp(): void {
   const next = Math.max(HOURS.findIndex((hour) => hour.night >= night), 1);
   const [a, b] = [HOURS[next - 1], HOURS[next]];
   const part = (night - a.night) / (b.night - a.night);
-  const mix = (into: THREE.Vector3, of: 'direct' | 'sky' | 'overcast' | 'ground' | 'mist'): THREE.Vector3 => into.set(...a[of]).lerp(new THREE.Vector3(...b[of]), part);
+  const mix = (into: THREE.Vector3, of: 'direct' | 'sky' | 'overcast' | 'ground' | 'mist' | 'low' | 'high'): THREE.Vector3 => into.set(...a[of]).lerp(new THREE.Vector3(...b[of]), part);
   // while it turns into another hour the shadows fade, and come back on the other side
   mix(daylight.uDirect.value, 'direct').multiplyScalar(AIR.uTurned.value);
   mix(daylight.uSkylight.value, 'sky');
   mix(daylight.uOvercast.value, 'overcast');
   mix(daylight.uBounced.value, 'ground');
   mix(daylight.uMist.value, 'mist');
+  mix(daylight.uLowSky.value, 'low');
+  mix(daylight.uHighSky.value, 'high');
   daylight.uLamps.value = a.lamps + (b.lamps - a.lamps) * part;
   daylight.uNight.value = isDark();
   daylight.uLate.value = THREE.MathUtils.smoothstep(night, 0.6, 1);
@@ -103,6 +111,9 @@ uniform vec3 uSkylight; // and from above, also in the shade
 uniform vec3 uOvercast; // the same when it rains
 uniform vec3 uBounced; // and from the ground
 uniform float uLamps; // how much lamps count beside all that
+uniform vec3 uLowSky; // the sky above the horizon, and high up
+uniform vec3 uHighSky;
+uniform mat3 uAround; // from what the camera sees to how it lies
 uniform vec3 uMist;   // what fog looks like
 uniform float uLying; // how much of it lies on the ground
 uniform float uLevel; // the light that falls on the sheet under the table
@@ -134,6 +145,7 @@ float nearness(vec2 uv) {
 }
 
 ${LAMPLIGHT}
+${STARS}
 ${TOWNLIGHT}
 
 vec3 toLight(vec3 c) {
@@ -235,11 +247,26 @@ vec3 backdrop() {
   return inSun(SHEET, uLevel, uUp, 1.0, vec3(0.0), 0.0);
 }
 
+/** How far the sheet has turned into the sky in this direction. Who looks down on the table sees nothing of that. */
+float horizon(vec3 way) {
+  return smoothstep(-0.25, -0.02, way.y);
+}
+
+/** What there is where nothing stands: the sky, and below the horizon what the sheet turns into. */
+vec3 heavens(vec3 way) {
+  float covered = max(clouds(), 0.7 * uWeather.y);
+  vec3 sky = mix(uLowSky, uHighSky, smoothstep(0.0, 0.5, way.y));
+  sky = mix(sky, luma(sky) * vec3(0.91, 0.96, 1.02), 0.85 * covered);
+  sky = starry(sky, way, smoothstep(0.75, 1.0, uLate) * (1.0 - smoothstep(0.0, 0.4, covered)));
+  return mix(backdrop(), sky, horizon(way));
+}
+
 /** The colour at a place, with the strokes that belong to the surface. */
 vec3 washed(vec2 uv, float here, float far) {
   vec3 behind = backdrop();
+  vec3 way = normalize(uAround * vec3((uv * 2.0 - 1.0) * uSpan, -1.0));
   // the nearer things may come to the camera, the less exactly is known how far off the others are
-  if (here * uClip.y < 1.001 + 1.5e-7 * uClip.y / uClip.x) return misty(hazy(behind, 0.0), vec3((uv * 2.0 - 1.0) * uSpan, -1.0) * uClip.y, 0.0);
+  if (here * uClip.y < 1.001 + 1.5e-7 * uClip.y / uClip.x) return misty(hazy(heavens(way), 0.0), vec3((uv * 2.0 - 1.0) * uSpan, -1.0) * uClip.y, 0.0);
   vec4 seen = textureLod(tColour, uv, 0.0);
   vec4 surface = textureLod(tSurface, uv, 0.0);
   vec3 facing = normalize(surface.xyz * 2.0 - 1.0);
@@ -254,7 +281,11 @@ vec3 washed(vec2 uv, float here, float far) {
   vec3 lit = inSun(seen.rgb, surface.a, facing, open, lamps, strokes);
   if (uWeather.x > 0.0) lit = wetted(lit, at, facing, open, lamps);
   if (glow > 0.02) lit = max(lit, shining(seen.rgb, glow) * (uNight ? uLit : 1.0));
-  return misty(mix(hazy(mix(lit, behind, 0.45 * far * (1.0 - glow)), here), lit, glow * 0.7), at, here);
+  vec3 there = mix(lit, behind, 0.45 * far * (1.0 - glow));
+  // the sheet turns into the sky somewhere out there
+  float lost = smoothstep(2500.0, 12500.0, 1.0 / here) * horizon(way);
+  if (lost > 0.0) there = mix(there, heavens(vec3(way.x, min(way.y, 0.0), way.z)), lost);
+  return misty(mix(hazy(there, here), lit, glow * 0.7), at, here);
 }
 
 /** What is drawn at one spot, which is the middle of a pixel of step one. */
