@@ -284,7 +284,14 @@ const tilted = (solid: THREE.BufferGeometry, off: number, y: number, a: number):
 
 type Put = (coat: Paint, ...solids: THREE.BufferGeometry[]) => void;
 
-function gear(kit: Car, end: 1 | -1, number: string): void {
+/** The glass of a lamp that is wider than it is high, with its corners taken off, looking ahead. */
+function oblong(wide: number, high: number, deep = 0.26): THREE.BufferGeometry {
+  const [w, h, r] = [wide / 2, high / 2, 0.08];
+  const edge: Flat[] = [[w - r, -h], [w, r - h], [w, h - r], [w - r, h], [r - w, h], [-w, h - r], [-w, r - h], [r - w, -h]];
+  return new THREE.ExtrudeGeometry(new THREE.Shape(edge.map(([x, y]) => new THREE.Vector2(x, y))), { depth: deep, bevelEnabled: false }).translate(0, 0, -deep / 2).rotateY(Math.PI / 2);
+}
+
+function gear(kit: Car, end: 1 | -1, number: string, diodes: boolean): void {
   const put: Put = (coat, ...solids) => void kit.add(coat, ...solids.map((solid) => atEnd(end, solid)));
   const [head, tail] = end > 0 ? (['head', 'tail'] as const) : (['rear-head', 'rear-tail'] as const);
 
@@ -293,16 +300,18 @@ function gear(kit: Car, end: 1 | -1, number: string): void {
     pen.fill(-1.45, 1.45, 0, 1.5, RED);
     pen.text(number, 0, 0.75, 1.72, '#ecebe4', 2.75, 'latin');
   }, (board) => void atEnd(end, tilted(board.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, -0.16, 0, 0)), 0.04, 20.92, -5.48)));
-  kit.lens(head, atEnd(end, tilted(rod(0.42, 0.24, 'x', 0, 0, 0, 20), 0.06, 20.66, -0.22)));
+  kit.lens(head, atEnd(end, tilted(diodes ? rod(0.42, 0.24, 'x', 0, 0, 0, 20) : oblong(1.05, 0.76, 0.24), 0.06, 20.66, -0.22)));
 
   onScreen(put);
   onPlate(put);
   besideCab(put);
   lampsAndSteps(put);
   underneath(put);
+  // as they were built they have a white lamp and a red one beside it, both square, behind one glass. Those with diodes are round, and the other way about
   for (const s of [1, -1]) {
-    kit.lens(head, atEnd(end, rod(0.5, 0.26, 'x', ...at(-0.68, 6.6, s * 7.2), 20)));
-    kit.lens(tail, atEnd(end, rod(0.34, 0.26, 'x', ...at(-0.68, 6.52, s * 6.05), 16)));
+    const lamp = (shape: THREE.BufferGeometry, y: number, a: number): THREE.BufferGeometry => atEnd(end, shape.translate(...at(-0.68, y, s * a)));
+    kit.lens(head, diodes ? lamp(rod(0.5, 0.26, 'x', 0, 0, 0, 20), 6.6, 7.2) : lamp(oblong(1.16, 1.02), 6.52, 6.2));
+    kit.lens(tail, diodes ? lamp(rod(0.34, 0.26, 'x', 0, 0, 0, 16), 6.52, 6.05) : lamp(oblong(0.52, 1.02), 6.52, 7.14));
   }
 }
 
@@ -396,7 +405,7 @@ export function ge44iii(livery: Livery): Car {
   const kit = new Car();
   const number = `${livery.number}`;
   shell(kit, number, livery.id === '647');
-  for (const end of [1, -1] as const) gear(kit, end, number);
+  for (const end of [1, -1] as const) gear(kit, end, number, !!livery.diodes);
   roof(kit, placeAt);
   belly(kit, at);
   return kit;
