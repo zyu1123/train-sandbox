@@ -826,8 +826,8 @@ const TINTS = { transparent: true, depthWrite: false, blending: THREE.CustomBlen
 /** The same for a lamp that is out: at night it is as dark as anything else. */
 export const unlit = (color: string): THREE.ShaderMaterial => wash(color, 1, 0);
 
-/** A flat colour that takes no light, like a lamp, and is there at night as well if it `shines`. If it is see-through, it tints what is under it and leaves the lines alone. */
-export function wash(color: string, opacity = 1, shines = 1): THREE.ShaderMaterial {
+/** A flat colour that takes no light, like a lamp, and is there at night as well if it `shines`. If it is see-through, it tints what is under it and leaves the lines alone. What `shines` in part is taken for a window, and has the colour of a lit room; a lamp that is not quite on `adds` so much of its own by night. */
+export function wash(color: string, opacity = 1, shines = 1, adds = 0): THREE.ShaderMaterial {
   const [r, g, b] = paint(color);
   const sheer = opacity < 1;
   return new THREE.ShaderMaterial({
@@ -842,12 +842,14 @@ void main() {
     fragmentShader: `${WRITES}
 uniform vec4 uColour;
 uniform float uShines;
+uniform float uAdds;
+uniform float uNight;
 void main() {
   gl_FragColor = ${sheer ? 'uColour' : 'vec4(uColour.rgb, 0.0)'};
   inkSurface = ${sheer ? 'vec4(0.0)' : 'vec4(0.5, 0.5, 1.0, 1.0)'};
-  inkChanges = ${sheer ? 'vec4(0.0)' : 'vec4(1.0, uShines, 0.0, 0.0)'};
+  inkChanges = ${sheer ? 'vec4(0.0)' : 'vec4(1.0, uShines, uAdds * min(uNight / 0.8, 1.0), 0.0)'};
 }`,
-    uniforms: { uColour: { value: new THREE.Vector4(r / 255, g / 255, b / 255, opacity) }, uShines: { value: shines } },
+    uniforms: { uColour: { value: new THREE.Vector4(r / 255, g / 255, b / 255, opacity) }, uShines: { value: shines }, uAdds: { value: adds }, uNight: AIR.uNight },
     ...(sheer && TINTS),
   });
 }

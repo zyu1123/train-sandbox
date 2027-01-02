@@ -28,7 +28,7 @@ export function between(dark: string, lit: string, power: number): THREE.Materia
     const [from, to] = [dark, lit].map((color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)));
     steps = Array.from({ length: STEPS }, (_, k) => {
       const part = reddened((k + 0.5) / STEPS);
-      return wash(`#${from.map((c, i) => Math.round(c + (to[i] - c) * part[i]).toString(16).padStart(2, '0')).join('')}`, 1, part[0]);
+      return wash(`#${from.map((c, i) => Math.round(c + (to[i] - c) * part[i]).toString(16).padStart(2, '0')).join('')}`, 1, 0, part[0]);
     });
     shades.set(key, steps);
   }
