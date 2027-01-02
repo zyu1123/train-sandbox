@@ -138,6 +138,13 @@ describe('saving', () => {
     expect(read?.boxed).toEqual({ type: '', livery: '', cars: 0 });
   });
 
+  it('remembers what has been put out in an engine', () => {
+    const route = [{ piece: 'p1', path: 0, dir: 1 }];
+    const text = (dark: unknown) => JSON.stringify({ version: 3, pieces: [], trains: [{ id: 1, route, front: 9, direction: 1, spec: {}, dark }] });
+    expect(parseSave(text(['fire', 7]))?.trains[0]?.dark).toEqual(['fire']);
+    expect(parseSave(text('fire'))?.trains[0]?.dark).toBeUndefined();
+  });
+
   it('leaves out the trains that are damaged, and one that has the number of another', () => {
     const route = [{ piece: 's13', path: 0, dir: 1 }];
     const spec = { type: '103', livery: 'yamanote', cars: 4 };

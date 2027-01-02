@@ -1,0 +1,69 @@
+/* ---- how near the camera is, at the right edge of the window ---- */
+
+.zoom {
+  position: absolute;
+  top: 84px;
+  right: 14px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 46px;
+  padding: 3px 0;
+}
+
+.zoom .btn {
+  min-width: 34px;
+  padding: 0 2px;
+}
+
+.zoom .times {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom input {
+  width: 24px;
+  height: clamp(70px, 100vh - 500px, 150px);
+  margin: 2px 0;
+  writing-mode: vertical-lr;
+  direction: rtl; /* near is at the top */
+  accent-color: var(--accent);
+  cursor: grab;
+}
+
+.zoom input:active {
+  cursor: grabbing;
+}
+
+.zoom input:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- the film that is being made ---- */
+
+.filming i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border: 1.3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.filming[aria-pressed='true'] {
+  font-variant-numeric: tabular-nums;
+}
+
+.filming[aria-pressed='true'] i {
+  background: #d0281a;
+  animation: filming 1.2s infinite;
+}
+
+@keyframes filming {
+  50% {
+    opacity: 0.25;
+  }
+}

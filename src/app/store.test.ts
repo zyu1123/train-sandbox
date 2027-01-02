@@ -9,8 +9,8 @@ import { parseSave, serializeSave } from '../core/save';
 import { inTheWay } from '../core/traffic';
 import { poseOnRoute, trainFits } from '../core/train';
 import { trainType } from '../data/trains';
-import { MOST_TRAINS, othersThan, sim } from './fleet';
-import { chosenTrain, isBuilding, specAtHand, useStore } from './store';
+import { MOST_TRAINS, othersThan, sim, unitsOf } from './fleet';
+import { carNow, chosenTrain, isBuilding, seatsIn, specAtHand, useStore } from './store';
 import { saveOf, tableFrom } from './store/saved';
 
 const s = () => useStore.getState();
@@ -170,10 +170,11 @@ describe('the trains on the table', () => {
     s().setTrainType('c62');
     s().setCars(4);
     s().setThrottle(0.5);
-    expect(specAtHand(s())).toEqual({ type: 'c62', livery: 'niseko', cars: 4 });
+    const spec = { type: 'c62', livery: 'niseko', cars: 4, load: ['navy-suha45', 'navy-suha45'] };
+    expect(specAtHand(s())).toEqual(spec);
     const piece = s().layout.pieces.find((p) => p.def === 'S280')!;
     s().putTrain(nearestOnPiece(piece, piece.pose.x + 100, piece.pose.y));
-    expect(own()).toEqual({ id: 1, spec: { type: 'c62', livery: 'niseko', cars: 4 }, throttle: 0, direction: 1 });
+    expect(own()).toEqual({ id: 1, spec, throttle: 0, direction: 1 });
     sound();
   });
 
@@ -181,6 +182,44 @@ describe('the trains on the table', () => {
     s().setSeat('cab');
     s().removeTrain(2);
     expect(s()).toMatchObject({ chosen: 1, seat: 'cab' });
+  });
+
+  it('are gone along with from any of their vehicles, round and round', () => {
+    s().setTrainType('ivh');
+    s().setCar(3);
+    expect(s()).toMatchObject({ car: 3, seat: 'beside' });
+    s().setSeat('along');
+    s().setCar(2);
+    expect(s()).toMatchObject({ car: 2, seat: 'along' });
+    s().setCar(3);
+    s().setSeat('saloon');
+    s().setCar(4);
+    expect(s()).toMatchObject({ car: 4, seat: 'saloon' });
+    s().setCar(-1);
+    // nobody sits in the van, and so the camera goes beside it
+    expect(carNow(s())).toBe(7);
+    expect(s().seat).toBe('beside');
+    // from there one gets into the best coach, and is in that one from then on
+    s().setSeat('saloon');
+    expect(s()).toMatchObject({ car: 5, seat: 'saloon' });
+    // all the coaches can be taken off
+    for (let count = 7; count >= 2; count--) s().setCars(count);
+    expect(unitsOf(own().spec).map(({ model }) => model)).toEqual(['engine', 'tender']);
+    expect(carNow(s())).toBe(1);
+    expect(seatsIn(s())).not.toContain('saloon');
+    expect(seatsIn(s())).toContain('works');
+    s().setTrainType('e5');
+    expect(seatsIn(s())).not.toContain('works');
+  });
+
+  it('have a seat in a coach only where there is such a coach', () => {
+    s().setSeat('saloon');
+    expect(s().seat).not.toBe('saloon');
+    s().setSeat('drive');
+    expect(s().seat).toBe('drive');
+    s().setTrainType('ivh');
+    s().setSeat('saloon');
+    expect(s().seat).toBe('saloon');
   });
 
   it('can be put somewhere else, but not onto one another', () => {
@@ -245,7 +284,7 @@ describe('the trains on the table', () => {
     s().setCars(1);
     s().putTrain({ piece: piece.id, path: 0, s: 140 });
     sound();
-    s().setTrainType('hokutosei');
+    s().setTrainType('cr400af');
     expect(said()).toMatch('地方不够');
     expect(own().spec).toMatchObject({ type: 'kiha40', cars: 1 });
     s().setCars(2);
@@ -253,7 +292,7 @@ describe('the trains on the table', () => {
     s().addTrain('kiha40');
     expect(said()).toMatch('腾不出');
     s().removeTrain();
-    s().addTrain('hokutosei');
+    s().addTrain('cr400af');
     expect(said()).toMatch('轨道太短');
     sound();
   });
@@ -781,5 +820,29 @@ describe('the size of the table', () => {
       s().toggleDrawer('shed');
       expect(s().view.nonce).toBe(nonce + 1);
     }
+  });
+});
+
+describe('a look inside the train', () => {
+  const s = () => useStore.getState();
+  beforeEach(() => {
+    s().loadSample('town');
+    s().setTrainType('ivh');
+  });
+
+  it('ends where one was before, beside the same vehicle', () => {
+    s().setSeat('along');
+    s().setCar(0);
+    s().setSeat('saloon');
+    expect(s().car).toBeGreaterThan(0);
+    s().setSeat('works');
+    s().standUp();
+    expect(s()).toMatchObject({ seat: 'along', car: 0 });
+  });
+
+  it('ends at the table if the train has no such place any more', () => {
+    s().setSeat('works');
+    s().standUp();
+    expect(s().seat).toBe('table');
   });
 });

@@ -17,6 +17,7 @@ import { Measures, TableSize } from './TableSize';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { TrainNumbers } from './TrainNumbers';
+import { Zoom } from './Zoom';
 import { useKeyboard } from './useKeyboard';
 
 /** Everything that lies over the table and round it. */
@@ -30,6 +31,7 @@ function Panels() {
       {(drawer === 'list' || drawer === 'check') && <Pins />}
       {drawer === 'size' && <Measures />}
       <TopBar />
+      <Zoom />
       {building && !drawer && <PartsBox />}
       <div className="desk">
         <Controller />

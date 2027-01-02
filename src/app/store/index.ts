@@ -51,6 +51,8 @@ export const useStore = create<State>()((set, get) => ({
   shunting: false,
   view: { preset: 'angled', nonce: 0 },
   seat: 'table',
+  stood: null,
+  car: 0,
   admiring: false,
   drawer: null,
   shown: null,

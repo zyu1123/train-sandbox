@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
-import { SEATS, chosenTrain, useStore } from '../app/store';
+import { useAir } from '../app/air';
+import { chosenTrain, seatsIn, useStore } from '../app/store';
 import { nextGradient } from '../core/gradient';
 import { clamp } from '../core/math';
 import { t } from '../lang';
 import { useSettings } from '../sound';
-import { honk } from './horn';
+import { film } from './film';
+import { honk, whistleOff } from './horn';
 
 const THROTTLE_STEP = 0.05;
 
@@ -29,11 +31,12 @@ export function useKeyboard(): void {
 
       if (e.metaKey || e.ctrlKey) {
         const key = keyOf(e).toLowerCase();
-        if (key !== 'z' && key !== 'y' && key !== 's' && key !== 'a') return;
+        if (key !== 'z' && key !== 'y' && key !== 's' && key !== 'a' && key !== 'd') return;
         e.preventDefault();
         // nobody works on the table without seeing what they do
         if (s.admiring) return;
         if (key === 's') s.keep();
+        else if (key === 'd') s.copy();
         else if (key === 'a') s.tool.type !== 'all' && s.takeAll();
         else if (e.shiftKey || key === 'y') s.redo();
         else s.undo();
@@ -73,7 +76,7 @@ export function useKeyboard(): void {
           break;
         case 'v':
         case 'V':
-          s.setSeat(SEATS[(SEATS.indexOf(s.seat) + 1) % SEATS.length]);
+          s.setSeat(seatsIn(s)[(seatsIn(s).indexOf(s.seat) + 1) % seatsIn(s).length]);
           break;
         case 'g':
         case 'G':
@@ -82,6 +85,18 @@ export function useKeyboard(): void {
         case 'x':
         case 'X':
           if (!e.repeat) s.shunt(!s.shunting);
+          break;
+        case 'c':
+        case 'C':
+          if (!e.repeat) whistleOff();
+          break;
+        case 'n':
+        case 'N':
+          if (!e.repeat) useAir.getState().set({ hour: useAir.getState().hour === 'night' ? 'day' : 'night', flows: false });
+          break;
+        case 'p':
+        case 'P':
+          if (!e.repeat) film();
           break;
         case 'h':
         case 'H':

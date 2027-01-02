@@ -1,6 +1,7 @@
 /* ---- hint, toast, and the note without a picture ---- */
 
 .hint {
+  position: relative;
   flex: 0 1 auto;
   max-width: 600px;
   margin: 0 auto;

@@ -5,7 +5,7 @@ import { type Hold, holdOf } from '../core/traffic';
 import { type Switches, type Temper, type TrainState, type Turning, consistLength, trackFor } from '../core/train';
 import { t } from '../lang';
 import {
-  PACE, type TrainType, type Unit, canCouple, doubled, joined, kmhToModelSpeed, lengthsOf, liveryOf, resizedLoad, streamlined, trainType, wagonOf,
+  type Extra, PACE, type TrainType, type Unit, type Words, canCouple, doubled, joined, kmhToModelSpeed, lengthsOf, liveryOf, normalWords, resizedLoad, streamlined, trainType, wagonOf,
 } from '../data/trains';
 import { type Row, countIn, enginesOf, knownRow, leaderOf, loadIn, resizedRow, rowFrom, unitsInRow } from '../data/trains/row';
 
@@ -25,6 +25,8 @@ export interface TrainSpec extends Rake {
   behind?: Rake;
   /** Of one that somebody has put together out of other trains: what it is made up of, block by block. Its type and its colours are those of the engine that leads, or of the first wagon if there is none. */
   row?: Row;
+  /** What somebody has written on it in place of what its colours had. */
+  words?: Words;
 }
 
 /** What a type of train is called. Whoever has brought one along says so themselves. */
@@ -38,6 +40,8 @@ export interface Train {
   /** Dial position, 0 to 1. */
   throttle: number;
   direction: 1 | -1;
+  /** What has been put out in its engine: the fire, or the lamp in the cab. */
+  dark?: readonly Extra[];
 }
 
 /** The rest of it, which changes every frame: where it is, how fast it goes and how fast that changes. */
@@ -165,18 +169,19 @@ function normalRake({ type: id, livery, cars }: Rake, coupled: boolean): Rake {
   return { type: type.id, livery: worn, cars: min + Math.floor((count - min) / step) * step };
 }
 
-export function normalSpec({ load, double, behind, row, ...rake }: TrainSpec): TrainSpec {
+export function normalSpec({ load, double, behind, row, words, ...rake }: TrainSpec): TrainSpec {
   const own = row && specFrom(knownRow(row));
-  if (own) return own;
+  if (own) return words ? { ...own, words } : own;
   const type = trainType(rake.type);
   const second = behind && normalRake(behind, true);
   const coupled = !!second && second.type === behind.type && canCouple(type, liveryOf(type, rake.livery).id, trainType(second.type), second.livery);
-  const spec: TrainSpec = { ...normalRake(rake, coupled), ...(double && type.pairs && { double }), ...(coupled && { behind: second }) };
+  const written = normalWords(type, words);
+  const spec: TrainSpec = { ...normalRake(rake, coupled), ...(written && { words: written }), ...(double && type.pairs && { double }), ...(coupled && { behind: second }) };
   if (!type.goods) return spec;
   const { goods } = type;
   // wagons that only a later version has are left out
   const known = load?.filter((model) => wagonOf(goods, model)).slice(0, type.cars.max - goods.engine.length);
-  return known ? withLoad(spec, known) : { ...spec, load: resizedLoad(goods, [], spec.cars - goods.engine.length) };
+  return known ? withLoad(spec, known) : { ...spec, load: resizedLoad(goods, [], spec.cars - goods.engine.length, spec.livery) };
 }
 
 /** A goods train with these wagons in place of its own. */
@@ -192,7 +197,7 @@ export const canGo = ({ row }: TrainSpec): boolean => !row || !!leaderOf(row)?.p
 export function resized(spec: TrainSpec, cars: number): TrainSpec {
   if (spec.row) return specFrom(resizedRow(spec.row, cars)) ?? spec;
   const { goods } = trainType(spec.type);
-  return goods ? withLoad(spec, resizedLoad(goods, spec.load ?? [], cars - goods.engine.length)) : { ...spec, cars };
+  return goods ? withLoad(spec, resizedLoad(goods, spec.load ?? [], cars - goods.engine.length, spec.livery)) : { ...spec, cars };
 }
 
 const rows = new WeakMap<TrainSpec, Row>();

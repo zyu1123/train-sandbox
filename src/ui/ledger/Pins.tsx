@@ -1,6 +1,6 @@
 import type { RefCallback } from 'react';
 import { reportOn } from '../../app/inspect';
-import { shownNow, useStore } from '../../app/store';
+import { shownNow, useStore, isFixed } from '../../app/store';
 import { midOf } from '../../core/layout';
 import type { Pose } from '../../core/math';
 import { t } from '../../lang';
@@ -56,6 +56,6 @@ function Picked() {
 /** The pins that stick in the table while the list of its parts is open, or that of its faults. */
 export function Pins() {
   const checking = useStore((s) => s.drawer === 'check');
-  const inCab = useStore((s) => s.seat === 'cab');
+  const inCab = useStore((s) => isFixed(s.seat));
   return !inCab && <div className="pins">{checking ? <Found /> : <Picked />}</div>;
 }

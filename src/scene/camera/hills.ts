@@ -7,6 +7,9 @@ const [ABOVE, LOWEST] = [60, 12];
 /** Ground this near to the spot below it counts as well. */
 const ROUND = [[0, 0], [45, 0], [32, 32], [0, 45], [-32, 32], [-45, 0], [-32, -32], [0, -45], [32, -32]] as const;
 
+/** How much higher a camera has to be to stay above the table. Whoever looks level or upwards would be below it otherwise, as the camera goes round a spot that lies on it. */
+export const offTable = (y: number): number => Math.max(LOWEST - y, 0);
+
 /** How much higher a camera has to be than at such a spot of the scene, to be above the ground. */
 export function overHills(ground: Ground, { x, y, z }: Readonly<Pick<THREE.Vector3, 'x' | 'y' | 'z'>>): number {
   if (ground.isLevel) return 0;

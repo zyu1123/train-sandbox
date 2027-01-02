@@ -20,6 +20,7 @@ const SHED = [...COUNTRIES, ...COUNTRIES.flatMap((country) => GROUPS[country] ??
 const TYPES = TRAINS.flatMap((type) => [
   ...[type.name, classOf(type), type.about],
   ...type.liveries.map(({ name }) => name),
+  ...Object.values(type.names ?? {}),
   ...[type.cars, ...type.liveries].flatMap(({ runs = [] }) => runs.map(({ note = '' }) => note)),
 ]);
 const GOODS = TRAINS.flatMap(({ goods }) => (goods ? [...goods.makeUps.map(({ name }) => name), ...goods.wagons.flatMap(({ name, detail }) => [name, detail])] : []));

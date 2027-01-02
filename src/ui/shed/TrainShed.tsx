@@ -49,6 +49,7 @@ export function TrainShed() {
         </div>
       )}
       {adding && count >= MANY && <p className="shed-note">{together(t('桌上已经有 {n} 列车了。', { n: count }), t('车越多电脑越忙，觉得卡就先收回几列。'))}</p>}
+      {/* first what the chosen one is */}
       {!adding && (
         <>
           <Portrait type={type.id} livery={livery.id} view="side" load={spec.load} double={spec.double} row={spec.row} />
@@ -72,11 +73,9 @@ export function TrainShed() {
               ))}
             </div>
           )}
-          {spec.row && <Coupled spec={spec} row={spec.row} />}
-          {type.goods && spec.load && <MakeUp key={`${own}:${type.id}`} type={type} goods={type.goods} livery={livery.id} load={spec.load} double={spec.double} />}
         </>
       )}
-
+      {/* the engines that it can be changed for, and at the bottom the cars that go behind it */}
       <div className="shelves">
         <div className="segmented wide" role="group" aria-label={t('哪国的车')}>
           {COUNTRIES.map((c) => (
@@ -122,6 +121,8 @@ export function TrainShed() {
           );
         })}
       </div>
+      {!adding && spec.row && <Coupled spec={spec} row={spec.row} />}
+      {!adding && type.goods && spec.load && <MakeUp key={`${own}:${type.id}`} type={type} goods={type.goods} livery={livery.id} load={spec.load} double={spec.double} />}
     </Drawer>
   );
 }

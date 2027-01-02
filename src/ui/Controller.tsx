@@ -1,14 +1,16 @@
-import { type PointerEvent, useEffect, useRef, useSyncExternalStore } from 'react';
-import { MOST_TRAINS, type Train, type TrainSpec, isLoose, nameOfTrain, sim, tagOf, topSpeedOf } from '../app/fleet';
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { MOST_TRAINS, type Train, type TrainSpec, isLoose, nameOfTrain, sim, tagOf, topSpeedOf, unitsOf } from '../app/fleet';
 import { canShunt } from '../app/shunting';
 import { follow } from '../app/sim';
-import { chosenTrain, specAtHand, useStore } from '../app/store';
+import { type Seat, carNow, chosenTrain, seatsIn, specAtHand, useStore } from '../app/store';
 import { DEG, clamp } from '../core/math';
-import { type Goods, liveryOf, modelSpeedToKmh, partnersOf, trainType } from '../data/trains';
+import { type Extra, type Goods, LONGEST_WORD, ON_ENGINE, ON_TRAIN, type Word, cabinLight, extrasOf, liveryOf, modelSpeedToKmh, partnersOf, trainType, wordsOf } from '../data/trains';
 import { enginesOf } from '../data/trains/row';
 import { t } from '../lang';
 import { CarsStepper } from './CarsStepper';
-import { honk } from './horn';
+import { useTaste } from '../app/taste';
+import { Arrow, Fold } from './Fold';
+import { honk, isConducted, whistleOff } from './horn';
 import { describeLoad, shortName, trainName } from './labels';
 import { MAKE_UP } from './shed/MakeUp';
 import { Swatches } from './Swatches';
@@ -117,7 +119,7 @@ function TrainCard({ train, chosen }: { train: Train; chosen: boolean }) {
       title={key ? t('开 {id} 号车：{name}（按 {key}）', { id, name: trainName(train.spec), key }) : t('开 {id} 号车：{name}', { id, name: trainName(train.spec) })}
       onClick={() => useStore.getState().chooseTrain(id)}
     >
-      <span className="train-card-name">{trainName(train.spec, true)}</span>
+      <span className="train-card-name">{[train.spec.words?.service, trainName(train.spec, true)].filter(Boolean).join(' ')}</span>
       <span className="train-card-doing">
         <NumberRing train={train} />
         <span>{doing}</span>
@@ -210,8 +212,143 @@ function Speedometer({ id, spec }: { id: number | undefined; spec: TrainSpec }) 
 /** With more trains than this the list of them is no longer all in sight, and the button for another one stands below it. */
 const LONG_LIST = 12;
 
-/** The desk that all the trains are driven from: which there are, the chosen one, and its dial. */
+const EXTRA: Record<Extra, { name: string; short: string; about: string }> = {
+  lamps: { name: t('车灯'), short: t('车灯'), about: t('两端的头灯和尾灯。关掉就是停用：司机下车，仪表也不亮') },
+  fire: { name: t('炉火'), short: t('炉火'), about: t('火箱里的火光：红光和黄光各自随机闪烁') },
+  cab: { name: t('司机室灯'), short: t('司机室'), about: t('司机室顶上的灯') },
+  hall: { name: t('机械间灯'), short: t('机械间'), about: t('柴油机旁边走廊里的灯，从侧面的小窗看得见') },
+  gear: { name: t('检修灯'), short: t('检修'), about: t('车架下面照亮车轮和转向架的小灯') },
+  saloon: { name: t('车厢灯'), short: t('车厢'), about: t('客车车厢里的灯。“金色莱茵”号每张桌上都有一盏台灯') },
+  folk: { name: t('人物'), short: t('人物'), about: t('坐在车厢里的旅客和他们的行李，有的车上还有侍者、司机和司炉') },
+};
+
+/** A switch for everything that can be lit in a train, and for the people in it. If there are more than three, there is only room for short names, and from five on they need two rows. */
+function Extras({ train: { dark = [] }, extras }: { train: Train; extras: readonly Extra[] }) {
+  return (
+    <div className={extras.length > 4 ? 'stops many' : 'stops'} role="group" aria-label={t('车上的灯和人')}>
+      {extras.map((one) => (
+        <button key={one} className="btn quiet" data-switch aria-pressed={!dark.includes(one)} title={`${EXTRA[one].name}：${EXTRA[one].about}`} onClick={() => useStore.getState().toggleExtra(one)}>
+          {extras.length > 3 ? EXTRA[one].short : EXTRA[one].name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Which of its vehicles one goes along with, and the places that only some trains have: a seat in a coach, and the engine cut open. */
+function Aboard({ spec }: { spec: TrainSpec }) {
+  const car = useStore(carNow);
+  const seat = useStore((s) => s.seat);
+  const seats = useStore((s) => seatsIn(s).join());
+  const { setCar, setSeat, standUp } = useStore.getState();
+  const units = unitsOf(spec);
+  const { model, of } = units[car];
+  const name = (of ? trainType(of.type) : trainType(spec.type)).names?.[model];
+  const go = (id: Seat): void => (seat === id ? standUp() : setSeat(id));
+  return (
+    <div className="stops aboard">
+      <div className="which" role="group" aria-label={t('跟着哪一节')}>
+        <button className="btn quiet" onClick={() => setCar(car - 1)} title={t('前一节：镜头跟着它走')}>
+          ‹
+        </button>
+        <button className="btn quiet" aria-pressed={seat === 'beside' || seat === 'orbit' || seat === 'along'} onClick={() => setCar(car)} title={t('镜头跟着这一节走。跟车时也可以直接点列车上的任何一节')}>
+          {name ? `${car + 1} ${t(name)}` : t('第 {n}/{count} 节', { n: car + 1, count: units.length })}
+        </button>
+        <button className="btn quiet" onClick={() => setCar(car + 1)} title={t('后一节：镜头跟着它走')}>
+          ›
+        </button>
+      </div>
+      {seats.includes('saloon') && (
+        <button className="btn quiet" aria-pressed={seat === 'saloon'} onClick={() => go('saloon')} title={t('坐在客车的沙发椅上，拖动四处看，W、S 在过道里走（V）')}>
+          {t('坐进去')}
+        </button>
+      )}
+      {seats.includes('works') && (
+        <button className="btn quiet" aria-pressed={seat === 'works'} onClick={() => go('works')} title={t('把机车从中间剖开，看车架里面的两个气缸、连杆和曲轴（V）')}>
+          {t('内缸')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const WORD: Record<Word, { name: string; about: string }> = {
+  service: { name: t('车次'), about: t('写在车厢的水牌中间，也显示在列车的名字旁边，比如 Z1、T109') },
+  from: { name: t('始发站'), about: t('写在车厢的水牌上') },
+  to: { name: t('终到站'), about: t('写在车厢的水牌上') },
+  number: { name: t('机车号'), about: t('四位数字，写在机车的正面和侧面') },
+  depot: { name: t('机务段'), about: t('机车配属的机务段，写在机车侧面，比如 武局南段') },
+  home: { name: t('车辆段'), about: t('车厢配属的车辆段，和机车的机务段是两回事，写在车厢的端墙上') },
+};
+
+/** What is written on a train, each in a field of its own. An empty one shows what is there without it. */
+function Lettering({ spec, onClose }: { spec: TrainSpec; onClose: () => void }) {
+  const type = trainType(spec.type);
+  const livery = liveryOf(type, spec.livery);
+  const { setWord } = useStore.getState();
+  const left = useRef(false);
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
+    // Enter also ends the writing of a Chinese word
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'Enter') e.currentTarget.blur();
+    else if (e.key === 'Escape') {
+      left.current = true;
+      onClose();
+    }
+  };
+  return (
+    <div className="panel lettering" role="group" aria-label={t('车上写的字')}>
+      {[ON_ENGINE, ON_TRAIN].map((part: readonly Word[]) => (
+      <fieldset key={part[0]}>
+      <legend>{part === ON_ENGINE ? t('机车') : t('列车')}</legend>
+      {wordsOf(type).filter((word) => part.includes(word)).map((word) => {
+        const { [word]: written = '' } = spec.words ?? {};
+        const usual = word === 'number' ? String(livery.number).padStart(LONGEST_WORD.number, '0') : livery[word];
+        return (
+          <label key={word} title={WORD[word].about}>
+            <span>{WORD[word].name}</span>
+            <input
+              key={written}
+              type="text"
+              inputMode={word === 'number' ? 'numeric' : undefined}
+              defaultValue={written}
+              placeholder={usual ?? t('没有')}
+              maxLength={LONGEST_WORD[word] + 2}
+              onBlur={(e) => {
+                if (left.current) return;
+                setWord(word, e.currentTarget.value);
+                e.currentTarget.value = specAtHand(useStore.getState()).words?.[word] ?? '';
+              }}
+              onKeyDown={onKeyDown}
+            />
+          </label>
+        );
+      })}
+      </fieldset>
+      ))}
+    </div>
+  );
+}
+
+/** The desk that all the trains are driven from, or what is left of it at the edge of the window when it is folded away: the chosen train, and how fast it goes. */
 export function Controller() {
+  const isFolded = useTaste((s) => s.folded.includes('controller'));
+  const own = useStore(chosenTrain);
+  const spec = useStore(specAtHand);
+  const speed = useSpeed(own?.id, trainType(spec.type).scale);
+  if (!isFolded) return <Desk />;
+  return (
+    <button className="panel controller-tab" aria-expanded={false} title={t('展开控制器')} onClick={() => useTaste.getState().fold('controller', false)}>
+      {own && <NumberRing train={own} />}
+      <span>{own ? trainName(own.spec, true) : t('控制器')}</span>
+      {own && <span className="controller-tab-speed">{t('{speed} km/h', { speed })}</span>}
+      <Arrow up />
+    </button>
+  );
+}
+
+/** All of it: which trains there are, the chosen one, and its dial. */
+function Desk() {
   const trains = useStore((s) => s.trains);
   const own = useStore(chosenTrain);
   const spec = useStore(specAtHand);
@@ -225,7 +362,13 @@ export function Controller() {
   const loose = !!own && isLoose(own.id);
   const choice = type.liveries.length > 1 && !loose;
   const isOne = !spec.row || enginesOf(spec.row).length === 1;
+  // an engine without its coaches has no light for passengers
+  const hasCoach = unitsOf(spec).some(({ model, of }) => cabinLight(of ? trainType(of.type) : type, model));
+  const extras = extrasOf(type).filter((one) => (one === 'saloon' ? hasCoach : one === 'folk' || !loose));
   const [partner] = partnersOf(type, livery.id);
+  const [isWriting, setWriting] = useState(false);
+  const canWrite = !loose && wordsOf(type).length > 0;
+  const title = choice && isOne && (spec.behind?.type ?? type.id) === type.id ? `${trainName(spec)} · ${t(livery.name)}` : trainName(spec);
   const throttle = own?.throttle ?? 0;
   const direction = own?.direction ?? 1;
   const [driven, standing] = [trains.filter(({ id }) => !isLoose(id)), trains.filter(({ id }) => isLoose(id))];
@@ -239,6 +382,7 @@ export function Controller() {
 
   return (
     <section className="panel controller" aria-label={t('控制器')}>
+      <Fold what="controller" title={t('收起控制器')} />
       <div className="on-table">
         <div className="train-cards" data-many={driven.length + Number(isRoom) > 6 || undefined} data-long={isLong || undefined} role="group" aria-label={t('桌上的列车')}>
           {driven.map((t) => (
@@ -253,8 +397,14 @@ export function Controller() {
       <div className="at-hand">
         <div className="train-name">
           {own ? <NumberRing train={own} /> : <i className="swatch" style={{ background: livery.body }} />}
-          <span>{choice && isOne && (spec.behind?.type ?? type.id) === type.id ? `${trainName(spec)} · ${t(livery.name)}` : trainName(spec)}</span>
+          <span className="train-name-text" title={title}>{title}</span>
+          {canWrite && (
+            <button className="btn quiet small written" aria-expanded={isWriting} onClick={() => setWriting(!isWriting)} title={t('改机车的车号和机务段，或者列车的车次和车站')}>
+              {spec.words?.service ?? t('车次 ✎')}
+            </button>
+          )}
         </div>
+        {canWrite && isWriting && <Lettering key={`${own?.id}:${spec.type}:${spec.livery}`} spec={spec} onClose={() => setWriting(false)} />}
         <div className="handling">
           {!loose && (
             <button className="btn quiet small" aria-expanded={shed === 'changing'} onClick={() => toggleDrawer('shed', false)}>
@@ -314,6 +464,7 @@ export function Controller() {
           )}
           <CarsStepper />
         </div>
+        {own && <Aboard spec={own.spec} />}
       </div>
 
       <div className="drive" data-idle={!own || loose || undefined}>
@@ -338,7 +489,13 @@ export function Controller() {
               </button>
             )}
             <HornButton disabled={!own || loose} />
+            {own && !loose && isConducted(type.id) && (
+              <button className="btn quiet" data-sounds onClick={whistleOff} title={t('列车员吹哨发车（C）')}>
+                {t('吹哨')}
+              </button>
+            )}
           </div>
+          {own && extras.length > 0 && <Extras train={own} extras={extras} />}
         </div>
       </div>
     </section>

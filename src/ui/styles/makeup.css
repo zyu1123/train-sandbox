@@ -1,5 +1,9 @@
 /* ---- what a goods train is made up of, in the train shed ---- */
 
+.cards + .make-up {
+  margin-top: 12px;
+}
+
 .make-up {
   margin-bottom: 11px;
   padding-bottom: 10px;

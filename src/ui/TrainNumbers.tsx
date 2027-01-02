@@ -1,5 +1,5 @@
 import { type Train, isLoose, nameOfTrain, tagOf } from '../app/fleet';
-import { useStore } from '../app/store';
+import { isFixed, useStore } from '../app/store';
 import { tags } from '../scene/fleet/tags';
 import { colourOf } from './labels';
 
@@ -18,13 +18,13 @@ export function TrainNumbers() {
   const shunting = useStore((s) => s.shunting);
   // the track behind them has to be clicked now, or something put down there
   const aside = useStore((s) => s.placingTrain || s.tool.type !== 'select');
-  if (trains.length < 2 || seat === 'cab') return null;
+  if (trains.length < 2 || isFixed(seat)) return null;
   return (
     <div className="numbers" data-aside={aside || undefined}>
       {trains.map((train) => {
         const { id } = train;
         // nobody needs to be told which train they are riding along with, nor about wagons as long as they are only part of the scenery
-        if (id === chosen ? seat === 'beside' : isLoose(id) && !shunting) return null;
+        if (id === chosen ? seat !== 'table' : isLoose(id) && !shunting) return null;
         return (
           <button
             key={id}

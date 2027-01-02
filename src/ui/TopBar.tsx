@@ -2,6 +2,8 @@ import { version } from '../../package.json';
 import { type Seat, useStore } from '../app/store';
 import { isBare } from '../core/layout';
 import { t } from '../lang';
+import { Filming } from './Filming';
+import { Hour } from './Hour';
 import { Settings } from './Settings';
 import { Sound } from './Sound';
 import { Weather } from './Weather';
@@ -23,10 +25,13 @@ function Logo() {
 /** The keys for undoing, redoing, taking all of it in hand and putting the table away, as the keyboard has them. */
 const [UNDO, REDO, ALL, KEEP] = /mac/i.test(navigator.platform) ? ['⌘Z', '⇧⌘Z', '⌘A', '⌘S'] : ['Ctrl+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+S'];
 
-/** The places on the train to watch from. */
+/** The places on the train to watch from: those that every train has. For the others see `Aboard` in Controller.tsx. */
 const ABOARD: { seat: Seat; name: string; title: string }[] = [
   { seat: 'beside', name: t('跟车'), title: t('镜头跟着列车走，拖动绕着看（V）') },
+  { seat: 'along', name: t('随车'), title: t('镜头固定在车旁，跟着这一节一起转弯，拖动换角度（V）') },
+  { seat: 'orbit', name: t('环绕'), title: t('镜头跟着列车，自己绕着它慢慢转（V）') },
   { seat: 'cab', name: t('前方'), title: t('从车头往前看，拖动左右看（V）') },
+  { seat: 'drive', name: t('驾驶室'), title: t('坐在驾驶室里，拖动四处看（V）') },
 ];
 
 export function TopBar() {
@@ -111,7 +116,9 @@ export function TopBar() {
         <button className="btn" onClick={() => admire(true)} title={t('观景模式：工具栏都收起来，只看沙盘，欣赏、拍照都合适（G）')}>
           {t('观景')}
         </button>
+        <Filming />
         <span className="divider" />
+        <Hour />
         <Weather />
         <Settings />
         <Sound />

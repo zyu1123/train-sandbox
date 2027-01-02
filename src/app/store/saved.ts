@@ -4,7 +4,7 @@ import { SAMPLES } from '../../core/samples';
 import { type SaveData, type Unreadable, parseFile, parseSave } from '../../core/save';
 import { isOwn, standBack } from '../../core/scenery';
 import { placeOf } from '../../core/turntable';
-import { trainType } from '../../data/trains';
+import { EXTRAS, trainType } from '../../data/trains';
 import { typesIn } from '../../data/trains/row';
 import { t } from '../../lang';
 import { MOST_LOOSE, MOST_TRAINS, canGo, isLoose, normalSpec, sim, trainLength } from '../fleet';
@@ -25,9 +25,9 @@ export function saveOf(s: State): SaveData {
     // a turntable that is on its way has got there as soon as it is written down
     switches: Object.fromEntries(Object.entries(s.switches).map(([id, state]) => [id, placeOf(state)])),
     held: s.held,
-    trains: s.trains.map(({ id, direction, spec }) => {
+    trains: s.trains.map(({ id, direction, spec, dark }) => {
       const { route, front } = sim.get(id)!.at;
-      return { id, route, front, direction, spec };
+      return { id, route, front, direction, spec, ...(dark?.length && { dark: [...dark] }) };
     }),
     chosen: s.chosen,
     boxed: s.boxed,
@@ -47,10 +47,10 @@ export function tableFrom(data: SaveData): Table {
   const [numbered, loose] = [here.filter(({ id }) => !isLoose(id)).slice(0, MOST_TRAINS), here.filter(({ id }) => isLoose(id)).slice(0, MOST_LOOSE)];
   const trains = putThose(
     topo,
-    [...numbered, ...loose].flatMap(({ id, route, front, direction, spec: saved }) => {
+    [...numbered, ...loose].flatMap(({ id, route, front, direction, spec: saved, dark }) => {
       const spec = normalSpec(saved);
       // those without an engine have letters, and nobody else has
-      return canGo(spec) === isLoose(id) ? [] : [{ train: { id, spec, throttle: 0, direction }, at: { route, front, length: trainLength(spec) } }];
+      return canGo(spec) === isLoose(id) ? [] : [{ train: { id, spec, throttle: 0, direction, ...(dark && { dark: EXTRAS.filter((one) => dark.includes(one)) }) }, at: { route, front, length: trainLength(spec) } }];
     }),
     data.switches,
   );

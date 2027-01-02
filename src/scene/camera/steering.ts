@@ -3,14 +3,16 @@ import type { Board } from '../../core/board';
 
 /**
  * The keys that move the camera, for as long as they are held: W, A, S and D
- * over the table, Q and E round the middle of what is seen.
+ * over the table, Q and E round the middle of what is seen, and plus and
+ * minus nearer to that and further off.
  */
 
-/** Which way to go: forwards, to the right, and turning to the right. Each of them is between -1 and 1. */
+/** Which way to go: forwards, to the right, turning to the right, and nearer to what is looked at. Each of them is between -1 and 1. */
 export interface Course {
   ahead: number;
   aside: number;
   round: number;
+  nearer: number;
 }
 
 /** They go by where they lie on the keyboard, and not by what is printed on them. */
@@ -21,8 +23,12 @@ const KEYS: Readonly<Record<string, readonly [keyof Course, 1 | -1]>> = {
   KeyA: ['aside', -1],
   KeyE: ['round', 1],
   KeyQ: ['round', -1],
+  Equal: ['nearer', 1],
+  NumpadAdd: ['nearer', 1],
+  Minus: ['nearer', -1],
+  NumpadSubtract: ['nearer', -1],
 };
-const WAYS = ['ahead', 'aside', 'round'] as const;
+const WAYS = ['ahead', 'aside', 'round', 'nearer'] as const;
 
 /** Seconds in which the camera gathers way, more or less, and in which it comes to rest. */
 const EASE = 0.07;
@@ -34,7 +40,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** Which of the keys are held, and how fast the camera goes because of them. */
 export class Helm {
   private readonly held = new Set<string>();
-  private readonly now: Course = { ahead: 0, aside: 0, round: 0 };
+  private readonly now: Course = { ahead: 0, aside: 0, round: 0, nearer: 0 };
 
   /** Returns whether it is one of its own keys. */
   press({ code, ctrlKey, metaKey, altKey }: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'altKey'>): boolean {
@@ -62,7 +68,7 @@ export class Helm {
 
   /** How to go on for the next `dt` seconds. Null if nobody steers, and it has come to rest. */
   step(dt: number): Course | null {
-    const wanted: Course = { ahead: 0, aside: 0, round: 0 };
+    const wanted: Course = { ahead: 0, aside: 0, round: 0, nearer: 0 };
     for (const code of this.held) {
       const [way, sign] = KEYS[code];
       wanted[way] += sign;
@@ -91,8 +97,28 @@ const OVER_EDGE = 200;
 /** Turns the camera round what it looks at. */
 const turn = (camera: THREE.Vector3, target: THREE.Vector3, angle: number): void => void camera.sub(target).applyAxisAngle(UP, angle).add(target);
 
+/** Radians in a second when the camera goes round by itself, which is once round in a little more than half a minute, and the seconds in which it gathers way or comes to rest, more or less. */
+const CIRCLE = 0.18;
+const GATHER = 0.6;
+
+/** A camera that goes round what it looks at by itself. It waits while somebody has hold of it, and then goes on from where it has been left. */
+export class Circling {
+  private pace = 0;
+
+  step(camera: THREE.Vector3, target: THREE.Vector3, isHeld: boolean, dt: number): void {
+    this.pace += ((isHeld ? 0 : CIRCLE) - this.pace) * (1 - Math.exp(-dt / GATHER));
+    turn(camera, target, this.pace * dt);
+  }
+}
+
 /** From `at` by `by`, but not further out than from `least` to `most`. Whoever is out there already may come back. */
 const within = (at: number, by: number, least: number, most: number): number => THREE.MathUtils.clamp(at + by, Math.min(least, at), Math.max(most, at)) - at;
+
+/** Takes the camera nearer to what it looks at or further off, between `least` and `most` millimetres. */
+export function approach(camera: THREE.Vector3, target: THREE.Vector3, { nearer }: Pick<Course, 'nearer'>, dt: number, least: number, most: number): void {
+  const away = camera.sub(target);
+  away.setLength(THREE.MathUtils.clamp(away.length() * NEARER ** (-nearer * dt), least, most)).add(target);
+}
 
 /** Takes the camera and what it looks at over the table. `high` is how many millimetres the window shows from top to bottom. */
 export function steerOver(camera: THREE.Vector3, target: THREE.Vector3, { ahead, aside, round }: Course, dt: number, { west, east, south, north }: Board, high: number): void {
@@ -108,6 +134,5 @@ export function steerOver(camera: THREE.Vector3, target: THREE.Vector3, { ahead,
 /** Beside a train it goes round that, and nearer to it or further off, between `least` and `most` millimetres. */
 export function steerRound(camera: THREE.Vector3, target: THREE.Vector3, { ahead, aside, round }: Course, dt: number, least: number, most: number): void {
   turn(camera, target, (aside - round) * TURN * dt);
-  const away = camera.sub(target);
-  away.setLength(THREE.MathUtils.clamp(away.length() * NEARER ** (-ahead * dt), least, most)).add(target);
+  approach(camera, target, { nearer: ahead }, dt, least, most);
 }

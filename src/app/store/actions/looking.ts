@@ -1,6 +1,7 @@
-import { isLoose } from '../../fleet';
+import { coachIn, trainType } from '../../../data/trains';
+import { isLoose, unitsOf } from '../../fleet';
 import { dropCursor } from '../cursor';
-import { type Drawer, type Slice, type State, shownNow } from '../state';
+import { type Drawer, type Seat, type Slice, type State, carNow, chosenTrain, shownNow, seatsIn } from '../state';
 import { EMPTY_HANDS, toast } from '../table';
 
 /** Another drawer, or none. Whoever has set the size of the table, and for that has seen all of it from further off, comes back to what has been built. */
@@ -13,7 +14,7 @@ const open = (drawer: Drawer | null, { drawer: before, view }: State): Partial<S
 export const closed = (s: State): Partial<State> => open(null, s);
 
 /** What changes only what is seen: building or running, from where, which drawer is open, what is pointed out, and what is said. */
-export const looking: Slice<'setMode' | 'cancel' | 'notify' | 'dismissToast' | 'setView' | 'setSeat' | 'admire' | 'toggleDrawer' | 'point'> = (set, get) => ({
+export const looking: Slice<'setMode' | 'cancel' | 'notify' | 'dismissToast' | 'setView' | 'setSeat' | 'standUp' | 'setCar' | 'admire' | 'toggleDrawer' | 'point'> = (set, get) => ({
   setMode: (mode) => {
     dropCursor();
     set((s) => ({ mode, seat: 'table', hovered: null, shunting: false, ...EMPTY_HANDS, ...closed(s) }));
@@ -62,12 +63,34 @@ export const looking: Slice<'setMode' | 'cancel' | 'notify' | 'dismissToast' | '
 
   setSeat: (wanted) => {
     const { chosen } = get();
-    if (chosen === null) return;
     // there is no cab where there is no engine
-    const seat = wanted === 'cab' && isLoose(chosen) ? 'table' : wanted;
+    const seat = (wanted === 'cab' || wanted === 'drive') && chosen !== null && isLoose(chosen) ? 'table' : wanted;
+    if (chosen === null || !seatsIn(get()).includes(seat)) return;
     // nobody builds from a seat in the train
     if (seat !== 'table' && get().mode === 'build') get().setMode('run');
-    set({ seat });
+    // whoever sits down somewhere is in that coach, and goes along with it afterwards
+    const s = get();
+    const train = seat === 'saloon' && chosenTrain(s);
+    const goesIn = (one: Seat): boolean => one === 'saloon' || one === 'works';
+    set({ seat, ...(goesIn(seat) && !goesIn(s.seat) && { stood: { seat: s.seat, car: s.car } }), ...(train && { car: coachIn(trainType(train.spec.type), unitsOf(train.spec), carNow(s)) }) });
+  },
+
+  standUp: () => {
+    const { stood } = get();
+    if (!stood || !seatsIn(get()).includes(stood.seat)) set({ seat: 'table' });
+    else set(stood);
+  },
+
+  setCar: (car) => {
+    const s = get();
+    const train = chosenTrain(s);
+    if (!train) return;
+    const units = unitsOf(train.spec);
+    const next = ((car % units.length) + units.length) % units.length;
+    // from the table one goes there, and from a seat as well if there is none in that one
+    const stays = s.seat === 'beside' || s.seat === 'orbit' || s.seat === 'along' || (s.seat === 'saloon' && coachIn(trainType(train.spec.type), units, next) === next);
+    set({ car: next });
+    if (!stays) get().setSeat('beside');
   },
 
   admire: (on) => {

@@ -1,4 +1,4 @@
-import { useTaste } from '../app/taste';
+import { LIGHTINGS, type Lighting, useTaste } from '../app/taste';
 import { LANGUAGES, language, nameOfLanguage, setLanguage, t, translator } from '../lang';
 import { usePace } from '../scene/drawing/pacing';
 import { CHOICES, type Choice } from '../scene/drawing/quality';
@@ -28,6 +28,30 @@ function Quality() {
         ))}
       </div>
       <p>{choice === 'auto' ? t('按电脑快慢自己调，现在是{grade}', { grade: QUALITIES[grade] }) : ABOUT[choice]}</p>
+    </section>
+  );
+}
+
+const LIGHTS: Record<Lighting, { name: string; about: string }> = {
+  real: { name: t('真实'), about: t('像在户外：有阳光或月光、天光和柔和的暗角，线条很淡') },
+  studio: { name: t('手绘'), about: t('钢笔淡彩：墨线勾边，颜色素净，像画在纸上') },
+};
+
+/** In what light everything is shown. */
+function Light() {
+  const lighting = useTaste((s) => s.lighting);
+  const setLighting = useTaste((s) => s.setLighting);
+  return (
+    <section className="setting">
+      <h3>{t('画风')}</h3>
+      <div className="segmented wide" role="group" aria-label={t('画风')}>
+        {LIGHTINGS.map((one) => (
+          <button key={one} aria-pressed={one === lighting} title={LIGHTS[one].about} onClick={() => setLighting(one)}>
+            {LIGHTS[one].name}
+          </button>
+        ))}
+      </div>
+      <p>{LIGHTS[lighting].about}</p>
     </section>
   );
 }
@@ -76,8 +100,9 @@ function Language() {
 /** What can be had another way, and is kept for the next time. */
 export function Settings() {
   return (
-    <Slip name={t('设置')} title={LANGUAGES.length > 1 ? t('画质、道岔指示、语言') : t('画质、道岔指示')}>
+    <Slip name={t('设置')} title={LANGUAGES.length > 1 ? t('画质、画风、道岔指示、语言') : t('画质、画风、道岔指示')}>
       <Quality />
+      <Light />
       <Points />
       <Language />
     </Slip>

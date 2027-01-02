@@ -36,6 +36,8 @@ interface SavedSpec extends SavedRake {
   behind?: SavedRake;
   /** All of it block by block, if it is none of the trains that there are. */
   row?: readonly string[];
+  /** What somebody has written on it: its number, and the like. */
+  words?: Record<string, string>;
 }
 
 /** A train on the track: its number, where it stood and which way it was to go. */
@@ -45,6 +47,8 @@ interface SavedTrain {
   front: number;
   direction: 1 | -1;
   spec: SavedSpec;
+  /** What has been put out in its engine. */
+  dark?: string[];
 }
 
 export interface SaveData {
@@ -132,20 +136,23 @@ const readNames = (v: unknown[]): string[] => v.slice(0, LONGEST_LOAD).filter((n
 
 function readSpec(v: unknown): SavedSpec {
   const spec = isObj(v) ? v : {};
-  const { load, double, behind, row } = spec;
+  const { load, double, behind, row, words } = spec;
+  const written = isObj(words) ? Object.entries(words).filter((one): one is [string, string] => typeof one[1] === 'string') : [];
   return {
     ...readRake(spec),
     ...(Array.isArray(load) && { load: readNames(load) }),
     ...(double === true && { double }),
     ...(isObj(behind) && { behind: readRake(behind) }),
     ...(Array.isArray(row) && { row: readNames(row) }),
+    ...(written.length && { words: Object.fromEntries(written) }),
   };
 }
 
 function readTrain(v: unknown): SavedTrain | null {
   if (!isObj(v) || !isInt(v.id) || v.id < 1 || !isNum(v.front)) return null;
   const route = readRoute(v.route);
-  return route && { id: v.id, route, front: v.front, direction: v.direction === -1 ? -1 : 1, spec: readSpec(v.spec) };
+  const dark = Array.isArray(v.dark) ? v.dark.filter((one) => typeof one === 'string') : [];
+  return route && { id: v.id, route, front: v.front, direction: v.direction === -1 ? -1 : 1, spec: readSpec(v.spec), ...(dark.length && { dark }) };
 }
 
 /** Text as an object with a version, or null if it is something else. */

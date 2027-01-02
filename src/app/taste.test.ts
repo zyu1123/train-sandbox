@@ -12,6 +12,30 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, text: string) => void kept.set(key, text) });
 });
 
+describe('the lighting', () => {
+  it('is a drawing until somebody wants that of the sun, and stays as it was left', async () => {
+    const taste = await opened();
+    expect(taste.lighting).toBe('studio');
+    taste.setLighting('real');
+    expect((await opened()).lighting).toBe('real');
+    kept.set('train-sandbox:lighting', 'moon');
+    expect((await opened()).lighting).toBe('studio');
+  });
+});
+
+describe('what stands along the bottom', () => {
+  it('is there until it is folded away, each by itself, and stays as it was left', async () => {
+    const taste = await opened();
+    expect(taste.folded).toEqual([]);
+    taste.fold('hints', true);
+    taste.fold('controller', true);
+    taste.fold('controller', true);
+    expect((await opened()).folded).toEqual(['hints', 'controller']);
+    (await opened()).fold('hints', false);
+    expect((await opened()).folded).toEqual(['controller']);
+  });
+});
+
 describe('the marks on the points', () => {
   it('are bold until somebody turns them off, and stay as they were left', async () => {
     const taste = await opened();

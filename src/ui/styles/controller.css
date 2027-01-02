@@ -39,17 +39,75 @@
   left: calc(var(--ledger) + 28px);
 }
 
-/* ---- controller: the trains, the chosen one, and its dial, which is a gauge. It is as wide for one train as for five ---- */
+/* ---- what is folded away leaves a tab, and what is not has one on its upper edge to fold it with ---- */
 
-.controller {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 15px;
-  padding: 6px 7px;
+.fold {
+  position: absolute;
+  top: -23px;
+  right: 14px;
+  display: grid;
+  width: 42px;
+  height: 17px;
+  padding: 0;
+  border: var(--line);
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  background: var(--paper);
+  cursor: pointer;
+  place-items: center;
 }
 
-.controller > * + * {
-  padding-left: 15px;
+.fold:hover {
+  background: var(--ochre);
+}
+
+.arrow {
+  width: 12px;
+  height: 8px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.controller-tab,
+.hint-tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 1px 6px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hint-tab {
+  margin-right: auto;
+  font-size: 17px;
+}
+
+.controller-tab-speed {
+  min-width: 62px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---- controller: the trains, the chosen one, and its dial, which is a gauge. It is as wide for one train as for another ---- */
+
+.controller {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 4px 5px;
+}
+
+.controller > * + *:not(.fold + *) {
+  padding-left: 12px;
   border-left: var(--rule);
 }
 
@@ -86,10 +144,14 @@
   background: var(--ochre);
 }
 
-/* the trains on the table, three to a row */
+/* the trains on the table below each other. There are seldom more than a few; the rest can be scrolled to */
 .train-cards {
   display: grid;
-  grid-template-columns: repeat(3, 102px);
+  max-height: 153px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  grid-template-columns: 102px;
   grid-auto-rows: 47px;
   align-content: start;
   gap: 6px;
@@ -196,13 +258,19 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 7px;
-  width: 286px;
+  gap: 5px;
+  width: 240px;
 }
 
 .handling {
   display: flex;
-  gap: 6px;
+  gap: 4px;
+}
+
+/* five of them in a row, one with a longer word */
+.handling .btn {
+  flex: 1 0 auto;
+  padding-inline: 4px;
 }
 
 /* with all that can be done with a train that an engine pulls there is less room for each */
@@ -223,10 +291,73 @@
   white-space: nowrap;
 }
 
-/* a train that somebody has brought along may have a name as long as they like */
-.train-name > span {
+.train-name-text {
   overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
+}
+
+.written {
+  flex: none;
+  margin-left: auto;
+}
+
+/* what is written on a train, above where its name is */
+.lettering {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  display: grid;
+  gap: 11px;
+  width: 286px;
+  padding: 12px;
+}
+
+.lettering fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lettering fieldset + fieldset {
+  padding-top: 9px;
+  border-top: var(--rule);
+}
+
+.lettering legend {
+  padding: 0 0 3px;
+  font-size: 14.5px;
+}
+
+.lettering label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.lettering input {
+  width: 100%;
+  padding: 3px 7px;
+  border: var(--line);
+  border-radius: 6px;
+  background: #faf3df;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.lettering input::placeholder {
+  color: var(--ink-3);
+}
+
+.train-setup .btn {
+  padding-inline: 6px;
+  font-size: 13px;
 }
 
 .only-livery {
@@ -246,9 +377,9 @@
 
 .drive {
   display: grid;
-  grid-template-columns: 112px 162px;
+  grid-template-columns: 98px 158px;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .drive[data-idle] {
@@ -256,8 +387,8 @@
 }
 
 .dial {
-  width: 112px;
-  height: 112px;
+  width: 98px;
+  height: 98px;
   overflow: visible;
   cursor: grab;
   touch-action: none;
@@ -315,7 +446,7 @@
 }
 
 .speed-value {
-  font-size: 34px;
+  font-size: 28px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -343,8 +474,8 @@
 
 .stops {
   display: flex;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 5px;
+  margin-top: 5px;
 }
 
 .stops .btn {
@@ -362,7 +493,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 6px;
 }
 
 .swatches {
@@ -402,7 +533,7 @@
 }
 
 .stepper button {
-  width: 26px;
+  width: 22px;
   height: 26px;
   border: 0;
   border-radius: 7px;
@@ -422,26 +553,27 @@
 }
 
 .stepper span {
-  min-width: 38px;
+  min-width: 32px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
 /* without room for all three in a row (CameraRig knows this width too), one stands below the other */
-@container (max-width: 971px) {
+@container (max-width: 674px) {
   .controller {
     flex-flow: column;
     width: 336px;
   }
 
-  .controller > * + * {
+  .controller > * + *:not(.fold + *) {
     padding: 12px 0 0;
     border-top: var(--rule);
     border-left: 0;
   }
 
   .train-cards {
+    max-height: 100px;
     grid-template-columns: repeat(3, 1fr);
   }
 
@@ -450,11 +582,41 @@
   }
 
   .drive {
-    grid-template-columns: 112px 1fr;
+    grid-template-columns: 98px 1fr;
   }
 
   /* there is height enough beside it, so the hint rather takes two lines there than one above */
   .desk > .hint {
     max-width: max(280px, calc(100cqw - 348px));
   }
+}
+
+/* more switches than one row has room for */
+.stops.many {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.stops.many .btn {
+  flex: 1 0 30%;
+}
+
+/* which vehicle to go along with, between two arrows */
+.aboard .which {
+  display: flex;
+  flex: 2.4;
+  min-width: 0;
+}
+
+.aboard .which .btn {
+  flex: 0 0 26px;
+  min-width: 0;
+}
+
+.aboard .which .btn:nth-child(2) {
+  flex: 1;
+  margin-inline: -1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -11,8 +11,8 @@ import type { Conflicts, End, Meeting, Motion, Part, Rest, Rides } from '../../c
 import { type Region, type SceneryConflict, regionAt } from '../../core/scenery';
 import type { Brush, Size, Spot } from '../../core/terrain/brush';
 import type { TrainState, TurnoutThrow } from '../../core/train';
-import { type Country, countryOf, trainType } from '../../data/trains';
-import type { Rake, Train, TrainSpec } from '../fleet';
+import { type Country, type Extra, type Word, countryOf, trainType } from '../../data/trains';
+import { type Rake, type Train, type TrainSpec, isLoose, unitsOf } from '../fleet';
 import type { Place } from './folder';
 import type { Kept } from './kept';
 import type { Begun } from './roads';
@@ -163,9 +163,26 @@ export interface Pointer {
   grain: number;
 }
 
-/** Where the viewer is: at the table, beside the train and going along with it, or at its front window. */
-export const SEATS = ['table', 'beside', 'cab'] as const;
+/** Where the viewer is: at the table, beside the train and going along with it, fixed beside one of its vehicles and turning with that, in front of it, in the driver's cab, in one of its coaches, or beside its engine, which is cut open there. */
+export const SEATS = ['table', 'beside', 'along', 'orbit', 'cab', 'drive', 'saloon', 'works'] as const;
 export type Seat = (typeof SEATS)[number];
+/** Whether that is on the train itself, from where nothing on the table can be taken hold of. */
+export const isAboard = (seat: Seat): boolean => seat === 'cab' || seat === 'drive' || seat === 'saloon';
+/** Whether the camera is fixed to the train, so that it cannot be moved as at the table, and nothing on that can be taken hold of. */
+export const isFixed = (seat: Seat): boolean => isAboard(seat) || seat === 'works' || seat === 'along';
+/** The vehicle of the chosen train that one goes along with. */
+export const carNow = (s: Pick<State, 'trains' | 'chosen' | 'car'>): number => {
+  const train = chosenTrain(s);
+  return train ? Math.min(s.car, unitsOf(train.spec).length - 1) : 0;
+};
+/** Those that the chosen train has. Few have a coach that one can sit in. */
+export function seatsIn(s: Pick<State, 'trains' | 'chosen'>): readonly Seat[] {
+  const train = chosenTrain(s);
+  if (!train) return ['table'];
+  const { saloons, works } = trainType(train.spec.type);
+  const isOpen = !!saloons && unitsOf(train.spec).some(({ model }) => saloons.includes(model));
+  return SEATS.filter((seat) => (isLoose(train.id) ? !['cab', 'drive', 'works'].includes(seat) : seat !== 'works' || works) && (seat !== 'saloon' || isOpen));
+}
 
 /**
  * What opens over the table, one at a time: the trains to choose from, the
@@ -283,6 +300,10 @@ export interface State {
   /** Where the camera was last sent. With `whole` that is to see the table from edge to edge, instead of what has been built on it. */
   view: { preset: ViewPreset; nonce: number; whole?: boolean };
   seat: Seat;
+  /** Where whoever sits in a coach, or looks into an engine, has been before that, and beside which vehicle. */
+  stood: { seat: Seat; car: number } | null;
+  /** Which vehicle of the chosen train one goes along with, counted from its front. The train may have become shorter than that: ask `carNow`. */
+  car: number;
   /** Whoever watches sees nothing but the sandbox: no panels, no marks on the table, and nothing on it can be clicked. */
   admiring: boolean;
   drawer: Drawer | null;
@@ -293,7 +314,7 @@ export interface State {
   pickPart(def: string): void;
   /** Take a piece of scenery in hand, and what it is elsewhere if that is another kind. */
   pickScenery(what: Wish, abroad?: Abroad<Wish>): void;
-  /** R: turn what is held, or have it join another way round if it is snapped. A brush gets larger or smaller. */
+  /** R: turn what is held, or have it join another way round if it is snapped. What is selected turns where it is. A brush gets larger or smaller. */
   turn(sign: 1 | -1): void;
   /** F: hold the piece of track by its next end. */
   flip(): void;
@@ -352,6 +373,10 @@ export interface State {
   clickTrain(id: number): void;
   hover(id: string | null): void;
   cancel(): void;
+  /** Take another one in hand that is just like the one selected. */
+  copy(): void;
+  /** Have the selected piece of scenery look another way. */
+  restyle(variant: number): void;
   deleteSelected(): void;
   /**
    * Lay several pieces at once, which are to close a gap or to end a line, or
@@ -395,10 +420,14 @@ export interface State {
   // these are about the chosen train, or about the one in the box if there is none on the table
   setThrottle(value: number): void;
   setDirection(direction: 1 | -1): void;
+  /** Light something in its engine, or put it out. */
+  toggleExtra(extra: Extra): void;
   setCars(cars: number): void;
   /** Make a goods train up of other wagons: the models of all of them, front first. */
   setLoad(load: readonly string[]): void;
   setLivery(id: string): void;
+  /** Write something on the train, or have what its colours had there again if the text is empty. */
+  setWord(word: Word, text: string): void;
   /** Couple another train to its rear end, one of this type that really ran with it, or take that off again. */
   couple(type: string | null): void;
   /** Change something about the train that is coupled to it. */
@@ -439,6 +468,10 @@ export interface State {
   setView(preset: ViewPreset, whole?: boolean): void;
   /** Go along with the chosen train, or back to the table. It takes a train on the track. */
   setSeat(seat: Seat): void;
+  /** Out of a coach or an engine that is cut open, and back to where one was before. */
+  standUp(): void;
+  /** Go along with another vehicle of the chosen train, or sit in it if one sits in such a one already. */
+  setCar(car: number): void;
   /** Put away all that is in the way of the view, or have it back. */
   admire(on: boolean): void;
   /**

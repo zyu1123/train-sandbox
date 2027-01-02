@@ -14,7 +14,7 @@ import type { Course } from './steering';
 const DEG = Math.PI / 180;
 const FRAME = 1 / 60;
 /** The keys that turn the head to the right, to the left and not at all. */
-const [RIGHT, LEFT, NONE]: (Course | null)[] = [{ ahead: 0, aside: 1, round: 0 }, { ahead: 0, aside: -1, round: 0 }, null];
+const [RIGHT, LEFT, NONE]: (Course | null)[] = [{ ahead: 0, aside: 1, round: 0, nearer: 0 }, { ahead: 0, aside: -1, round: 0, nearer: 0 }, null];
 /** As wide as a usual window is, in heights, and as one that is a good deal wider. */
 const WINDOWS = [16 / 9, 21 / 9];
 
@@ -52,7 +52,7 @@ function aboard(type: string, cars: number, wide = WINDOWS[0]) {
   /** Turns the head so far to the right, and lets go of the keys. */
   const turnTo = (degrees: number): void => {
     look(NONE, 1);
-    look({ ahead: 0, aside: Math.sign(degrees) * 0.5, round: 0 }, (Math.abs(degrees) * DEG) / 0.65);
+    look({ ahead: 0, aside: Math.sign(degrees) * 0.5, round: 0, nearer: 0 }, (Math.abs(degrees) * DEG) / 0.65);
     look(NONE, 1);
   };
   /** Is that spot in the picture? It is given from the middle of a car: forwards, to its right, and up from the rails. */

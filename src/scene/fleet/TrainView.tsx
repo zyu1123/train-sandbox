@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { type Train, type TrainSpec, powerOf, sim, unitsOf } from '../../app/fleet';
 import { runSim } from '../../app/sim';
 import { type State, canPick, isFixed, liftedNow, useStore } from '../../app/store';
-import { useTaste } from '../../app/taste';
+import { useAir } from '../../app/air';
 import { turning } from '../../app/turner';
 import type { Topology } from '../../core/layout';
 import { type Pose, compose, pose, seenFrom } from '../../core/math';
@@ -142,8 +142,7 @@ function TrainView({ train: { id, spec, direction, dark = LIT }, smoke }: { trai
   }, [burns, camera, invalidate]);
 
   // the wipers ask for pictures as well while they go over the glass, and finish that when it stops falling
-  const weather = useTaste((s) => s.weather);
-  const falls = weather === 'clear' ? null : weather;
+  const falls = useAir((s) => (s.weather === 'rain' || s.weather === 'snow' ? s.weather : null));
   useEffect(() => {
     let before = performance.now();
     const timer = setInterval(() => {

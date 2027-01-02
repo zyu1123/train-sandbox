@@ -1,4 +1,4 @@
-import { tableSeen, useStore } from '../app/store';
+import { isFixed, tableSeen, useStore } from '../app/store';
 import { symbols } from '../scene/signals/symbols';
 
 /**
@@ -10,7 +10,7 @@ export function SignalSymbols() {
   const signals = useStore((s) => tableSeen(s).topo.signals);
   const aspects = useStore((s) => s.aspects);
   const held = useStore((s) => s.held);
-  const inCab = useStore((s) => s.seat === 'cab');
+  const inCab = useStore((s) => isFixed(s.seat));
   if (!signals.length || inCab) return null;
   return (
     <div className="symbols" aria-hidden>

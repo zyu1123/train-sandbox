@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BOARD } from '../../core/board';
-import { type Course, Helm, steerOver, steerRound } from './steering';
+import { Circling, type Course, Helm, steerOver, steerRound } from './steering';
 
 const plain = { ctrlKey: false, metaKey: false, altKey: false };
 const holding = (...codes: string[]): Helm => {
@@ -9,7 +9,7 @@ const holding = (...codes: string[]): Helm => {
   for (const code of codes) helm.press({ ...plain, code });
   return helm;
 };
-const going = (course: Partial<Course>): Course => ({ ahead: 0, aside: 0, round: 0, ...course });
+const going = (course: Partial<Course>): Course => ({ ahead: 0, aside: 0, round: 0, nearer: 0, ...course });
 
 /** What a helm says after so many frames. */
 function after(helm: Helm, frames: number): Course | null {
@@ -104,5 +104,33 @@ describe('the camera over the table', () => {
     expect(camera.distanceTo(target)).toBeCloseTo(away.length(), 6);
     for (let i = 0; i < 200; i++) steerRound(camera, target, going({ ahead: 1 }), 0.05, 120, 9000);
     expect(camera.distanceTo(target)).toBeCloseTo(120, 6);
+  });
+});
+
+describe('a camera that goes round by itself', () => {
+  /** How far round it has come after so many seconds, from a place as far up as beside. */
+  const after = (seconds: number, isHeld: (t: number) => boolean) => {
+    const [camera, target, circling] = [new THREE.Vector3(0, 300, 400), new THREE.Vector3(0, 0, 0), new Circling()];
+    let round = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      const before = Math.atan2(camera.x, camera.z);
+      circling.step(camera, target, isHeld(i / 60), 1 / 60);
+      round += Math.abs(Math.atan2(Math.sin(Math.atan2(camera.x, camera.z) - before), Math.cos(Math.atan2(camera.x, camera.z) - before)));
+    }
+    return { camera, round };
+  };
+
+  it('stays as high and as far off as it was', () => {
+    const { camera, round } = after(40, () => false);
+    expect(round).toBeGreaterThan(2 * Math.PI);
+    expect(camera.y).toBeCloseTo(300);
+    expect(camera.length()).toBeCloseTo(500);
+  });
+
+  it('waits while somebody has hold of it, and goes on after that', () => {
+    const free = after(20, () => false).round;
+    const held = after(20, (t) => t > 5 && t < 15).round;
+    expect(held).toBeGreaterThan(0.4 * free);
+    expect(held).toBeLessThan(0.6 * free);
   });
 });

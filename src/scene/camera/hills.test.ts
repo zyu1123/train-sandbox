@@ -5,7 +5,7 @@ import type { Layout } from '../../core/layout';
 import { touched } from '../../core/terrain/brush';
 import { Ground } from '../../core/terrain/ground';
 import { landmarks } from './framing';
-import { overHills } from './hills';
+import { offTable, overHills } from './hills';
 
 const spot = { x: 300, y: 100 };
 const hill = touched(undefined, { brush: 'raise', size: 2, from: spot, to: spot, seconds: 4, start: 0 });
@@ -31,6 +31,11 @@ describe('a camera at a hill', () => {
       last = lift;
     }
     expect(last).toBeGreaterThan(top);
+  });
+
+  it('stays above the table when it looks level or upwards', () => {
+    expect(offTable(300)).toBe(0);
+    for (const y of [5, 0, -800]) expect(y + offTable(y)).toBe(12);
   });
 
   it('has its top in the picture', () => {

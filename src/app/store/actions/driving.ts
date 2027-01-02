@@ -8,7 +8,7 @@ import { PASSING, WIDEST, inTheWay, isOverItself, trackBeyond } from '../../../c
 import { type Seg, frontPoint, neighbour, placeTrain, turnedRound } from '../../../core/train';
 import { carried, isOnBridge, isTurning, nearestPlace, ontoBridge, placeAfter, standsOnBridge, stepsTo } from '../../../core/turntable';
 import { wayAhead } from '../../../core/way';
-import { canCouple, lengthsOf, trainType } from '../../../data/trains';
+import { LONGEST_WORD, canCouple, lengthsOf, liveryOf, makeUpOf, ownMakeUp, trainType, writable } from '../../../data/trains';
 import { LONGEST_ROW, repainted, typesIn } from '../../../data/trains/row';
 import { t } from '../../../lang';
 import {
@@ -44,7 +44,7 @@ const nameFor = ({ id, spec }: Pick<Train, 'id' | 'spec'>): string => (isLoose(i
 const needsWider = (spec: TrainSpec, than: TrainSpec): boolean => turningOf(spec).least > turningOf(than).least;
 
 export const driving: Slice<
-  | 'toggleSwitch' | 'turnTable' | 'applyThrows' | 'toggleSignal' | 'chooseTrain' | 'setThrottle' | 'setDirection' | 'setCars' | 'setLoad' | 'setLivery' | 'setTrainType'
+  | 'toggleSwitch' | 'turnTable' | 'applyThrows' | 'toggleSignal' | 'chooseTrain' | 'setThrottle' | 'setDirection' | 'toggleExtra' | 'setCars' | 'setLoad' | 'setLivery' | 'setWord' | 'setTrainType'
   | 'couple' | 'setBehind' | 'setDouble' | 'renewed'
   | 'beginPlacingTrain' | 'putTrain' | 'turnTrain' | 'removeTrain' | 'addTrain' | 'stopAll' | 'reachedEnd' | 'reachedBridge' | 'setWaiting'
 > = (set, get) => {
@@ -227,7 +227,7 @@ export const driving: Slice<
 
     chooseTrain: (id) => {
       const s = get();
-      if (id !== s.chosen && s.trains.some((t) => t.id === id)) set({ chosen: id, placingTrain: false });
+      if (id !== s.chosen && s.trains.some((t) => t.id === id)) set({ chosen: id, car: 0, placingTrain: false });
     },
 
     setThrottle: (value) => {
@@ -240,6 +240,11 @@ export const driving: Slice<
     setDirection: (direction) => {
       const own = chosenTrain(get());
       if (own && !isLoose(own.id) && own.direction !== direction) adjust({ direction });
+    },
+
+    toggleExtra: (extra) => {
+      const dark = chosenTrain(get())?.dark ?? [];
+      adjust({ dark: dark.includes(extra) ? dark.filter((one) => one !== extra) : [...dark, extra] });
     },
 
     setCars: (count) => {
@@ -306,7 +311,20 @@ export const driving: Slice<
       const { type, livery, behind, row } = spec;
       // one of its own like that is coupled to it goes on looking the same
       const same = behind?.type === type && behind.livery === livery;
-      repaint({ ...spec, livery: id, ...(same && { behind: { ...behind, livery: id } }), ...(row && { row: repainted(row, type, livery, id) }) });
+      const { goods } = trainType(type);
+      // the coaches that an engine comes with change with it, and those that somebody has chosen do not
+      const comes = goods?.own && spec.load && makeUpOf(goods, spec.load) === ownMakeUp(goods, livery) && ownMakeUp(goods, id).load(spec.load.length);
+      repaint({ ...spec, livery: id, ...(comes && { load: comes }), ...(same && { behind: { ...behind, livery: id } }), ...(row && { row: repainted(row, type, livery, id) }) });
+    },
+
+    setWord: (word, text) => {
+      const spec = specAtHand(get());
+      const { [word]: before, ...others } = spec.words ?? {};
+      const now = writable(word, text);
+      // what it has anyway need not be written down
+      const usual = liveryOf(trainType(spec.type), spec.livery)[word];
+      const wanted = now && now !== (word === 'number' ? String(usual).padStart(LONGEST_WORD.number, '0') : usual) ? now : undefined;
+      if (wanted !== before) repaint({ ...spec, words: { ...others, ...(wanted && { [word]: wanted }) } });
     },
 
     setTrainType: (id) => {

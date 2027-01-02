@@ -5,6 +5,7 @@
 @import './base.css';       /* the paper, the ink and the hand it is lettered in; the page, and the frame of a panel */
 @import './buttons.css';    /* buttons of every kind */
 @import './topbar.css';     /* the bar along the top */
+@import './zoom.css';       /* how near the camera is, and the button for a film */
 @import './slips.css';      /* the slips of paper that hang below that bar, with the dials for the sound */
 @import './parts.css';      /* the parts box, with its drawings of track and scenery */
 @import './controller.css'; /* the desk along the bottom: the trains on the table and the dial of the chosen one */

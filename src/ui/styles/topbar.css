@@ -86,7 +86,7 @@
 }
 
 /* the narrower the window, the closer its buttons stand together */
-@media (max-width: 1350px) {
+@media (max-width: 1580px) {
   .actions .btn {
     padding: 0 4px;
   }
@@ -96,7 +96,11 @@
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1370px) {
+  .actions {
+    gap: 0;
+  }
+
   .actions .btn {
     padding: 0 3px;
   }
@@ -110,17 +114,13 @@
   }
 }
 
-@media (max-width: 1110px) {
+@media (max-width: 1170px) {
   .topbar {
     gap: 6px;
   }
 
   .brand {
     gap: 7px;
-  }
-
-  .brand-version {
-    margin-left: -4px;
   }
 
   .actions {
@@ -135,4 +135,109 @@
   .speaker + span {
     display: none;
   }
+
+  .brand-version {
+    display: none;
+  }
+}
+
+/* ---- day and night ---- */
+
+.hour svg {
+  display: block;
+  width: 44px;
+  height: 22px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hour .track {
+  fill: var(--paper-deep);
+  transition: fill 0.25s;
+}
+
+.hour .knob {
+  fill: var(--ochre);
+  transition: transform 0.25s, fill 0.25s;
+}
+
+.hour .sun circle {
+  fill: var(--paper-light);
+}
+
+.hour[aria-checked='true'] .track {
+  fill: #47566e;
+}
+
+.hour[aria-checked='true'] .knob {
+  fill: var(--paper-light);
+  transform: translateX(22px);
+}
+
+.hour[aria-checked='true'] .sun {
+  stroke: var(--paper);
+}
+
+.hour[aria-checked='true'] .sun circle {
+  fill: none;
+}
+
+.hour[aria-checked='true'] .moon {
+  fill: var(--ochre);
+}
+
+@media (max-width: 1080px) {
+  .hour svg {
+    width: 32px;
+    height: 16px;
+  }
+}
+
+/* ---- the weather ---- */
+
+.sky {
+  display: inline-block;
+  vertical-align: -6px;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sky .sun {
+  fill: var(--ochre);
+}
+
+.sky .cloud {
+  fill: var(--paper-light);
+}
+
+.sky .drops {
+  stroke: #4d6f96;
+  stroke-width: 1.7;
+}
+
+.sky .flakes {
+  stroke: #6d8bab;
+  stroke-width: 2.8;
+}
+
+.slip:has(.skies) {
+  width: auto;
+}
+
+.skies {
+  display: grid;
+  gap: 4px;
+}
+
+.skies .btn {
+  padding-inline: 12px 20px;
+  text-align: left;
 }

@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { isLoose } from '../app/fleet';
 import { canShunt, isStill, sidesOf } from '../app/shunting';
-import { type Lifted, type PropGhost, chosenTrain, useStore, whyNotThere } from '../app/store';
+import { type Lifted, type PropGhost, chosenTrain, isFixed, useStore, whyNotThere } from '../app/store';
 import { REFUSED } from '../app/store/conflicts';
+import { useTaste } from '../app/taste';
 import { isFull } from '../core/carry';
 import { gradientOf } from '../core/gradient';
 import { isSignal } from '../core/layout';
@@ -11,7 +12,8 @@ import { canSlope, getDef, steepnessOf } from '../core/pieces';
 import { type LinkSort, type SceneryDef, getSceneryDef } from '../core/scenery';
 import { tableAt } from '../core/turntable';
 import { t } from '../lang';
-import { lookName } from '../scene/scenery/looks';
+import { lookName, variantsOf } from '../scene/scenery/looks';
+import { Fold } from './Fold';
 import { describeAspect, describePiece } from './labels';
 import { sceneryName } from './scenery';
 
@@ -25,6 +27,8 @@ const Press = ({ keys, children }: { keys: string | readonly [word: string]; chi
   </span>
 );
 
+const COPY = /mac/i.test(navigator.platform) ? '⌘D' : 'Ctrl+D';
+
 /** Where the next one of a sort goes that is joined end to end. */
 const JOINED: Record<LinkSort, string> = {
   road: t('靠近路的尽头会自动接上'),
@@ -34,13 +38,14 @@ const JOINED: Record<LinkSort, string> = {
 };
 
 /** Where something finds its place by itself, what it is like once it has, and what R does then. */
-function placeOf({ trackside, through, links, drives, on, island, last }: SceneryDef): { where: string; there: string; turned?: string } {
+function placeOf({ trackside, through, links, drives, spans, on, island, last }: SceneryDef): { where: string; there: string; turned?: string } {
   if (island) return { where: t('移到两条平行的轨道中间，会自动量好宽度'), there: t('已经贴着轨道'), turned: t('掉个头') };
   if (last) return { where: t('靠近一排站台的头上会自动接上'), there: t('已经贴着轨道'), turned: t('换个方向') };
   if (trackside) return { where: t('靠近轨道会自动贴上去'), there: t('已经贴着轨道') };
   if (through) return { where: t('移到轨道上会自动骑好'), there: links ? t('已经接好') : t('已经骑在轨道上'), turned: t('掉个头') };
   if (links) return { where: JOINED[links.sort], there: t('已经接上'), turned: links.ends.length > 1 ? t('换一头接') : undefined };
   if (drives) return { where: t('移到路上会自动开进车道'), there: t('已经在车道上'), turned: t('掉个头') };
+  if (spans) return { where: t('移到路上会自动横跨过去，也能放在别处'), there: t('已经跨在路上'), turned: t('掉个头') };
   return { where: on?.includes('platform') ? t('桌面、站台、路边都能放') : t('点桌面放下，可以连着放'), there: '' };
 }
 
@@ -151,8 +156,23 @@ function RoadHint({ step, snapped, begun }: { step?: NonNullable<PropGhost['road
   return snapped ? <>{t('点一下接上，这条路就画完了')} · {esc}</> : <>{t('点一下画到这里，还可以接着画 · 拐弯会自己变圆')} · {enter}</>;
 }
 
-/** One line at the bottom of the screen saying what the mouse and keys do right now. */
+/** What the mouse and keys do right now, or only a question mark if somebody knows that already. While building, the buttons for what is selected are on it: so it comes by itself then, and if it is sent away, only until something else is picked out or taken in hand. */
 export function HintBar() {
+  const isFolded = useTaste((s) => s.folded.includes('hints'));
+  const isBuilding = useStore((s) => s.mode === 'build');
+  const about = useStore((s) => `${s.mode} ${s.selected ?? s.tool.type}`);
+  const [sentAway, setSentAway] = useState(false);
+  useEffect(() => setSentAway(false), [about]);
+  if (isBuilding ? !sentAway : !isFolded) return <Hints away={isBuilding ? () => setSentAway(true) : undefined} />;
+  return (
+    <button className="panel hint-tab" aria-expanded={false} title={t('显示操作提示')} aria-label={t('显示操作提示')} onClick={() => (isBuilding ? setSentAway(false) : useTaste.getState().fold('hints', false))}>
+      ?
+    </button>
+  );
+}
+
+/** One line at the bottom of the screen that says it. */
+function Hints({ away }: { away?: () => void }) {
   const mode = useStore((s) => s.mode);
   const tool = useStore((s) => s.tool);
   // what is in hand goes where the mouse goes, and as a rule that makes no difference to what is said here
@@ -176,6 +196,9 @@ export function HintBar() {
   const hovered = useStore((s) => s.hovered);
   const dark = useStore((s) => s.selected !== null && !s.aspects[s.selected]);
   const deleteSelected = useStore((s) => s.deleteSelected);
+  const { copy, turn, restyle } = useStore.getState();
+  // there is no other look for most things
+  const looks = selectedScenery && !isSignal(selectedScenery) ? [...variantsOf(selectedScenery.kind)] : [];
 
   const refused = (tool.type === 'place' ? ghost?.blocked : tool.type === 'lift' ? null : prop?.blocked) ?? null;
   const isStuck = useStore((s) => !!s.aloft?.against.size);
@@ -211,7 +234,7 @@ export function HintBar() {
       : null;
 
   // what can be clicked on the table while the trains run
-  const byHand = mode === 'run' && !sizing && !placingTrain && <>{signals.length && seat !== 'cab' ? t('点道岔或信号机扳动') : t('点道岔扳动')} · </>;
+  const byHand = mode === 'run' && !sizing && !placingTrain && <>{signals.length && !isFixed(seat) ? t('点道岔或信号机扳动') : t('点道岔扳动')} · </>;
   const signal = signals.find(({ id }) => id === hovered);
   const table = useStore(({ mode: now, topo, hovered: id }) => (now === 'run' && id && topo.pieces.has(id) && !getDef(topo.pieces.get(id)!.def).states ? tableAt(topo, id, 0, 0)?.id : undefined));
   let hint: ReactNode;
@@ -350,6 +373,29 @@ export function HintBar() {
       <>
         {selectedScenery?.way ? t('已选中“{name}”，拖路上的圆钮改走向', { name }) : !selectedScenery || !isSignal(selectedScenery) ? t('已选中“{name}”', { name }) : dark ? t('已选中“{name}”，旁边没有轨道，不起作用', { name }) : t('已选中“{name}”，箭头是它管的区间', { name })}
         <span className="press">
+          <button className="btn quiet" onClick={() => turn(1)} title={t('就在原地转；Shift+R 往回转')}>
+            {t('旋转')}
+          </button>
+          <kbd>R</kbd>
+        </span>
+        <span className="press">
+          <button className="btn quiet" onClick={copy} title={t('照样再拿一个在手上，可以连着放')}>
+            {t('复制')}
+          </button>
+          <kbd>{COPY}</kbd>
+        </span>
+        {looks.length > 1 && (
+          <button
+            className="btn quiet"
+            onClick={() => {
+              const now = looks.findIndex(([look]) => look === lookName(selectedScenery!.kind, selectedScenery!.variant));
+              restyle(looks[(now + 1) % looks.length][1]);
+            }}
+          >
+            {t('换个样子')}
+          </button>
+        )}
+        <span className="press">
           <button className="btn danger" onClick={deleteSelected}>
             {t('删除')}
           </button>
@@ -375,16 +421,22 @@ export function HintBar() {
 
   return (
     <footer className="panel hint" data-warn={refused || isStuck ? true : undefined}>
+      <Fold what="hints" title={t('收起操作提示')} away={away} />
       <div className="hint-main">{hint}</div>
       <div className="hint-camera">
         {byHand}
         {seat === 'table' && moves}
         {seat === 'beside' && <>{t('跟车中：拖动或 AD 绕着看 · 滚轮或 WS 远近')} · </>}
+        {seat === 'along' && <>{t('随车中：拖动换角度 · 滚轮远近 · WS 前后移 · AD 换一侧看')} · </>}
+        {seat === 'orbit' && <>{t('环绕中：拖动换角度，松开接着转 · 滚轮或 WS 远近')} · </>}
         {seat === 'cab' && (
           <>
             {t('前方视野')} · {t('拖动或 WASD 转头看 · 双击看回前方')} ·{' '}
           </>
         )}
+        {seat === 'drive' && <>{t('驾驶室里：拖动四处看 · 滚轮远近 · WS 前倾后靠 · AD 换座')} · </>}
+        {seat === 'saloon' && <>{t('车厢里：拖动四处看 · 滚轮远近 · WS 在过道里走 · AD 坐到窗边')} · </>}
+        {seat === 'works' && <>{t('机芯剖视：拖动换角度 · 滚轮远近 · WS 前后移 · AD 换一侧看')} · </>}
         {seat !== 'table' && (
           <>
             <Press keys="V">{t('换视角')}</Press> · <Press keys="Esc">{t('回沙盘')}</Press>

@@ -1,10 +1,13 @@
 import { goIn, wantedId } from '../../../core/check/mend';
 import { LEAST, STEEPEST } from '../../../core/gradient';
-import { type Layout, type PlacedPiece, type SceneryItem, nearestOnPiece, nearestTrackPoint } from '../../../core/layout';
-import { DEG, clamp } from '../../../core/math';
-import { ADAPTER, canSlope, getDef } from '../../../core/pieces';
-import { getSceneryDef, settled } from '../../../core/scenery';
+import { type Layout, type PlacedPiece, type SceneryItem, nearestOnPiece, nearestTrackPoint, portKey, portPose, snapPose } from '../../../core/layout';
+import { whyNot } from '../../../core/laying';
+import { DEG, clamp, compose, normAngle, pose } from '../../../core/math';
+import { ADAPTER, canSlope, getDef, levelForm } from '../../../core/pieces';
+import { getSceneryDef, sceneryConflict, settled } from '../../../core/scenery';
 import { SIZES, type Size } from '../../../core/terrain/brush';
+import { wouldUpset } from '../../../core/terrain/changes';
+import { groundOf } from '../../../core/terrain/ground';
 import { tableAt } from '../../../core/turntable';
 import { t } from '../../../lang';
 import { heldOtherwise } from '../aloft';
@@ -47,10 +50,80 @@ const UPRIGHT: Lean = { x: 0, y: 0 };
 
 export const building: Slice<
   | 'pickPart' | 'pickScenery' | 'turn' | 'flip' | 'setSlope' | 'setGradient' | 'pointerAt' | 'pointerLeft'
-  | 'clickTable' | 'endRoad' | 'pullRoad' | 'setRoadDown' | 'makeFit' | 'letGo' | 'clickPiece' | 'clickScenery' | 'clickTrain' | 'hover' | 'deleteSelected' | 'layAll'
+  | 'clickTable' | 'endRoad' | 'pullRoad' | 'setRoadDown' | 'makeFit' | 'letGo' | 'clickPiece' | 'clickScenery' | 'clickTrain' | 'hover' | 'copy' | 'restyle' | 'deleteSelected' | 'layAll'
 > = (set, get) => {
   /** Change the layout, remembering what it was so the change can be undone. What is in hand may be another tool after that. */
   const commit = (layout: Layout, tool = get().tool): void => set((s) => ({ ...remember(s), ...withLayout(layout, { ...s, tool }) }));
+
+  /** A piece of track with a train on it has to stay where it is. */
+  const canMove = (id: string): boolean => {
+    const s = get();
+    const [over] = trainsOver(id);
+    if (over) s.notify(t('{train}正停在这段轨道上，先把车开走或收回', { train: called(over, s) }));
+    return !over;
+  };
+
+  /** What to take in hand that is like a thing on the table. */
+  const like = (id: string): Tool | null => {
+    const { scenery, pieces } = get().layout;
+    const item = scenery.find((one) => one.id === id);
+    // whatever comes after it looks the same
+    if (item) return { type: 'scenery', kind: item.kind, variant: item.variant, looks: [item.variant], rot: item.pose.h, turn: 0 };
+    const piece = pieces.find((one) => one.id === id);
+    if (!piece) return null;
+    const def = getDef(piece.def);
+    return { type: 'place', def: levelForm(def).id, port: 0, rot: piece.pose.h, slope: Math.sign(def.rise ?? 0) as -1 | 0 | 1 };
+  };
+
+  /** Turn a piece of scenery where it stands, as far as it takes until there is room for it again. */
+  const turnItem = (item: SceneryItem, sign: 1 | -1): void => {
+    const { layout, notify } = get();
+    const { trackside, through, drives, links, spans } = getSceneryDef(item.kind);
+    if (trackside) return notify(t('它朝着轨道，在原地转不了：按住它，搬到轨道的另一边去'));
+    const scenery = layout.scenery.filter(({ id }) => id !== item.id);
+    const left = { ...layout, scenery };
+    const ground = groundOf(left);
+    const groundAt = (x: number, y: number): number => ground.at(x, y);
+    // what keeps to a track or a road turns about, and what joins others end to end goes round square
+    const step = through || drives || (spans && scenery.some((one) => getSceneryDef(one.kind).sort === 'road' && sceneryConflict({ ...item, pose: { ...item.pose, h: item.pose.h + Math.PI / 2 } }, [], [one], layout.board))) ? Math.PI : links ? Math.PI / 2 : ROTATE_STEP;
+    for (let angle = step; angle < 2 * Math.PI - 1e-6; angle += step) {
+      const turned = { ...item, pose: { ...item.pose, h: normAngle(item.pose.h + sign * angle) } };
+      const standing = (one: SceneryItem): number => (one === turned ? ground.wouldStand(one) : ground.standing(one));
+      if (sceneryConflict(turned, layout.pieces, scenery, layout.board, standing, groundAt) || wouldUpset(turned, left)) continue;
+      return commit({ ...layout, scenery: settled(layout.scenery.map((one) => (one.id === item.id ? turned : one))) });
+    }
+    notify(t('周围太挤，在原地转不开：先移到空一点的地方'));
+  };
+
+  /** Turn a piece of track where it lies: round its middle if it is by itself, and otherwise so that another of its ways round is joined to the same end. */
+  const turnPiece = (piece: PlacedPiece, sign: 1 | -1): void => {
+    if (!canMove(piece.id)) return;
+    const { layout, topo, notify } = get();
+    const def = getDef(piece.def);
+    const left = { ...layout, pieces: layout.pieces.filter(({ id }) => id !== piece.id) };
+    const ports = def.ports.map((_, i) => i);
+    const joined = ports.find((i) => topo.joints.has(portKey(piece.id, i)));
+    let ways: PlacedPiece['pose'][];
+    if (joined !== undefined) {
+      const end = portPose(topo.pieces.get(piece.id)!, joined);
+      const from = { ...end, h: normAngle(end.h + Math.PI) };
+      // on a slope it would have to go down where it went up
+      ways = def.rise ? [] : ports.slice(1).map((i) => (joined + sign * i + ports.length) % ports.length).filter((via) => def.ports[via].joint === def.ports[joined].joint).map((via) => snapPose(def, via, from));
+    } else {
+      const ends = ports.map((i) => def.ports[i].pose);
+      const middle = pose(ends.reduce((sum, { x }) => sum + x, 0) / (ends.length || 1), ends.reduce((sum, { y }) => sum + y, 0) / (ends.length || 1));
+      const at = compose(piece.pose, middle);
+      ways = Array.from({ length: 23 }, (_, i) => {
+        const h = piece.pose.h + sign * (i + 1) * ROTATE_STEP;
+        const off = compose(pose(0, 0, h), middle);
+        return { ...piece.pose, x: at.x - off.x, y: at.y - off.y, h: normAngle(h) };
+      });
+    }
+    const same = ({ x, y, h }: PlacedPiece['pose']): boolean => Math.hypot(x - piece.pose.x, y - piece.pose.y) < 0.5 && Math.abs(normAngle(h - piece.pose.h)) < 0.01;
+    const turned = ways.filter((way) => !same(way)).map((way) => ({ ...piece, pose: way })).find((one) => !whyNot(one, left));
+    if (turned) commit({ ...layout, pieces: layout.pieces.map((one) => (one.id === piece.id ? turned : one)) });
+    else notify(joined === undefined ? t('周围太挤，在原地转不开：先移到空一点的地方') : t('它和旁边的轨道接着，转了就接不上：按住它搬开再转'));
+  };
 
   return {
     pickPart: (def) => {
@@ -73,7 +146,15 @@ export const building: Slice<
       });
     },
 
-    turn: (sign) =>
+    turn: (sign) => {
+      const { mode, tool: held, selected, layout } = get();
+      if (mode === 'build' && held.type === 'select' && selected) {
+        const item = layout.scenery.find(({ id }) => id === selected);
+        const piece = layout.pieces.find(({ id }) => id === selected);
+        if (item) turnItem(item, sign);
+        else if (piece) turnPiece(piece, sign);
+        return;
+      }
       set((s) => {
         let tool: Tool;
         if (s.tool.type === 'terrain') return { brushSize: ((s.brushSize + sign + SIZES.length) % SIZES.length) as Size };
@@ -90,7 +171,8 @@ export const building: Slice<
           return s;
         }
         return { tool, ...ghosts({ ...s, tool }) };
-      }),
+      });
+    },
 
     flip: () =>
       set((s) => {
@@ -293,6 +375,21 @@ export const building: Slice<
 
     hover: (id) => {
       if (get().hovered !== id) set({ hovered: id });
+    },
+
+    copy: () => {
+      const s = get();
+      if (s.mode !== 'build' || s.tool.type !== 'select' || !s.selected) return;
+      const tool = like(s.selected);
+      if (!tool) return;
+      dropCursor();
+      set({ tool, selected: null, ...ghosts({ ...s, tool }) });
+    },
+
+    restyle: (variant) => {
+      const { mode, selected, layout } = get();
+      if (mode !== 'build' || !layout.scenery.some(({ id }) => id === selected)) return;
+      commit({ ...layout, scenery: layout.scenery.map((item) => (item.id === selected ? { ...item, variant } : item)) });
     },
 
     deleteSelected: () => {

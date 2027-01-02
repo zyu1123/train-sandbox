@@ -68,6 +68,6 @@ export function CarsStepper() {
   const spec = useStore(specAtHand);
   const { setCars } = useStore.getState();
   const { type, livery, cars, behind, row } = spec;
-  const text = behind ? t('{front}＋{n} 节|前后两列各有几节车厢', { front: cars, n: behind.cars }) : t('{n} 节|车厢', { n: carsIn(spec) });
+  const text = behind ? t('{front}＋{n} 节|前后两列各有几节车厢', { front: cars, n: behind.cars }) : t('{n} 节|车厢', { n: carsIn(spec) - (row ? 0 : (trainType(type).cars.engine ?? 0)) });
   return <Stepper cars={cars} text={text} {...(row ? lengthsIn(row) : lengthsOf(trainType(type), livery, !!behind))} onChange={setCars} />;
 }

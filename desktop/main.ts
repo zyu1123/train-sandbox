@@ -84,7 +84,9 @@ async function leavesWrongVersion(): Promise<boolean> {
 const writeDown = (): void => session.defaultSession.flushStorageData();
 
 /** The files that the page makes, by how their names end. */
-const FILES: Record<string, () => string> = { json: () => t('火车沙盘的布局'), csv: () => t('零件清单（表格）'), tsm: () => t('火车沙盘的模型'), zip: () => t('布局和它的模型') };
+const FILES: Record<string, () => string> = {
+  json: () => t('火车沙盘的布局'), csv: () => t('零件清单（表格）'), tsm: () => t('火车沙盘的模型'), zip: () => t('布局和它的模型'), mp4: () => t('录像'), webm: () => t('录像'),
+};
 
 /** A layout that is sent out becomes a file, and so do the list of its parts and one's own models. Whoever sends one says where, beginning with where the last one went. */
 function askWhere(): void {

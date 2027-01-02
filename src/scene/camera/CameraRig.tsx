@@ -1,17 +1,27 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { type RootState, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { type State, type ViewPreset, carryingNow, shownNow, tableSeen, useStore } from '../../app/store';
+import { powerOf, sim } from '../../app/fleet';
+import { extrasOf, trainType } from '../../data/trains';
+import { type Seat, type State, type ViewPreset, carNow, carryingNow, chosenTrain, seatsIn, shownNow, tableSeen, useStore } from '../../app/store';
+import { useTaste } from '../../app/taste';
 import { depthOf, widthOf } from '../../core/board';
 import { NOWHERE } from '../../core/carry';
+import { normAngle } from '../../core/math';
 import { groundOf } from '../../core/terrain/ground';
+import { shelter } from '../drawing/fall';
 import { TRACK } from '../drawing/look';
 import { running } from '../fleet/running';
 import { Driver } from './driver';
 import { type Area, type Stand, areaOf, frameUp, grainAt, landmarks, placesOf } from './framing';
-import { overHills } from './hills';
-import { Helm, steerOver, steerRound } from './steering';
+import { offTable, overHills } from './hills';
+import { Seated } from './seated';
+import { type Cab, type Room, cabOf, lightCab, saloonOf } from '../trains/cabs';
+import { Circling, Helm, approach, steerOver, steerRound } from './steering';
+import { NEAREST, nearing, tell, useZoom } from './zoom';
+import { isRoofed, roofsOf } from '../../core/terrain/roofed';
+import { roofs } from '../drawing/roofs';
 
 /** A long lens, as for photographing models: a train seen from close by keeps its shape. */
 export const LENS = { fov: 18, near: 40 };
@@ -22,21 +32,24 @@ export const VIEWS: Record<ViewPreset, THREE.Vector3> = {
   top: new THREE.Vector3(0, 5500, 1),
 };
 
-/** At the table, left-drag slides it, right-drag or Shift-drag turns it, and the wheel zooms. */
+/** How far beyond level the view can be turned upwards. */
+const UPWARDS = Math.PI / 2 + 0.7;
+
+/** At the table, left-drag slides it, right-drag or Shift-drag turns it, and the wheel goes straight in and out. */
 const AT_TABLE = {
   enablePan: true,
-  zoomToCursor: true,
-  minDistance: 160,
-  maxPolarAngle: Math.PI / 2 - 0.12,
+  zoomToCursor: false,
+  minDistance: NEAREST,
+  maxPolarAngle: UPWARDS,
   mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
   touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
 };
-/** Beside the train there is nothing to slide: any drag goes round it, down to the height of its windows. */
+/** Beside the train there is nothing to slide: any drag goes round it. */
 const AT_TRAIN = {
   enablePan: false,
   zoomToCursor: false,
-  minDistance: 120,
-  maxPolarAngle: Math.PI / 2 - 0.02,
+  minDistance: NEAREST,
+  maxPolarAngle: UPWARDS,
   mouseButtons: { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
   touches: { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE },
 };
@@ -62,7 +75,7 @@ const LONGEST_STEP = 0.1;
 const DAMPING = 0.14;
 
 /** How wide the controller is with its three parts in a row, and with the line of hints beside it. */
-const IN_ROW = 972;
+const IN_ROW = 675;
 const WITH_HINTS = IN_ROW + 12 + 600;
 
 /** Where the bar along the top ends, which has two rows if its words are long. */
@@ -79,11 +92,16 @@ function openAreas(width: number, height: number, { mode, drawer, admiring }: St
   // beside the list, beside the box of parts, or from the edge on
   const from = drawer === 'list' || drawer === 'check' ? 452 : mode === 'build' ? 290 : 14;
   const desk = width - 14 - from;
-  const [left, top, right] = [from + 6, barEnds() + 13, width - 22];
-  const areas =
-    desk >= IN_ROW
+  // at the right edge there is the slider for the zoom
+  const [left, top, right] = [from + 6, barEnds() + 13, width - 68];
+  const { folded } = useTaste.getState();
+  const plain = drawer !== null || (mode !== 'build' && folded.includes('hints'));
+  const areas = folded.includes('controller')
+    ? // only the tab of the controller, and the hints
+      [{ left, top, right, bottom: height - (plain ? 62 : 84) }]
+    : desk >= IN_ROW
       ? // a desk along the bottom, with the two lines of hints above it if there is no room beside it. An open drawer has none
-        [{ left, top, right, bottom: deskBegins(height, 170) - (drawer || desk >= WITH_HINTS ? 0 : 92) }]
+        [{ left, top, right, bottom: deskBegins(height, 170) - (plain || desk >= WITH_HINTS ? 0 : 92) }]
       : // the controller in the corner: above it, or beside it
         [
           { left, top, right, bottom: deskBegins(height, 420) },
@@ -110,6 +128,123 @@ interface Glide {
 const ease = (t: number): number => t * t * (3 - 2 * t);
 const between = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+/** Where somebody sits in the chosen train: in which of its vehicles, and what that is like. At its other end there is a cab only if that end is made to lead. */
+function placeIn(seat: 'drive' | 'saloon') {
+  const own = chosenTrain(useStore.getState());
+  const train = own && running.get(own.id);
+  if (!train) return null;
+  const { units, model, spec } = train;
+  const type = trainType(spec.type);
+  if (seat === 'saloon') {
+    const found = saloonOf(type, units, carNow(useStore.getState()));
+    return found && { train, model, vehicle: found.vehicle, room: found.room, cab: null, speed: 0 };
+  }
+  const v = sim.get(own.id)?.v ?? 0;
+  const last = units.length - 1;
+  const vehicle = (v || own.direction) < 0 && units[last].turned ? last : 0;
+  const cab: Cab = cabOf(type, units[0]);
+  lightCab(cab, extrasOf(type).includes('cab') && !own.dark?.includes('cab'), !own.dark?.includes('lamps'));
+  return { train, model, vehicle, room: cab, cab, speed: Math.min(Math.abs(v) / powerOf(spec).top, 1) };
+}
+
+/** The camera stands so far beside an engine that is cut open, and it is cut so far beside the middle, where its inner works are. */
+const [ASIDE, CUT] = [120, 3];
+/** How much narrower the view is then than out of a seat, and how far round and up one can go without cutting it askew. */
+const [TELE, ASKEW, OVER] = [0.5, 0.6, 0.5];
+const sections = new Map<readonly [number, number], Room>();
+/** It is looked at from either side, like out of two seats. */
+function sectionOf(works: readonly [ahead: number, up: number]): Room {
+  const [x, y] = works;
+  let room = sections.get(works);
+  if (!room) sections.set(works, (room = { seats: [[x, y, 1], [x, y, -1]], lean: 62, pitch: 0.08, fov: 38 }));
+  return room;
+}
+/** Where the camera is fixed beside a vehicle that is not cut open, how high up it aims, and how far up it can go. */
+const [MOUNTED, AIM, ABOVE] = [240, 12, 1.35];
+/** So much in front of its middle everything is drawn in any case. */
+const ROOM_FOR = 40;
+/** And for whoever looks along the train, as much of the rest of it as comes towards the camera. */
+const REST = 420;
+const mounts = new Map<string, Room>();
+/** All of a vehicle of that length is to be seen at first, in a picture of that shape. */
+function mountOf(length: number, aspect: number): Room {
+  const key = `${length}:${aspect.toFixed(1)}`;
+  let room = mounts.get(key);
+  if (!room) {
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan((0.6 * length) / Math.min(aspect, 1.7) / MOUNTED)) / TELE;
+    mounts.set(key, (room = { seats: [[0, AIM, 1], [0, AIM, -1]], lean: length / 2, pitch: 0.2, fov, free: true }));
+  }
+  return room;
+}
+
+/**
+ * Stand beside a vehicle and turn with it. Whatever is nearer than `near` is
+ * not drawn: if that is almost as `far` as the camera is from its middle, an
+ * engine is open on the side where the camera is, and one can go only a
+ * little way round it. Without it, trees and houses that stand in the way are
+ * left out, as far as the ground at the lower edge of the picture allows, but
+ * not from further off, where they belong to what one looks at.
+ */
+function standBy(gaze: Seated, camera: THREE.PerspectiveCamera, vehicle: THREE.Matrix4, target: THREE.Vector3, usual: number, cut?: number): void {
+  const far = usual * gaze.back;
+  const isCut = cut !== undefined;
+  if (isCut) gaze.yaw = THREE.MathUtils.clamp(gaze.yaw, -ASKEW, ASKEW);
+  gaze.pitch = THREE.MathUtils.clamp(gaze.pitch, -0.06 / gaze.back, isCut ? OVER : ABOVE);
+  const { at: { x, y, z }, yaw, pitch } = gaze;
+  const side = z < 0 ? -1 : 1;
+  target.set(x, y, 0);
+  camera.position.set(x - side * Math.sin(yaw) * Math.cos(pitch) * far, y + Math.sin(pitch) * far, side * Math.cos(yaw) * Math.cos(pitch) * far).applyMatrix4(vehicle);
+  target.applyMatrix4(vehicle);
+  camera.up.set(0, 1, 0);
+  // over a hill, and not through it
+  if (!isCut) camera.position.y += overHills(groundOf(useStore.getState().layout), camera.position);
+  camera.lookAt(target);
+  const fov = gaze.fov * TELE;
+  const near = cut ?? clearance(camera.position, target, THREE.MathUtils.degToRad(fov / 2), between(far - ROOM_FOR - Math.abs(Math.sin(yaw) * Math.cos(pitch)) * REST, LENS.near, THREE.MathUtils.smoothstep(gaze.back, 4, 9)));
+  if (camera.fov !== fov || Math.abs(camera.near - near) > 0.5) Object.assign(camera, { fov, near }).updateProjectionMatrix();
+}
+
+/** The way from one place to another that is fixed beside a vehicle: where the camera came from as that vehicle has it, and how much room there was between what is nearest in the picture and what it looked at. */
+interface Shift {
+  done: number;
+  eye: THREE.Vector3;
+  at: THREE.Vector3;
+  fov: number;
+  room: number;
+}
+/** Seconds that it takes. */
+const SHIFT = 1.1;
+const [here, there] = [new THREE.Spherical(), new THREE.Spherical()];
+
+/** Put the camera on its way to where it has just been put, round what it looks at and not through it. An engine opens or closes meanwhile. Returns whether it has arrived. */
+function glideOver(shift: Shift, camera: THREE.PerspectiveCamera, vehicle: THREE.Matrix4, target: THREE.Vector3, dt: number): boolean {
+  shift.done = Math.min(shift.done + dt / SHIFT, 1);
+  const part = ease(shift.done);
+  const into = vehicle.clone().invert();
+  const [eye, at] = [camera.position.clone().applyMatrix4(into), target.clone().applyMatrix4(into)];
+  here.setFromVector3(shift.eye.clone().sub(shift.at));
+  there.setFromVector3(eye.clone().sub(at));
+  const room = between(shift.room, there.radius - camera.near, part);
+  const round = normAngle(there.theta - here.theta);
+  // from far away most of the way is made at first
+  const radius = Math.exp(between(Math.log(here.radius), Math.log(there.radius), part));
+  target.lerpVectors(shift.at, at, part);
+  camera.position.setFromSphericalCoords(radius, between(here.phi, there.phi, part), here.theta + round * part).add(target).applyMatrix4(vehicle);
+  target.applyMatrix4(vehicle);
+  camera.lookAt(target);
+  Object.assign(camera, { fov: between(shift.fov, camera.fov, part), near: Math.max(radius - room, 2) }).updateProjectionMatrix();
+  return shift.done === 1;
+}
+
+const wasIn = (seat: Seat): boolean => seat === 'works' || seat === 'saloon';
+
+/** How near the nearest ground in the picture is, or a little in front of the train if that is nearer. */
+function clearance(from: THREE.Vector3, to: THREE.Vector3, half: number, most: number): number {
+  const down = Math.asin(THREE.MathUtils.clamp((from.y - to.y) / from.distanceTo(to), -1, 1)) + half;
+  const ground = down > 0.02 ? (from.y * Math.cos(half)) / Math.sin(Math.min(down, Math.PI / 2)) : Infinity;
+  return Math.max(Math.min(0.9 * ground, most), 2);
+}
+
 /** Everything that moves the camera: the mouse, the keys, the buttons for a view, what is pointed out on the table, and the chosen train if the viewer goes along with it. */
 export function CameraRig() {
   const view = useStore((s) => s.view);
@@ -123,39 +258,71 @@ export function CameraRig() {
   const get = useThree((s) => s.get);
   const flight = useRef<Flight | null>(null);
   const glide = useRef<Glide | null>(null);
+  /** Somebody has hold of the camera with the mouse. */
+  const held = useRef(false);
+  const circling = useRef(new Circling());
+  /** How somebody looks round inside the train, and in what. */
+  const inside = useRef<{ gaze: Seated; room: Room } | null>(null);
+  /** Beside which vehicle the camera is fixed, and how it looks at that. */
+  const post = useRef<{ place: string; seat: Seat; gaze: Seated } | null>(null);
+  /** What the last picture was taken from, unless that was inside a train, and the way from there to such a place. */
+  const seen = useRef<{ eye: THREE.Vector3; at: THREE.Vector3; fov: number; near: number } | null>(null);
+  const shift = useRef<Shift | null>(null);
+  /** How a vehicle was last looked at from beside it, and the seat in the picture before this one: whoever has only had a look inside comes back to that. */
+  const kept = useRef<{ place: string; gaze: Seated } | null>(null);
+  const came = useRef<Seat>('table');
   /** Where the camera was at the table, for as long as the viewer is aboard a train. */
   const home = useRef<Stand | null>(null);
-  /** How much higher the camera is than whoever moves it has put it, because of a hill. */
+  /** How much higher the camera is than whoever moves it has put it, and how much of that is because of a hill. */
   const lift = useRef(0);
-  /** Where the front of the train was in the last picture, for whoever goes along with it. */
-  const front = useRef<{ x: number; y: number } | null>(null);
+  const risen = useRef(0);
+  /** Where the vehicle that one goes along with was in the last picture. */
+  const last = useRef<{ x: number; y: number } | null>(null);
 
   const controls = useMemo(() => {
     const orbit = new OrbitControls(camera);
+    // the mouse moves it between two pictures as well, and then it must not take the height that has been added for its own
+    const update = orbit.update.bind(orbit);
+    orbit.update = (dt) => {
+      camera.position.y -= lift.current;
+      const moved = update(dt);
+      camera.position.y += lift.current;
+      return moved;
+    };
     return Object.assign(orbit, { enableDamping: true, dampingFactor: DAMPING, screenSpacePanning: false, ...AT_TABLE });
   }, [camera]);
 
   useLayoutEffect(() => {
     const changed = (): void => invalidate();
     // whoever takes hold of the table goes where they want to
-    const taken = (): void => void (glide.current = null);
+    const taken = (): void => {
+      glide.current = null;
+      useZoom.setState({ wanted: null });
+      held.current = true;
+    };
+    const left = (): void => {
+      held.current = false;
+      invalidate();
+    };
     controls.connect(page);
     controls.addEventListener('change', changed);
     controls.addEventListener('start', taken);
+    controls.addEventListener('end', left);
     set({ controls });
     return () => {
       controls.removeEventListener('change', changed);
       controls.removeEventListener('start', taken);
+      controls.removeEventListener('end', left);
       controls.disconnect();
     };
   }, [controls, page, invalidate, set]);
 
-  /** Put the camera where it would be if there were no hills. Whatever moves it goes on from there. */
+  /** Put the camera where it would be if there were neither hills nor a table. Whatever moves it goes on from there. Returns how far it had risen over a hill. */
   const comeDown = (): number => {
-    const lifted = lift.current;
-    camera.position.y -= lifted;
-    lift.current = 0;
-    return lifted;
+    const before = risen.current;
+    camera.position.y -= lift.current;
+    lift.current = risen.current = 0;
+    return before;
   };
 
   const driver = useMemo(() => new Driver(), []);
@@ -164,9 +331,20 @@ export function CameraRig() {
     () =>
       helm.listen(() => {
         glide.current = null;
+        useZoom.setState({ wanted: null });
         invalidate();
       }),
     [helm, invalidate],
+  );
+
+  useEffect(
+    () =>
+      useZoom.subscribe(({ wanted }) => {
+        if (wanted === null) return;
+        glide.current = null;
+        invalidate();
+      }),
+    [invalidate],
   );
 
   // far enough off to see all of the table
@@ -200,7 +378,8 @@ export function CameraRig() {
     controls.enabled = false;
   };
 
-  // from one train to another it is the same way as from the table
+  // from one train to another it is the same way as from the table, and from one vehicle to another
+  const beside = useStore((s) => (s.seat === 'beside' || s.seat === 'orbit' ? s.car : 0));
   useLayoutEffect(() => {
     comeDown();
     const here = (): Stand => ({ from: camera.position.clone(), at: controls.target.clone() });
@@ -213,13 +392,29 @@ export function CameraRig() {
     }
     glide.current = null;
     home.current ??= here();
-    if (seat === 'beside') {
-      front.current = null;
-      takeOff();
-      Object.assign(controls, AT_TRAIN);
+    if (seat === 'beside' || seat === 'orbit') {
+      circling.current = new Circling();
+      last.current = null;
+      const isBack = wasIn(came.current);
+      if (!isBack) takeOff();
+      Object.assign(controls, AT_TRAIN, { enabled: isBack });
+      invalidate();
       return () => {
         flight.current = null;
         Object.assign(controls, AT_TABLE, { enabled: true });
+      };
+    }
+    if (seat === 'drive' || seat === 'saloon' || seat === 'works' || seat === 'along') {
+      const before = here();
+      controls.enabled = false;
+      return () => {
+        inside.current = null;
+        if (chosen !== null) running.get(chosen)?.model.enter(null);
+        controls.enabled = true;
+        Object.assign(camera, LENS).updateProjectionMatrix();
+        camera.up.set(0, 1, 0);
+        camera.position.copy(before.from);
+        controls.target.copy(before.at);
       };
     }
     if (seat === 'cab') {
@@ -234,7 +429,19 @@ export function CameraRig() {
         controls.target.copy(before.at);
       };
     }
-  }, [seat, chosen, camera, controls, driver, page, invalidate]);
+  }, [seat, chosen, beside, camera, controls, driver, page, invalidate]);
+
+  // while somebody sits in the train the mouse only looks round
+  useEffect(() => {
+    if (seat !== 'drive' && seat !== 'saloon' && seat !== 'works' && seat !== 'along') return;
+    return Seated.listen(page, () => inside.current?.gaze ?? null, invalidate);
+  }, [seat, page, invalidate]);
+
+  // another train has been chosen, or made of it, that has no such seat
+  const isThere = useStore((s) => seatsIn(s).includes(s.seat));
+  useEffect(() => {
+    if (!isThere) useStore.getState().setSeat('table');
+  }, [isThere]);
 
   useEffect(() => {
     // the layout and the window as they are now: neither moves the camera when it changes later
@@ -270,20 +477,89 @@ export function CameraRig() {
   }, [shown, camera, controls, get, invalidate]);
 
   // after the train has moved, and before anything is drawn
-  useFrame(({ size, events }, time) => {
+  useFrame((state, time) => {
+    shelter.half = 0;
+    roofs.dry = false;
+    move(state, time);
+    came.current = seat;
+    if (seat !== 'works' && seat !== 'along') post.current = shift.current = null;
+    const isInside = seat === 'drive' || seat === 'saloon' || seat === 'cab';
+    seen.current = isInside ? null : { eye: camera.position.clone(), at: controls.target.clone(), fov: camera.fov, near: camera.near };
+  }, -1);
+
+  const move = ({ size, events }: RootState, time: number): void => {
     const dt = Math.min(time, LONGEST_STEP);
-    const lifted = comeDown();
+    const before = comeDown();
+    if (seat === 'drive' || seat === 'saloon') {
+      const place = placeIn(seat);
+      if (!place) return;
+      const { model, vehicle, room, cab, speed } = place;
+      if (inside.current?.room !== room) inside.current = { gaze: new Seated(room), room };
+      const { gaze } = inside.current;
+      model.enter(vehicle, cab?.inside, cab?.bare);
+      // from straight down on the left, three quarters of the way round
+      if (cab?.hand) cab.hand.rotation.z = THREE.MathUtils.degToRad(225 - 270 * speed);
+      const body = model.bodyOf(vehicle);
+      body.updateWorldMatrix(true, false);
+      const { length, width } = running.get(chosen!)!.units[vehicle];
+      shelter.into.copy(body.matrixWorld).invert();
+      Object.assign(shelter, { half: length / 2 + 1, wide: width / 2 + 0.5, high: 27 });
+      if (gaze.step(helm.step(dt), dt)) invalidate();
+      gaze.through(camera, body.matrixWorld, controls.target);
+      return;
+    }
+    if (seat === 'works' || seat === 'along') {
+      const train = chosen === null ? undefined : running.get(chosen);
+      const works = train && trainType(train.spec.type).works;
+      if (!train || (seat === 'works' && !works)) return;
+      const vehicle = seat === 'works' ? 0 : Math.min(useStore.getState().car, train.units.length - 1);
+      const room = seat === 'works' ? sectionOf(works!) : mountOf(train.units[vehicle].length, size.width / size.height);
+      const body = train.model.bodyOf(vehicle);
+      body.updateWorldMatrix(true, false);
+      const place = `${seat}:${chosen}:${vehicle}`;
+      if (post.current?.place !== place) {
+        // from wherever the camera has been until now it glides over, unless somebody has sat in the train
+        const from = seen.current;
+        const into = body.matrixWorld.clone().invert();
+        shift.current = from && { done: 0, eye: from.eye.clone().applyMatrix4(into), at: from.at.clone().applyMatrix4(into), fov: from.fov, room: from.eye.distanceTo(from.at) - from.near };
+        const gaze = new Seated(room);
+        if (post.current && shift.current) gaze.like(post.current.gaze, shift.current.eye.z, post.current.seat === seat);
+        if (seat === 'along' && wasIn(came.current) && kept.current?.place === place) gaze.like(kept.current.gaze, kept.current.gaze.at.z, true);
+        inside.current = { gaze, room };
+        post.current = { place, seat, gaze };
+      } else if (inside.current?.room !== room) {
+        // only the window has changed
+        const gaze = new Seated(room);
+        gaze.like(post.current.gaze, post.current.gaze.at.z, true);
+        inside.current = { gaze, room };
+        post.current.gaze = gaze;
+      }
+      const { gaze } = inside.current!;
+      if (seat === 'along') kept.current = { place, gaze };
+      if (gaze.step(helm.step(dt), dt)) invalidate();
+      // the hill is cut open then, and it does not rain or snow in there
+      const { x, y, z } = new THREE.Vector3().setFromMatrixPosition(body.matrixWorld);
+      roofs.dry = isRoofed(roofsOf(useStore.getState().layout), x, -z, y + MIDDLE);
+      if (seat === 'works') standBy(gaze, camera, body.matrixWorld, controls.target, ASIDE, ASIDE - CUT);
+      else standBy(gaze, camera, body.matrixWorld, controls.target, MOUNTED);
+      if (shift.current) {
+        if (glideOver(shift.current, camera, body.matrixWorld, controls.target, dt)) shift.current = null;
+        invalidate();
+      }
+      return;
+    }
     if (seat === 'cab') {
       if (driver.look(camera, controls.target, helm.step(dt), dt)) invalidate();
       return;
     }
-    const first = chosen === null ? undefined : running.get(chosen)?.poses[0];
-    if (seat === 'beside' && first) {
-      const { body } = first;
+    const poses = chosen === null ? undefined : running.get(chosen)?.poses;
+    const front = poses?.[Math.min(useStore.getState().car, poses.length - 1)];
+    if ((seat === 'beside' || seat === 'orbit') && front) {
+      const { body } = front;
       const train = new THREE.Vector3(body.x, body.z + TRACK.railTop + MIDDLE, -body.y);
-      const before = front.current;
-      front.current = body;
-      if (before && !flight.current && Math.hypot(body.x - before.x, body.y - before.y) > JUMP + FASTEST * time) takeOff();
+      const was = last.current;
+      last.current = body;
+      if (was && !flight.current && Math.hypot(body.x - was.x, body.y - was.y) > JUMP + FASTEST * time) takeOff();
       const going = flight.current;
       if (going) {
         if (!going.done) going.offset.sub(train);
@@ -305,6 +581,10 @@ export function CameraRig() {
       } else {
         camera.position.add(train.clone().sub(controls.target));
         controls.target.copy(train);
+        if (seat === 'orbit') {
+          circling.current.step(camera.position, train, held.current, dt);
+          invalidate();
+        }
       }
     }
     const gliding = glide.current;
@@ -314,6 +594,15 @@ export function CameraRig() {
       const { target, minDistance, maxDistance } = controls;
       if (seat === 'table') steerOver(position, target, course, dt, useStore.getState().layout.board, grainAt(camera, target, size.height) * size.height);
       else steerRound(position, target, course, dt, minDistance, maxDistance);
+      if (course.nearer) approach(position, target, course, dt, minDistance, maxDistance);
+      invalidate();
+    }
+    const { wanted } = useZoom.getState();
+    if (wanted !== null && !flight.current) {
+      const away = camera.position.clone().sub(controls.target);
+      const { distance, there } = nearing(away.length(), wanted, dt);
+      camera.position.copy(controls.target).add(away.setLength(distance));
+      if (there) useZoom.setState({ wanted: null });
       invalidate();
     }
     if (gliding) {
@@ -326,19 +615,24 @@ export function CameraRig() {
     }
     controls.dampingFactor = 1 - (1 - DAMPING) ** (60 * dt);
     controls.update();
-    const wanted = overHills(groundOf(tableSeen(useStore.getState()).layout), camera.position);
-    if (wanted || lifted) {
-      const missing = wanted - lifted;
-      lift.current = Math.abs(missing) < 0.2 ? wanted : lifted + missing * (1 - Math.exp(-dt / RISING));
+    tell(camera.position.distanceTo(controls.target), controls.maxDistance);
+    // kept above the table it goes on looking the same way, and so upwards; over a hill it goes on looking at the same spot
+    const off = offTable(camera.position.y);
+    const hill = Math.max(overHills(groundOf(tableSeen(useStore.getState()).layout), camera.position) - off, 0);
+    const missing = hill - before;
+    risen.current = Math.abs(missing) < 0.2 ? hill : before + missing * (1 - Math.exp(-dt / RISING));
+    lift.current = off + risen.current;
+    if (lift.current) {
       camera.position.y += lift.current;
-      camera.lookAt(controls.target);
-      if (lift.current !== wanted) invalidate();
+      const { x, y, z } = controls.target;
+      camera.lookAt(x, y + off, z);
+      if (risen.current !== hill) invalidate();
     }
     // The mouse is over another spot of the table now without having moved. What it holds goes along, unless that is offered at the end of the line.
     if (course && page.matches(':hover') && !useStore.getState().ghost?.chained) {
       camera.updateMatrixWorld();
       events.update?.();
     }
-  }, -1);
+  };
   return null;
 }
