@@ -208,11 +208,11 @@ Colours of light are red, green, blue, and may exceed 1.
 
 To make a new building's window glow, paint it with the mark `window`. The helpers `sash()`, `ribbon()` and `slidingDoors()` already do.
 
-Lighting style (`lighting`: `studio`, which the settings call 手绘, a sketch in pen and wash and the default, or `real`) and time of day (`night`) are two separate settings in `src/app/taste.ts`, so there are four combinations. The sun and moon switch is `src/ui/Hour.tsx`.
+Lighting style (`lighting` in `src/app/taste.ts`) is `studio`, which the settings call 手绘, a sketch in pen and wash and the default, or `real`. The season, the hour and the weather are kept apart from it in `src/app/air.ts` (`useAir`), so every one of them can be had in both styles. They are chosen in `src/ui/Weather.tsx`; the sun and moon switch in `src/ui/Hour.tsx` is a short cut for day and night.
 
 ### Weather
 
-`weather` in `src/app/taste.ts` is `clear`, `rain` or `snow`; the button is `src/ui/Sky.tsx`.
+`weather` in `src/app/air.ts` is `fair`, `cloudy`, `rain`, `snow` or `fog`. What falls is drawn by `Fall` in both styles.
 
 | Where | What |
 |---|---|

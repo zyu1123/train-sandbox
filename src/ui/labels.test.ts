@@ -27,7 +27,7 @@ describe('a train', () => {
     const called = (...row: string[]) => trainName({ type: row[0].split(/[:/]/)[0], row }, true);
     expect([called(d51, yo), called(d51, yo, d51), called(d51, yo, hxd1), called(d51, yo, hxd1, d51)]).toEqual(['D51', 'D51 双机', 'D51＋HXD1', 'D51 等 3 台机车']);
     expect(trainName({ type: 'hxd1', row: [`<${d51}`, yo, hxd1] })).toBe('HXD1＋D51');
-    expect([called(yo, yo), called(yo, hoki), called(coach, coach), called(coach, yo)]).toEqual(['守车', '混编车厢', '客车', '混编车厢']);
+    expect([called(yo, yo), called(yo, hoki), called(coach, coach), called(coach, yo)]).toEqual(['守车', '混编车厢', '葡萄色座席车', '混编车厢']);
   });
 
   it('has the colour of its engine, and none of its own without one', () => {

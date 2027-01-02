@@ -372,6 +372,7 @@ function Hints({ away }: { away?: () => void }) {
     hint = (
       <>
         {selectedScenery?.way ? t('已选中“{name}”，拖路上的圆钮改走向', { name }) : !selectedScenery || !isSignal(selectedScenery) ? t('已选中“{name}”', { name }) : dark ? t('已选中“{name}”，旁边没有轨道，不起作用', { name }) : t('已选中“{name}”，箭头是它管的区间', { name })}
+        {!selectedScenery?.way && <> · {t('按住它就能搬走')}</>}
         <span className="press">
           <button className="btn quiet" onClick={() => turn(1)} title={t('就在原地转；Shift+R 往回转')}>
             {t('旋转')}

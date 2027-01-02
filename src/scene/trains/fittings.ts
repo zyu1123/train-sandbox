@@ -176,7 +176,7 @@ const BESIDE = 6.5;
 function gearOf(type: TrainType, kind: string, body: THREE.Object3D, axles?: readonly number[]): THREE.Mesh | null {
   const faces = facesOf(body);
   if (!faces || body.children.some(({ name }) => name === 'gear')) return null;
-  const unit = [...(type.goods?.engine ?? []), ...type.units(type.cars.min)].find(({ model }) => model === kind);
+  const unit = [...(type.goods?.engine ?? []), ...type.units(type.cars.min), ...type.units(type.cars.max)].find(({ model }) => model === kind);
   if (!unit) return null;
   const { length, turned, trucks = [] } = unit;
   const insets = turned ? [unit.insets[1], unit.insets[0]] : unit.insets;

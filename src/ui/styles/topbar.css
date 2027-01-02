@@ -86,7 +86,7 @@
 }
 
 /* the narrower the window, the closer its buttons stand together */
-@media (max-width: 1720px) {
+@media (max-width: 1760px) {
   .actions .btn {
     padding: 0 4px;
   }
@@ -240,4 +240,16 @@
 .skies .btn {
   padding-inline: 12px 20px;
   text-align: left;
+}
+
+/* the panel for the weather turns day into night as well, and a red dot says what it is for */
+@media (max-width: 1195px) {
+  .actions .hour,
+  .brand-version {
+    display: none;
+  }
+
+  .actions .filming {
+    font-size: 0;
+  }
 }
